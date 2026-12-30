@@ -49,7 +49,7 @@ theorem byteAt_byteArrayCallRefines :
 /-- The size of a byte array: its compiled body is the call of `ByteArray.size`. -/
 def byteCount (a : @& ByteArray) : Nat := a.size
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean byteCount
 
@@ -58,6 +58,14 @@ theorem sizeOf_byteArrayCallRefines :
     CertiLean.EndToEnd.ByteArrayCallRefines byteCount.certified.program byteCount.certified.function
       byteCount.certified.declaration byteCount.certified.code :=
   byteCount.certified.refines
+
+open CertiLean.EmitC in
+/-- The total claim relates the represented byte array to the Lean count. -/
+example (xs : ByteArray) :
+    ObjectMeasure.Returned.Computes byteCount.certified.input ⟨1, [0], rfl, by decide, rfl⟩
+      ((ObjectMeasure.Returned.inspect byteCount.certified.function 0 []).get (by decide +kernel))
+      .bytes xs id Function.injective_id (byteCount xs) :=
+  byteCount.certified.total xs
 
 /-- Whether a byte array is valid UTF-8: its compiled body is the call of
 `ByteArray.validateUTF8`, whose `Bool` result is a `uint8_t` in C. -/

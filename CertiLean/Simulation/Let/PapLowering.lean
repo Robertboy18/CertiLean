@@ -456,7 +456,7 @@ def PartialApplicationSourceFunction.clightFunction
     Clight.Expr :=
   ToClight.decayArray (.variable source.identifier source.clightFunctionType)
 
-/-- `Direct.functionGlobal` of the function of `source` is `source.surfaceFunction`. -/
+/-- `Direct.closureGlobal` of the function of `source` is `source.surfaceFunction`. -/
 theorem PartialApplicationSourceFunction.functionGlobal
     {directContext : Direct.Context}
     {clightContext : ToClight.Context}
@@ -464,8 +464,8 @@ theorem PartialApplicationSourceFunction.functionGlobal
     {info : Direct.FunctionInfo}
     (source :
       PartialApplicationSourceFunction directContext clightContext functionName info) :
-    Direct.functionGlobal info = .ok source.surfaceFunction := by
-  simp [Direct.functionGlobal, source.resultTypeEmission, source.argumentTypesEmission,
+    Direct.closureGlobal info = .ok source.surfaceFunction := by
+  simp [Direct.closureGlobal, source.resultTypeEmission, source.argumentTypesEmission,
     surfaceFunction, Bind.bind, Pure.pure, Except.bind, Except.pure]
 
 /-- The code pointer `(void*)(f)` of `source` lowers without setup or state change to the cast of

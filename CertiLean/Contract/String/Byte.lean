@@ -139,7 +139,7 @@ def stringDecodeCharEntry : Entry :=
 theorem stringByteRead_of_lt {text : String} {n : Nat}
     (before : (⟨n⟩ : String.Pos.Raw) < text.rawEndPos) :
     stringByteRead text n = some (.int (text.getUTF8Byte ⟨n⟩ before).toUInt32) :=
-  dif_pos before
+  dite_eq_left before
 
 /-- At a position where a character is decoded, the reading of `lean_string_utf8_get_fast` is the
 code point of `text.decodeChar n valid`. -/

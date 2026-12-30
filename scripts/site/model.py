@@ -57,7 +57,20 @@ FIELDS = ("module", "name", "proof", "now", "source", "equation", "memory", "ass
 WORLDS = ("worlds", "member", "needs", "stored")
 # What a claim for closures of certified functions still asks, the kinds of audit/corpus/callbacks.py.
 DETAILS = ("runtime", "inputs", "output", "domains", "fragment", "theorem", "sourceTheorem",
-           "totalReason", "retry", "header")
+           "totalReason", "retry", "header", "externSymbol", "bodyRefinement", "bodyScope",
+           "bodyPremises", "bodyDomains", "boundary", "providerModule", "provider", "providerError")
+BOUNDARIES = {
+    "export": ("Lean exports", "The C symbol names a Lean definition with matching types and ownership. "
+               "Open the implementation to see its own certificate. The declaration still needs a link proof."),
+    "forwarder": ("Runtime forwarders", "A runtime wrapper calls the Lean definition after restoring erased "
+                  "arguments. Its proof would also have to cover the wrapper."),
+    "mismatch": ("Incompatible declarations", "The symbol has a Lean export, but the linker rejected the match. "
+                 "The reason for each rejection is shown below."),
+    "math": ("Math library", "The compiler calls the platform’s math library. A proof needs a specification "
+             "of its floating-point behavior and a proof about the linked implementation."),
+    "foreign": ("Other linked implementations", "The compiler leaves the operation to another library or the Lean "
+                "runtime. Check the implementation separately. A contract used by callers does not verify its body."),
+}
 LIBRARIES = ("Init", "Std", "Lean", "Lake", "Tools")
 CALLBACKS = ("certified", "program", "domain", "needs", "none")
 
@@ -89,6 +102,20 @@ class Row:
     totalReason: str = ""
     retry: str = ""
     header: str = ""
+    externSymbol: str = ""
+    bodyRefinement: str = ""
+    bodyScope: str = ""
+    bodyPremises: tuple = ()
+    bodyDomains: tuple = ()
+    boundary: str = ""
+    providerModule: str = ""
+    provider: str = ""
+    providerError: str = ""
+
+    @property
+    def level1(self):
+        """A refinement can sit beside a selected source computation."""
+        return self.proof == "refines" or bool(self.bodyRefinement)
 
     @property
     def why(self):
@@ -141,10 +168,19 @@ def read_rows(path):
             if f["now"] not in CATEGORIES:
                 raise ValueError(f"{path}: unknown category {f['now']} of {f['name']}")
             lists = {k: tuple(json.loads(f[k])) if f.get(k) else () for k in
-                     ("assumptions", "premises", "blockers", "calls", "inputs", "domains")}
+                     ("assumptions", "premises", "blockers", "calls", "inputs", "domains", "bodyPremises", "bodyDomains")}
             info = {k: f.get(k, "") for k in DETAILS if k not in lists}
             if f["proof"] not in ("", "refines", "computes", "total") or f["source"] not in ("", "1"):
                 raise ValueError(f"{path}: invalid proof level for {f['name']}")
+            if info["bodyRefinement"] and f["proof"] != "computes":
+                raise ValueError(f"{path}: unexpected body refinement for {f['name']}")
+            kind = info["boundary"]
+            if kind and (kind not in BOUNDARIES or f["proof"] or not info["externSymbol"]):
+                raise ValueError(f"{path}: invalid external boundary for {f['name']}")
+            linked = kind in ("export", "forwarder")
+            if (bool(info["provider"]) != linked or bool(info["providerModule"]) != linked
+                    or bool(info["providerError"]) != (kind == "mismatch")):
+                raise ValueError(f"{path}: inconsistent external implementation for {f['name']}")
             rows.append(Row(f["module"], f["name"], f["proof"], f["now"], f["source"] == "1", f["equation"],
                             f["memory"] == "1", reason=f["reason"], given=given,
                             worlds=worlds, callbacks=callbacks, **lists, **info))
@@ -244,8 +280,13 @@ class Census:
         self._put("memory", sum(r.memory for r in green))
         self._put("both", sum(r.memory and r.given == "1" for r in green))
         self._put("neither", sum(not r.memory and r.given == "0" for r in green))
-        self._put("refines", sum(r.proof == "refines" for r in rows))
-        self._put("direct", sum(r.source and r.proof != "refines" for r in rows))
+        self._put("refines", sum(r.level1 for r in rows))
+        boundaries = Counter(r.boundary for r in rows if r.boundary)
+        self._put("unprovedexterns", sum(boundaries.values()))
+        for kind in BOUNDARIES:
+            self._put("boundary:" + kind, boundaries[kind])
+        self._put("companions", sum(bool(r.bodyRefinement) for r in rows))
+        self._put("direct", sum(r.source and not r.level1 for r in rows))
         self._put("every", sum(r.source and r.runtime == "every runtime interface" for r in rows))
         self._put("certificates", sum(bool(r.proof) for r in rows))
         modules = self.inventory["modules"] if self.inventory else {r.module for r in self.all}
@@ -255,7 +296,14 @@ class Census:
             self._put(prefix + "modules", sum(root == "All" or library(m) == root for m in modules))
             self._put(prefix + "names", len(selected))
             self._put(prefix + "certificates", sum(bool(r.proof) for r in selected))
-            self._put(prefix + "refines", sum(r.proof == "refines" for r in selected))
+            self._put(prefix + "refines", sum(r.level1 for r in selected))
+            bodies = [r for r in selected if not r.externSymbol]
+            external = [r for r in selected if r.externSymbol]
+            self._put(prefix + "bodies", len(bodies))
+            self._put(prefix + "optimized", sum(r.level1 for r in bodies))
+            self._put(prefix + "imports", sum(r.fragment == "imports" for r in bodies))
+            self._put(prefix + "externals", len(external))
+            self._put(prefix + "implemented", sum(bool(r.proof) for r in external))
             self._put(prefix + "source", sum(r.source for r in selected))
             for category in CATEGORIES:
                 self._put(prefix + category, sum(r.now == category for r in selected))

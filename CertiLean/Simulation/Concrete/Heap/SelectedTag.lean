@@ -302,9 +302,9 @@ theorem LocatedRecursiveWith.of_execution
       withEntryPremises_iff.mp (recursive valid avoids below unreserved located execution) held
         typed invariantHeld extends_ preserved execution
 
-/-- A simulation whose second entry premise is the source fact `fact` is one at every stronger fact
-`stronger`. -/
-theorem LocatedRecursiveWith.of_fact_imp
+section
+
+variable
     {frame : Option RootFrame} {invariant : Option (Runtime.State → Prop)}
     {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
     {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
@@ -321,22 +321,41 @@ theorem LocatedRecursiveWith.of_fact_imp
     {first : BlockAllocation → Runtime.State → Memory.State → Prop}
     {rest : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     {fact stronger : Runtime.State → Prop}
+
+/-- At an actual translated execution point the source heap is well formed.
+Use that invariant when deriving an entry fact from the branch that ran. -/
+theorem LocatedRecursiveWith.of_fact_imp
     (recursive : LocatedRecursiveWith frame invariant program runtime primitives projectionIds
      directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation code clightTail root
       (first :: (fun _ state _ => fact state) :: rest))
-    (implies : ∀ state, stronger state → fact state) :
+    (implies : ∀ state, state.WellFormed RuntimeLimits.lean64 → stronger state → fact state) :
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation code clightTail root
       (first :: (fun _ state _ => stronger state) :: rest) := by
-  refine recursive.of_entryPremises_imp fun _ _ _ held premise member => ?_
-  rcases List.mem_cons.mp member with rfl | member
-  · exact held _ List.mem_cons_self
-  rcases List.mem_cons.mp member with rfl | member
-  · exact implies _ (held _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  · exact held _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ member))
+  have convert (allocation : BlockAllocation) (state : Runtime.State) (memory : Memory.State)
+      (valid : state.WellFormed RuntimeLimits.lean64)
+      (held : ∀ p ∈ first :: (fun _ s _ => stronger s) :: rest, p allocation state memory) :
+      ∀ p ∈ first :: (fun _ s _ => fact s) :: rest, p allocation state memory := by
+    intro premise member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact held _ List.mem_cons_self
+    rcases List.mem_cons.mp member with rfl | member
+    · exact implies _ valid (held _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    · exact held _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ member))
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
+  · intro _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held =>
+        withEntryPremises_iff.mp (recursive located)
+          (convert _ _ _ located.entry.invariant.state.runtime.sourceWellFormed held)
+  · intro valid avoids below unreserved _ _ _ _ _ located
+    exact withEntryPremises_iff.mpr fun held =>
+      withEntryPremises_iff.mp (recursive valid avoids below unreserved located)
+        (convert _ _ _ located.entry.invariant.state.runtime.sourceWellFormed held)
+
+end
 
 /-- **The tag premise of `cases x` holds at the selected tags only.** A simulation of `cases x`
 follows from one at some stronger fact at which every value of `x` is a constructor value, when
@@ -392,4 +411,3 @@ theorem LocatedRecursiveWith.of_selectedTag
   · exact held _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ member)))
 
 end CertiLean.CompCert.V318.Concrete.Runtime
-

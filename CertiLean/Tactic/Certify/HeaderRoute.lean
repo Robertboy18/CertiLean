@@ -74,14 +74,97 @@ def noRowReason (f : Name) (symbol : String) : String :=
   s!"extern: implemented by the C function {symbol}; no header row of {f} and {symbol} \
     (`@[header_row {f} \"{symbol}\"]`, `Tactic.Header.headerTheorem?`)"
 
-/-- The pinned runtime bodies whose source is outside lean.h. This is
+/-- The classification builtins are lowered to IEEE field tests. Each
+bit cast is a load of the same bytes in the other representation.
+The extrema use the portable branches when the compiler lacks the
+elementwise builtins. The builtins themselves are outside the claim. -/
+private def floatSource? (symbol : String) : Option String :=
+  match symbol with
+  | "lean_float_isnan" => some "runtime/object.cpp:2007 (IEEE masks)"
+  | "lean_float_isfinite" => some "runtime/object.cpp:2008 (IEEE masks)"
+  | "lean_float_isinf" => some "runtime/object.cpp:2009 (IEEE masks)"
+  | "lean_float_of_bits" => some "runtime/object.cpp:2018–2024 (IEEE masks, byte copy, x86 NaN)"
+  | "lean_float_to_bits" => some "runtime/object.cpp:2026–2035 (IEEE masks and byte copy)"
+  | "lean_float32_isnan" => some "runtime/object.cpp:2059 (IEEE masks)"
+  | "lean_float32_isfinite" => some "runtime/object.cpp:2060 (IEEE masks)"
+  | "lean_float32_isinf" => some "runtime/object.cpp:2061 (IEEE masks)"
+  | "lean_float32_of_bits" => some "runtime/object.cpp:2070–2076 (IEEE masks, byte copy, x86 NaN)"
+  | "lean_float32_to_bits" => some "runtime/object.cpp:2078–2087 (IEEE masks and byte copy)"
+  | "lean_float_minimum" => some "lean.h:3467–3484 (portable fallback, IEEE masks)"
+  | "lean_float_minimum_number" => some "lean.h:3486–3507 (portable fallback, IEEE masks)"
+  | "lean_float_maximum" => some "lean.h:3509–3526 (portable fallback, IEEE masks)"
+  | "lean_float_maximum_number" => some "lean.h:3528–3549 (portable fallback, IEEE masks)"
+  | "lean_float32_minimum" => some "lean.h:3631–3648 (portable fallback, IEEE masks)"
+  | "lean_float32_minimum_number" => some "lean.h:3650–3671 (portable fallback, IEEE masks)"
+  | "lean_float32_maximum" => some "lean.h:3673–3690 (portable fallback, IEEE masks)"
+  | "lean_float32_maximum_number" => some "lean.h:3692–3713 (portable fallback, IEEE masks)"
+  | _ => none
+
+/-- Runtime bodies outside lean.h and specific branches within it. This is
 report metadata. The checked row determines the claim and its callees. -/
 def runtimeSource? (symbol : String) : Option String :=
-  if symbol == Source.Model.NumberOp.natTrailingZeros.symbol then
+  if let some source := floatSource? symbol then some source
+  else if symbol == Source.Model.NumberOp.natTrailingZeros.symbol then
     some "runtime/object.cpp:1732–1739 and lean.h:366–368,1708–1713"
   else if symbol == Source.Model.NumberOp.trailingZeros.symbol then
     some "runtime/object.cpp:1732–1734,1741–1745 and lean.h:366–368,1708–1713,1969–1975"
-  else none
+  else match symbol with
+    | "lean_uint64_mul_mod" => some "lean.h:2371–2394 (portable fallback without __uint128_t)"
+    | "lean_system_platform_windows" => some "runtime/platform.cpp:20–26 (Linux release)"
+    | "lean_system_platform_osx" => some "runtime/platform.cpp:28–34 (Linux release)"
+    | "lean_system_platform_linux" => some "runtime/platform.cpp:36–42 (Linux release)"
+    | "lean_system_platform_emscripten" => some "runtime/platform.cpp:44–50 (Linux release)"
+    | "lean_system_platform_nbits" => some "runtime/platform.cpp:12–18 on LP64"
+    | "lean_expr_mk_data" => some "kernel/expr.cpp:96–105 (tagged range below 2^20)"
+    | "lean_expr_mk_app_data" => some "kernel/expr.cpp:107–116 and lean.h:2425–2432"
+    | "lean_expr_data" =>
+      some "lean.h:621–623,772,849–857,929–932,3724–3726 (stored cache of represented expressions)"
+    | "lean_level_mk_data" => some "kernel/level.cpp:42–50 (tagged depth below 2^24)"
+    | "lean_nat_hash" => some "lean.h:1889 (tagged inputs below 2^63 only)"
+    | "lean_nat_log2" => some "runtime/object.cpp:1708–1721 (tagged inputs below 2^63 only)"
+    | "lean_nat_shiftl" => some "lean.h:1891–1908 (results below 2^63 only, any count at zero)"
+    | "lean_string_validate_utf8" =>
+      some "runtime/object.cpp:2170–2173, runtime/utf8.cpp:132–185 and lean.h:775,1258,1267"
+    | "lean_string_utf8_get" =>
+      some "runtime/object.cpp:2314–2382 and lean.h:1444 (all tagged raw indices)"
+    | "lean_string_utf8_get_opt" =>
+      some ("runtime/object.cpp:2314–2354,2418–2435 and lean.h:3225–3236 " ++
+        "(all tagged indices and MPZ indices at or beyond the end, fresh constructor on success)")
+    | "lean_string_utf8_get_bang" =>
+      some "runtime/object.cpp:2314–2354,2442–2456 (tagged character starts before the end)"
+    | "lean_string_is_valid_pos" =>
+      some "runtime/object.cpp:2493–2508 (all tagged raw indices)"
+    | "lean_string_utf8_next" =>
+      some "runtime/object.cpp:2466–2483 and lean.h:1708–1713 (tagged next index)"
+    | "lean_string_utf8_prev" =>
+      some "runtime/object.cpp:2493–2495,2543–2559 (all tagged raw indices)"
+    | "lean_byte_array_compare" =>
+      some "runtime/object.cpp:2290–2299 and lean.h:1258,1267,1365 (portable memcmp lowering)"
+    | "lean_byte_array_dec_lt" =>
+      some "runtime/object.cpp:2271–2276 and lean.h:1258,1267,1366 (portable memcmp lowering)"
+    | "lean_string_compare" =>
+      some "runtime/object.cpp:2279–2288 and lean.h:1450–1454,1566 (portable memcmp lowering)"
+    | "lean_string_memcmp" | "lean_string_memcmp_lt" | "lean_string_memcmp_compare" =>
+      some ("runtime/object.cpp:2609–2634 and lean.h:1571–1573 " ++
+        "(portable memcmp lowering, tagged offsets and count, slices in bounds)")
+    | "lean_string_hash" =>
+      some ("runtime/object.cpp:2599–2603, lean.h:776,1450–1454 and runtime/hash.cpp:15–59 " ++
+        "(aligned UTF-8 excluding terminal NUL)")
+    | "lean_byte_array_hash" =>
+      some ("runtime/object.cpp:2762–2764, lean.h:775,1258,1267 and runtime/hash.cpp:15–59 " ++
+        "(aligned bytes, empty data pointer valid or one past)")
+    | "lean_get_githash" => some "runtime/platform.cpp:52 (build revision literal)"
+    | "lean_internal_has_llvm_backend" => some "runtime/platform.cpp:54–60 (release build)"
+    | "lean_internal_has_address_sanitizer" => some "runtime/platform.cpp:62–72 (release build)"
+    | "lean_internal_is_multi_thread" => some "runtime/platform.cpp:74–80 (release build)"
+    | "lean_internal_is_debug" => some "runtime/platform.cpp:82–88 (release build)"
+    | "lean_internal_get_default_verbose" => some "util/options.cpp:15–17,26–28"
+    | "lean_internal_get_believer_trust_level" => some "library/elab_environment.cpp:69–72"
+    | "lean_internal_get_default_max_heartbeat" => some "runtime/interrupt.cpp:20–26 (release build)"
+    | "lean_internal_get_default_max_memory" => some "runtime/memory.cpp:117–123 (release build)"
+    | "lean_closure_max_args" => some "runtime/object.cpp:2918–2920 and lean.h:48,366,1708–1716"
+    | "lean_max_small_nat" => some "runtime/object.cpp:2922–2924 and lean.h:366,1688,1708–1713"
+    | _ => none
 
 /-- The source of the Clight transcription for this runtime function. -/
 def headerTrusted (symbol : String) : String :=
@@ -130,11 +213,12 @@ def headerScope (computes : Name) : MetaM TotalScope := do
 
 /-- The representation of a value of `type` in a total correctness header row: a `Float` by the bits of a
 `double` (the relations of `Tactic.Header.LeanFloat`) and a `Float32` by the bits of a `float`
-(those of `Tactic.Header.LeanFloat32`); no other type has such a row. -/
+(those of `Tactic.Header.LeanFloat32`). The binder index is an enum byte, widened to UInt64. -/
 def totalRowRepresentation (type : Expr) : MetaM TotalRepresentation := do
   let type ← whnfR type
   if type.isConstOf ``Float then return .float
   if type.isConstOf ``Float32 then return .float32
+  if type.isConstOf ``BinderInfo || type.isConstOf ``UInt64 then return .scalar
   throwError "no level-(3) header row represents a value of {type}"
 
 /-- The scope of the total correctness theorem of a row of `f`: every runtime interface, and the

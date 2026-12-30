@@ -8,7 +8,7 @@ public import CertiLean.Tactic.Certify.Report.Claim.Table
 /-!
 # Reading graph certificates for State.shareCommon
 
-A checked sharing file must have the exact member, no stored terms,
+A checked sharing file must have the exact member, matching storage,
 the release and callback checks enabled, and recognized ordinary entries.
 -/
 
@@ -34,16 +34,17 @@ def exactCallbacks : String :=
     keep constructor and count invariants, return objects, and preserve the exact string \
     and scalar-array data of the resulting heap.)"
 
-/-- Identify the two graph theorems and their different callback requirements. -/
+/-- Read both the entry heap and callback requirements of a sharing proof. -/
 def form? (env : Environment) (type : Expr) :
     Option (Array String × String × ClaimMemories) := do
   let body := type.consumeMData
   let extended := body.isAppOfArity ``Sharing.ExtendedRuns 4
-  guard (extended || body.isAppOfArity ``Sharing.Runs 4)
+  let stored := body.isAppOfArity ``Sharing.ReachedRuns 4
+  guard (stored || extended || body.isAppOfArity ``Sharing.Runs 4)
   let input := body.getArg! 0
   guard (body.getArg! 2 == input)
   let (config, warm) ← TableScope.details? env input (body.getArg! 1) 1
-  guard (warm.isEmpty && config.appArg!.isConstOf ``Bool.true)
+  guard (warm.isEmpty == !stored && config.appArg!.isConstOf ``Bool.true)
   guard ([0, 2, 3, 4, 5].all fun i => ((config.getArg! 0).getArg! i).isConstOf ``Bool.true)
   if extended then guard (((config.getArg! 0).getArg! 6).isConstOf ``Bool.false)
   let entries ← Answers.contractNames? body.appArg!
@@ -55,9 +56,12 @@ def form? (env : Environment) (type : Expr) :
       below 128 whose size and allocation fit LP64. "
     else "Constructors have a word-aligned byte area and no separate USize fields. \
       Strings and other scalar arrays require a map hit. "
+  let entry := if stored then
+      "The caller supplies a represented heap with the recorded objects and writable byte storage. "
+    else "It constructs a caller memory for every extended graph. "
   let scope := "Sharing.model extends " ++ rt.plainScope ++
-    " with closure application and the concrete lean_state_sharecommon rule. It constructs \
-    a caller memory for every extended graph. It follows map hits, copies missed \
+    " with closure application and the concrete lean_state_sharecommon rule. " ++ entry ++
+    "It follows map hits, copies missed \
     constructors, object arrays, byte arrays and heap integers, and checks the set \
     before updating the map. A constructor copy checks the parent's tag, field count \
     and scalar span after all child lookups. " ++ visits ++
@@ -66,6 +70,10 @@ def form? (env : Environment) (type : Expr) :
     contributes a reference. Factory callbacks determine the representatives, and the \
     updated state and result are packed into fresh pairs. The claim covers \
     terminating typed source runs with related, cast arguments" ++ everyAnswersScope
+  if stored then
+    let cells := if warm.contains warmPremise then #["TypedCells caller"] else #[]
+    return (warm ++ cells ++ #["HeapHeld .all at entry", "ByteStorage at entry",
+      "CodePointers for the factory and caller", callbacks], scope, .any)
   return (#[if extended then exactCallbacks else callbacks], scope, .reached (.graph "HeapGraph.Extended" #[routeTiePremise]))
 
 end CertiLeanCertify.SharingScope

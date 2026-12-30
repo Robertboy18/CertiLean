@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
+public import CertiLean.Tactic.Certify.Process.ClosureGraphs
 public import CertiLean.Tactic.Certify.Process.Reached
 public import CertiLean.Tactic.Certify.Process.Graphs
 public import CertiLean.Tactic.Certify.Report.Template
@@ -21,16 +22,27 @@ namespace CertiLeanCertify.ProcessScope
 
 open Lean CertiLean.EndToEnd CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- The complete reached statement exposes the nonvoid argument map.
-The graph statement binds its classes, answers and slots internally. -/
-def matched? (type : Expr) : Option (Expr × Expr × Expr × Bool) := do
+/-- Match the entire reached or graph statement. A callback statement
+also identifies the exact list of functions checked by the file. -/
+def details? (type : Expr) : Option (Expr × Expr × Expr × Bool × Option (List Name)) := do
   let type := type.consumeMData
   let graphs := type.isAppOfArity ``ChildProcess.GraphRuns 4
-  guard (graphs || type.getForallBody.isAppOfArity ``CountedStaticReachedRunsAt 10)
-  let #[input, file, member, ordinary] ←
-    if graphs then some type.getAppArgs else (template% ChildProcess.Reached).instance? type
+  let nested := type.isAppOfArity ``ChildProcess.CallbackGraphRuns 5
+  guard (graphs || nested || type.getForallBody.isAppOfArity ``CountedStaticReachedRunsAt 10)
+  if let some #[input, file, member, ordinary] :=
+      if graphs then some type.getAppArgs else (template% ChildProcess.Reached).instance? type then
+    guard (member == input)
+    return (input, file, ordinary, graphs, none)
+  let #[input, file, member, ordinary, built] ←
+    if nested then some type.getAppArgs else (template% ChildProcess.CallbackReached).instance? type
     | none
   guard (member == input)
+  let (_, names) ← built.listLit?
+  return (input, file, ordinary, nested, some (← names.mapM (·.name?)))
+
+/-- Both forms use the same process table and completed-task cases. -/
+def matched? (type : Expr) : Option (Expr × Expr × Expr × Bool) := do
+  let (input, file, ordinary, graphs, _) ← details? type
   return (input, file, ordinary, graphs)
 
 /-- Extra contracts and the full disjunction for the one overlapping operation. -/

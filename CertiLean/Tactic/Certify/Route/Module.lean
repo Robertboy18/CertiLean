@@ -94,7 +94,7 @@ variable (primary : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.
 
 variable (entry : Nat → Decl .impure → Prop)
   (ordinary : ∀ {limit d}, entry limit d → limit < d.params.size → Resolve.endsInBoxed d.name = false)
-variable {fieldReads : Bool}
+variable {fieldReads : CertiLean.Runtime.DeleteReads}
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
   {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}

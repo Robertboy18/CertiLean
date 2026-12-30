@@ -530,6 +530,8 @@ inductive TotalRepresentation where
   | measuredFields
   /-- A projected signed operand and a second integer from an initialized cell. -/
   | storedIntegerField
+  /-- An object in the final heap read from a slot written by a direct assignment. -/
+  | assignedData
   deriving BEq, Repr
 
 /-- The scope of a statement `f.certified.total`: its runtime interfaces, and the representations of
@@ -593,6 +595,8 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .scalarField => "live object with the scalar field initialized and ownership for any release"
   | .cachedSyntax => "Lean.Syntax in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"
+  | .assignedData => "decoded object in final memory with the replayed graph at its assigned \
+      global (cold initialization separate)"
   | .cachedData => "decoded object in final memory after graph placement and once publication \
       from initial globals (cold initialization separate)"
   | .cachedParser => "Lean.ParserDescr in final memory after graph placement and once publication \

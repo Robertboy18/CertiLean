@@ -37,9 +37,10 @@ variable {input : Closing.Input} {file : CheckedTable.File input} {member : Clos
 def entries (p : Placement) := [entry p]
 
 /-- The file, checked independently of the caller's placement, heap,
-foreign answers and closure implementation. -/
+foreign answers and closure implementation. A bounds-checked store
+uses its own runtime contract while the placement stays arbitrary. -/
 structure Verified (file : CheckedTable.File input) (member : Closing.Input)
-    (ordinary : List Contract.Entry) : Prop where
+    (ordinary : List Contract.Entry) (stores : Bool := false) : Prop where
   inline : input.inlineClosure = true
   layout : ∀ p base value, file.TypedCells value → file.Layout (table p base) value
   bodies : ∀ p base value apply {target : Runtime.Interface} {ghost : MpzGhost}
@@ -49,7 +50,7 @@ structure Verified (file : CheckedTable.File input) (member : Closing.Input)
     (LP64ClightContext.sourceIdentifier "lean_ptr_addr") = some prototype
   maps : ∀ gives p (rt : MpzGhost → Runtime.Interface),
     RouteRuntime input.program rt (.tables gives) (ordinary ++ entries p) →
-    ExternsUnit gives file.need rt input file.members file.excluded ∧
+    StoreTables stores gives file.need rt input file.members file.excluded ∧
       RouteFunctions file.need true input.program rt
         Program.GeneratedMainInlineHeader.identifiers.projection file.declarations file.functions
   found : member ∈ file.members
@@ -67,7 +68,7 @@ private theorem separate {apply : CheckedTable.Application}
 
 /-- The same checked body applies to reached memories and constructed
 graphs. All the ordinary lookup checks and application premises remain. -/
-theorem Verified.warm (v : Verified file member ordinary) {apply : CheckedTable.Application}
+theorem Verified.warm {stores : Bool} (v : Verified file member ordinary stores) {apply : CheckedTable.Application}
     (runtime : RouteRuntime input.program rt (.tables gives) (ordinary ++ entries p))
     (typed : file.TypedCells value)
     (safe : (((Source.Model.routePrims (.tables gives) file.smallTags).withWarmCells
@@ -85,9 +86,12 @@ theorem Verified.warm (v : Verified file member ordinary) {apply : CheckedTable.
   have checked := v.bodies p base value apply (runtime.layers (MpzGhost.withMalloc initial heap).headed)
   have layout := v.layout p base value typed
   have contracts := runtime.part (List.subset_append_right ordinary (entries p))
-  exact CheckedTable.File.run layout checked (keepsInPlace safe) tables map
-    (fun _ => rules fixed input.contains.nodup v.linked (contracts _) (separate layout))
+  exact CheckedTable.File.runAtStores
+    (layers := runtime.layers (MpzGhost.withMalloc initial heap).headed)
+    layout layout.extra layout.fresh (keepsInPlace safe) map
+    (checked.callees layout
+      (fun _ => rules fixed input.contains.nodup v.linked (contracts _) (separate layout)))
     (apps initial heap) (List.mem_map_of_mem (f := Closing.Input.declaration) v.found)
-    (checked.code v.found) v.lookup
+    (checked.code v.found) v.lookup tables
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Address

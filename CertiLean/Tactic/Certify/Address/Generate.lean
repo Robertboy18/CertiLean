@@ -36,7 +36,9 @@ private def publishAddress (p : Prepared) (hooks : Module.Hooks) (ctx : Module.C
   let need := mkApp2 (mkConst ``CheckedTable.File.need) input p.file
   let switches := CountedRoute.needsOf ctx.evaluation p.targets.selected.plan.bodies
   let form := if switches.scalars then CountedRoute.ScalarForm.filled else .unread
-  let defined ← p.addDefined hooks ctx ns
+  let stores := CountedRoute.usesCheckedStore p.targets.selected.plan.bodies
+  let ordinary ← p.ordinaryEntries stores
+  let defined ← p.addDefinedAt hooks ctx ns stores
   withLocalDeclD `gives Answers.typeE fun gives =>
   withLocalDeclD `placement (mkConst ``Address.Placement) fun placement =>
   withLocalDeclD `origin (mkConst ``BlockAllocation) fun origin => do
@@ -50,26 +52,27 @@ private def publishAddress (p : Prepared) (hooks : Module.Hooks) (ctx : Module.C
     let layout ← p.addLayout hooks ns #[placement, origin] table ops all outside
     let bodies ← p.addBodies hooks ns #[placement, origin] table (mkConst ``Address.bindings)
     let externs := mkApp (mkConst ``Source.Model.Externs.tables) gives
-    let asked ← mkAppM ``HAppend.hAppend #[p.targets.askedE, entries]
+    let asked ← mkAppM ``HAppend.hAppend #[ordinary, entries]
     Answers.withRuntime program externs asked fun rt => do
-      let (tables, map) ← p.headerProof rt gives defined
+      let (tables, map) ← p.headerProofAt .ordinary stores rt gives defined
       let maps ← mkLambdaFVars #[gives, placement, rt.base, rt.proof]
         (← mkAppM ``And.intro #[tables, map])
-      let file := #[input, p.file, input, p.targets.askedE]
+      let file := #[input, p.file, input, ordinary]
+      let checkedFile := file.push (toExpr stores)
       let (_, head) ← finishChecks <| mkAppN (mkConst ``Address.Verified.mk)
-        (file ++ #[RunCheck.trueRefl, layout, bodies])
+        (checkedFile ++ #[RunCheck.trueRefl, layout, bodies])
       let proof := mkApp3 head maps (← p.firstMem) (← p.lookup)
       let checked := ns ++ `verified
-      discard <| hooks.addTheorem checked (mkAppN (mkConst ``Address.Verified) file) proof
+      discard <| hooks.addTheorem checked (mkAppN (mkConst ``Address.Verified) checkedFile) proof
         "Every recorded helper has a checked body and every address read the exact LP64 prototype."
       discard <| hooks.addTheorem (ns ++ `refines_graph)
         (mkAppN (mkConst ``Address.GraphRuns) file)
-        (mkAppN (mkConst ``Address.Verified.graphRuns) (file.push (mkConst checked)))
+        (mkAppN (mkConst ``Address.Verified.graphRuns) (checkedFile.push (mkConst checked)))
         "Build the memory of any extended argument graph before choosing its address placement."
       -- From an empty static table the graph can start at the actual
       -- initialized C program. Both empty tables are checked by the kernel.
       if p.targets.selected.reads.isEmpty then
-        let mut run := mkAppN (mkConst ``Address.Verified.fromInitial) (file.push (mkConst checked))
+        let mut run := mkAppN (mkConst ``Address.Verified.fromInitial) (checkedFile.push (mkConst checked))
         for _ in [:2] do
           let .forallE _ test _ _ ← inferType run | throwError "missing table check"
           let some (_, _, nil) := test.eq? | throwError "expected the empty table"
@@ -87,7 +90,7 @@ private def publishAddress (p : Prepared) (hooks : Module.Hooks) (ctx : Module.C
           let warm := mkApp3 (mkConst ``CheckedTable.File.warm) input p.file value
           let (held, premise) := form.premise need program warm
           let args := #[input, p.file, input, placement, origin, value, codes,
-            p.targets.askedE, gives, rt.base, held.beta #[codes], mkConst checked, rt.proof,
+            ordinary, gives, rt.base, held.beta #[codes], toExpr stores, mkConst checked, rt.proof,
             typed, premise.beta #[codes]]
           let term := if switches.closures then
               mkAppN (mkConst ``Address.Verified.reachedWithCallbacks) args

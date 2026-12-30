@@ -9,8 +9,8 @@ public import CertiLean.Program.Ground.Represents
 /-!
 # Loading a ground object
 
-The function reads the word held in a pointer global, casts it to the
-object ABI and returns it. The call preserves every existing block.
+The function reads the word held in a pointer global, optionally casts
+it to the object ABI and returns it. The call preserves every existing block.
 The initialization and the source decoder can be supplied separately.
 -/
 
@@ -24,26 +24,36 @@ open GeneratedMain RuntimeRefinement DirectCall Callback ClosureRuntimeLayer
 open CompCert.V318.Concrete.Global ToClight
 local notation "ctx" => LP64ClightContext.context
 
-/-- The three names in a global read, and the type of the global. -/
+/-- The names, type and presence of an explicit cast in a global read. -/
 structure Layout where
   start : Clight.Ident
   dst : Clight.Ident
   global : Clight.Ident
   type : Clight.CType
+  cast : Bool := true
 
 /-- Identify the source of the assignment. `Checked` validates its types,
 the destination, the return and the rest of the function. -/
 def inspect (fn : Clight.Function) : Option Layout := do
-  let .label start (.sequence (.sequence .skip (.assign (.variable dst _)
-    (.cast (.variable symbol ty) _))) _) := fn.body | none
-  return ⟨start, dst, symbol, ty⟩
+  let .label start (.sequence (.sequence .skip (.assign (.variable dst _) rhs)) _) :=
+    fn.body | none
+  match rhs with
+  | .cast (.variable symbol ty) _ => return ⟨start, dst, symbol, ty, true⟩
+  | .variable symbol ty => return ⟨start, dst, symbol, ty, false⟩
+  | _ => none
+
+/-- A closed static is read through a cast. A pointer assigned during
+initialization can already have the correct C type at the read site. -/
+def Layout.rhs (l : Layout) : Clight.Expr :=
+  let v := Clight.Expr.variable l.global l.type
+  if l.cast then .cast v object else v
 
 /-- The getter has no calls, even when the optimized IR has an increment
 of an uncounted static object. -/
 def body (l : Layout) : Clight.Statement :=
   .label l.start <| .sequence
     (.sequence .skip <| .assign (.variable l.dst object)
-      (.cast (.variable l.global l.type) object))
+      l.rhs)
     (.sequence .skip <| .return (some (.variable l.dst object)))
 
 /-- Check the actual function and the pointer symbol in its own program. -/
@@ -88,6 +98,13 @@ theorem Checked.executes (ok : Checked i l name) (rt : Interface)
     refine .lvalue (.global (entry.localAbsent ok.free) found) ?_
     rw [ok.globalType]
     exact (preserved.load valid .int64 0).symm.trans read
+  have eval : EvalExpr (clightModel p rt) locals temps start l.rhs word := by
+    unfold Layout.rhs
+    split
+    · exact .cast expr (by rw [ok.globalType]; exact cast _)
+    · exact expr
+  have type : l.rhs.typeOf = object := by
+    cases h : l.cast <;> simp [Layout.rhs, h, Clight.Expr.typeOf, ok.globalType]
   obtain ⟨b, localVar⟩ := entry.localLookup (List.mem_append_right i.function.parameters
     (List.mem_of_find?_eq_some ok.dst))
   have frame := Partial.wordFrame (i := i) entry
@@ -106,8 +123,7 @@ theorem Checked.executes (ok : Checked i l name) (rt : Interface)
     rw [← ok.bodyEq] at steps
     exact ⟨_, _, kept, .cons (.internalFunction entry) steps⟩
   exact ⟨_, .cons .label <| .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
-    .cons (.assign (.local localVar) (.cast expr (by rw [ok.globalType]; exact cast _))
-      (cast _) assign) <| .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
+    .cons (.assign (.local localVar) eval (by rw [type]; exact cast _) assign) <| .cons .skipSequence <| .cons .sequence <| .cons .skipSequence <|
     .single (.returnSome (.lvalue (.local localVar) load) (ok.result ▸ cast _) free)⟩
 
 /-- Every word in the static graph, including nested fields, arrays,
@@ -160,6 +176,30 @@ def Returns (i : Closing.Input) (initial : Memory.State) (word : Value)
         fun _ _ _ _ _ _ => Subsingleton.elim ..⟩ : MemRep Unit).outputs i.program rt)
     (fun _ => ())
 
+/-- A getter transfers any representation of its slot that is stable
+under allocation and deallocation of fresh stack frames. The block may
+come from the static image or a write by a module initializer. -/
+theorem Checked.total {A : Type} (ok : Checked i l name) (rt : Interface)
+    (address : (ofProgram i.program.input).findSymbol (LP64ClightContext.sourceIdentifier name) =
+        some block)
+    (valid : m.validBlock block) (read : m.load .int64 block 0 = some word)
+    (wordOk : Partial.Word word) {out : MemRep A} {x : A}
+    (stable : ∀ last, m.PreservesExistingBlocks last → out.holds last x word) :
+    TotalCorrect (clightMemorySystem i.program rt i.function)
+      ((inputs i rt m).atCalls fun _ _ h => h)
+      (out.outputs i.program rt) (fun _ => x) := by
+  have det : ExternalsFunctional (clightModel i.program rt)
+      (CalledExternals i.program [i.identifier]) := by
+    intro ext args m tr v exit tr' v' exit' called
+    exact False.elim (List.not_mem_nil (mem_of_calledExternalsCheck
+      (calledExternalsCheck_of_key ok.targets) called))
+  apply totalWith ok.member ok.closed det
+  intro call input
+  obtain ⟨len, prior⟩ := input
+  obtain ⟨final, tr, keep, run⟩ := ok.executes rt len address (prior.validBlock valid)
+    ((prior.load valid .int64 0).symm.trans read) wordOk
+  exact ⟨_, _, tr, stable final (prior.trans keep), run⟩
+
 /-- No assumption on runtime calls is needed because the getter calls no
 externals. The proof supplies a run and covers every run of each call. -/
 theorem Checked.returns {g : GroundValue}
@@ -173,18 +213,8 @@ theorem Checked.returns {g : GroundValue}
     initial address
   have wordOk : Partial.Word word := by cases rep <;> trivial
   intro rt
-  have det : ExternalsFunctional (clightModel i.program rt)
-      (CalledExternals i.program [i.identifier]) := by
-    intro ext args m tr v exit tr' v' exit' called
-    exact False.elim (List.not_mem_nil (mem_of_calledExternalsCheck
-      (calledExternalsCheck_of_key ok.targets) called))
-  apply totalWith ok.member ok.closed det
-  intro call input
-  obtain ⟨len, prior⟩ := input
-  obtain ⟨final, tr, keep, run⟩ := ok.executes rt len address (prior.validBlock valid)
-    ((prior.load valid .int64 0).symm.trans read) wordOk
-  have both := prior.trans keep
-  exact ⟨_, _, tr, ⟨rfl, both, preserves both rep⟩, run⟩
+  exact ok.total rt address valid read wordOk fun _ kept =>
+    ⟨rfl, kept, preserves kept rep⟩
 
 /-- A read of the reconstructed file's initial value followed by a total
 correctness theorem in every runtime. `graph` fixes the result, independently

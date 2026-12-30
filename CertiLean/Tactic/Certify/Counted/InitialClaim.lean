@@ -84,7 +84,9 @@ def addTrees (hooks : Module.Hooks) (reachedName : Name) (foundE : Expr) (lemmaN
   let some (_, check, _) := signature.eq?
     | throwError "counted: expected an equality for the tree parameters"
   let yes := mkConst ``Bool.true
-  let treesName := reachedName.getPrefix ++ `refines_trees
+  -- Take the prefix inside the macro scopes. Two initializers can differ only in
+  -- their final scope, which must survive when we name a sibling theorem.
+  let treesName := reachedName.modifyBase Name.getPrefix ++ `refines_trees
   unless ← kernelEqual treesName check yes do return #[]
   let value := mkApp trees (← mkEqRefl yes)
   let cost ← hooks.addTheorem treesName (← inferType value) value
@@ -110,7 +112,7 @@ the kernel's heartbeats of each. -/
 def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (inputE : Expr)
     (inline? : Option Expr) (declarationE countedType countedValue : Expr) (doc : String) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := refinesName.getPrefix
+  let ns := refinesName.modifyBase Name.getPrefix
   let some head := countedType.getAppFn.constName?
     | throwError "counted: unexpected claim {countedType}"
   let foundE := match inline? with
@@ -173,7 +175,7 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
 function whose refinement theorem is `refinesName`: `counted` beside it when the route added that
 theorem (`addClaims` at an entry with scalar parameters), `refinesName` otherwise. -/
 def countedName (refinesName : Name) (theorems : Array (Name × Nat)) : Name :=
-  let counted := refinesName.getPrefix ++ `counted
+  let counted := refinesName.modifyBase Name.getPrefix ++ `counted
   if theorems.any (·.1 == counted) then counted else refinesName
 
 end Counted

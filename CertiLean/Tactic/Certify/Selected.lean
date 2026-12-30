@@ -275,10 +275,10 @@ def selectedSwitch? (original name : Name) :
       (withoutShapes i)
     if selected.isSome || wrapper then return selected
   let old := if counted then `typed_reached_assumed else `typed_assumed
-  unless (← getEnv).contains (original.getPrefix ++ old) do return none
+  unless (← getEnv).contains (original.modifyBase Name.getPrefix ++ old) do return none
   -- A default arm can accept a wide boxed word. Keep the actual tag
   -- condition while checking independence of every constructor layout.
-  checkedEntry? (original.getPrefix ++ `refines_tag)
+  checkedEntry? (original.modifyBase Name.getPrefix ++ `refines_tag)
     "The discriminant may be any constructor or a boxed word below 2^32."
     (withoutShapes i true)
 
@@ -305,7 +305,7 @@ def arrayImage? (original name : Name) :
   let some (cost, used, size) ← checkedEntry? name
     "Calls from finite argument graphs placed in any caller memory by the allocation rules."
     (mkAppM ``ArgumentsArrayRuns.graph #[mkConst original]) | return none
-  let some (extra, axioms, nodes) ← checkedEntry? (name.getPrefix ++ `refines_array_steps)
+  let some (extra, axioms, nodes) ← checkedEntry? (name.modifyBase Name.getPrefix ++ `refines_array_steps)
     "The returned heap supports the next call without a fresh representation hypothesis."
     (arraySteps i) | return some (cost, used, size)
   return some (⟨cost.heartbeats + extra.heartbeats, cost.milliseconds + extra.milliseconds⟩,

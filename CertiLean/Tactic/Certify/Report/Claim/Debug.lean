@@ -5,7 +5,7 @@ module
 public import CertiLean.Tactic.Certify.Report.Claim.Streams
 public import CertiLean.Tactic.Certify.Report.Claim.Table
 public import CertiLean.Tactic.Certify.Debug.HeaderFile
-public import CertiLean.Tactic.Certify.Debug.PrintMerge
+public import CertiLean.Tactic.Certify.Debug.PrintReached
 
 /-!
 # Recognizing debug continuation certificates
@@ -96,7 +96,7 @@ private def callbackMembers (env : Environment) (ns : Name) (outer inner : Expr)
 continuations against their kernel proof and decode every header family. -/
 private def timerScope? (env : Environment) (input file code : Expr) : Option String := do
   let some name := input.constName? | none
-  let ns := name.getPrefix
+  let ns := name.modifyBase Name.getPrefix
   guard (code.isConstOf (ns ++ `sleepCode))
   let data := unfoldNamed env code
   guard (data.isAppOfArity ``Debug.Header.SleepCode.mk 4)
@@ -139,31 +139,66 @@ private def printConfig (config : Expr) : Bool :=
   config.appArg!.isConstOf ``Bool.false &&
     [0, 1, 4, 7].all fun i => (need.getArg! i).isConstOf ``Bool.true
 
-/-- Accept a checked merge only for its two files, original reader, checked
-writer and common-program proof. The two callback obligations remain. -/
-private def merge? (env : Environment) (body : Expr) :
-    Option (Array String × String × ClaimMemories) := do
+/-- A checked writer must belong to this reader, have empty tables and
+agree on the heap requirements. Check the actual common-program proof. -/
+private def checkWriter (env : Environment) (body config expected : Expr) : Option Unit := do
   let input := body.getArg! 0
   let io := body.getArg! 1
-  let file := body.getArg! 2
   let stderr := body.getArg! 3
   let some name := input.constName? | none
-  let ns := name.getPrefix
+  let ns := name.modifyBase Name.getPrefix
   let out := ns ++ `stderr
   guard (name == ns ++ `input && io.isConstOf (out ++ `input) &&
-    file.isConstOf (ns ++ `checkedFile) && stderr.isConstOf (out ++ `checkedFile))
-  let (config, statics) ← StreamClaim.checkedFile? env input file
-  let (other, values) ← StreamClaim.checkedFile? env io stderr
-  guard (statics.isEmpty && values.isEmpty && config == other && printConfig config)
+    stderr.isConstOf (out ++ `checkedFile))
+  let (other, values, false) ← StreamClaim.checkedFile? env io stderr | none
+  guard (values.isEmpty && config == other)
   let reader ← env.find? (ns ++ `refines)
   let writer ← env.find? (out ++ `writer)
   let pair ← env.find? (out ++ `pair)
-  guard (reader.type == mkApp3 (mkConst ``Debug.Print.ProgramRuns) input file input &&
-    writer.type == mkApp2 (mkConst ``Debug.Print.Stderr) io stderr &&
+  guard (reader.type == expected && writer.type == mkApp2 (mkConst ``Debug.Print.Stderr) io stderr &&
     pair.type == mkApp2 (mkConst ``Debug.Print.Pair) input io)
-  return (#[callbacks, methods], "The kernel checks the stderr export, both files, their merge, \
-    the shared code addresses, the getter prototypes and initial memory. " ++ printScope,
+
+private def mergeScope : String :=
+  "The kernel checks the stderr export, both files, their merge, the shared code addresses, \
+    the getter prototypes and initial memory. "
+
+/-- The original empty-table theorem constructs caller graphs. -/
+private def merge? (env : Environment) (body : Expr) :
+    Option (Array String × String × ClaimMemories) := do
+  let input := body.getArg! 0
+  let file := body.getArg! 2
+  let some name := input.constName? | none
+  guard (file.isConstOf (name.modifyBase Name.getPrefix ++ `checkedFile))
+  let (config, statics, false) ← StreamClaim.checkedFile? env input file | none
+  guard (statics.isEmpty && printConfig config)
+  checkWriter env body config (mkApp3 (mkConst ``Debug.Print.ProgramRuns) input file input)
+  return (#[callbacks, methods], mergeScope ++ printScope,
     .reached (.graph "HeapGraph.Extended" #[routeTiePremise]))
+
+/-- A trace with globals consumes an already represented heap. A caller
+must supply these placements even for the concrete merged program. -/
+private def reached? (env : Environment) (body : Expr) (merged : Bool) :
+    Option (Array String × String × ClaimMemories) := do
+  let input := body.getArg! 0
+  let file := body.getArg! (if merged then 2 else 1)
+  let some name := input.constName? | none
+  guard (name == name.modifyBase Name.getPrefix ++ `input)
+  let (config, warm) ← TableScope.details? env input file 1
+  guard (!warm.isEmpty && printConfig config)
+  let expected := mkApp3 (mkConst ``Debug.Print.ReachedRuns) input file input
+  if merged then checkWriter env body config expected else guard (body == expected)
+  let cells := if warm.contains warmPremise then #["TypedCells caller"] else #[]
+  let link := if merged then #[] else #[linkedStderr]
+  let premises := warm ++ cells ++ #["HeapHeld .all at entry", "Live roots for all stream channels"] ++
+    link ++ #[callbacks, methods]
+  let scope := (if merged then mergeScope else "") ++
+    "The caller supplies a represented heap, the recorded static and once-cell placements, \
+      and live stream roots. A returning trace passes its original message pointer to the \
+      checked lean_io_eprintln implementation. It requires IO.ok on unit, checks the zero \
+      tag, drops the result and applies the continuation to boxed unit. The trace is \
+      existential and no device output is specified. The claim covers terminating typed \
+      source runs with related, cast arguments" ++ everyAnswersScope
+  return (premises, scope, .any)
 
 /-- Only the original bare member with its checked file qualifies. Avoid
 classifying extra premises or a different member as the root certificate. -/
@@ -173,21 +208,23 @@ def read? (env : Environment) (type : Expr) : Option (Array String × String × 
       body.getForallBody.isAppOfArity ``EvaluatedOrderedRuns 14 ||
       body.getForallBody.isAppOfArity ``EvaluatedStaticRuns 13 then return ← stored? env body
   if body.isAppOfArity ``Debug.Print.MergedRuns 4 then return ← merge? env body
+  if body.isAppOfArity ``Debug.Print.ReachedRuns 3 then return ← reached? env body false
+  if body.isAppOfArity ``Debug.Print.MergedReached 4 then return ← reached? env body true
   let checked := body.isAppOfArity ``Debug.ThunkRuns 5
   let printed := body.isAppOfArity ``Debug.Print.ProgramRuns 3
   guard (checked || printed || body.isAppOfArity ``Debug.ProgramRuns 3)
   let input := body.getArg! 0
   let file := body.getArg! 1
   let some name := input.constName? | none
-  guard (body.getArg! 2 == input && file.isConstOf (name.getPrefix ++ `checkedFile))
-  let (config, statics) ← StreamClaim.checkedFile? env input file
+  guard (body.getArg! 2 == input && file.isConstOf (name.modifyBase Name.getPrefix ++ `checkedFile))
+  let (config, statics, false) ← StreamClaim.checkedFile? env input file | none
   guard statics.isEmpty
   let memory := ClaimMemories.reached (.graph "HeapGraph.Extended" #[routeTiePremise])
   if printed then
     guard (printConfig config)
     return (#[linkedStderr, callbacks, methods], printScope, memory)
   if checked then
-    callbackMembers env name.getPrefix (body.getArg! 3) (body.getArg! 4)
+    callbackMembers env (name.modifyBase Name.getPrefix) (body.getArg! 3) (body.getArg! 4)
     return (#[], localThunk ++ scope, memory)
   return (#[callbacks], scope, memory)
 

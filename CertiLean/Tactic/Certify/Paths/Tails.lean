@@ -540,7 +540,7 @@ def certifyTails (hooks : Module.Hooks) (context : Context) (recursive : Bool :=
     TermElabM Outcome := do
   unless context.header && context.line && context.papTargetsE?.isNone do
     throwError "tails: {context.f} is not of the line route at the inline-closure header"
-  let ns := context.refinesName.getPrefix
+  let ns := context.refinesName.modifyBase Name.getPrefix
   let params ← Body.listElements (← mkAppM ``Array.toList
     #[← mkAppM ``Signature.params #[← mkAppM ``Decl.toSignature #[context.paramsE]]])
   let lets ← tailsLets context.codeE
@@ -637,7 +637,7 @@ def tails? (hooks : Module.Hooks) (context : Context) (run : Bool) :
     TermElabM (Option Outcome) := do
   unless run do return none
   attemptOr (limits := false) (some <$> certifyTails hooks context) fun error => do
-    stepFails (context.refinesName.getPrefix.str "tails route") error
+    stepFails ((context.refinesName.modifyBase Name.getPrefix).str "tails route") error
     return none
 
 end CertiLean.Tactic.Certify.Counted

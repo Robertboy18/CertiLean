@@ -43,7 +43,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool} {ambient : JoinEnv}
+  {fieldReads : CertiLean.Runtime.DeleteReads} {ambient : JoinEnv}
   {profile : RouteProfile program runtime ids runtimeHeader primitives}
   {module : BodyModule program functions} {d : LetDecl .impure} {next : Code .impure}
 
@@ -134,7 +134,7 @@ theorem casesStep {typeName : Name} {type : Expr} {discr : FVarId}
             some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads ambient state arm.getCode)
           frame.run.compatibility lookup (by simpa using switch)
           (fun _ _ _ _ guarded read selection =>
-            CertiLean.Runtime.InPlaceAtWith.cases guarded read rfl selection)
+            CertiLean.Runtime.InPlaceAtWith.scalarCases guarded read rfl selection)
           (fun arm member _ _ _ _ _ => run arm member (ready.alternative member)
             ((ClightSemantics.Continuation.callContinuation_afterSourceSeq _ _).trans same))
     · have bounded : constructorArms arms = true ∨ primitives.smallTags = true := by
@@ -162,8 +162,8 @@ theorem casesStep {typeName : Name} {type : Expr} {discr : FVarId}
                   lookup object bounded held.2.1 held.2.2 read)
             (fun arm member _ _ _ _ _ _ armSame _ =>
               (LocatedRecursiveWith.counted_of_withCounts (otherType := default)
-                (run arm member (ready.alternative member) armSame)).of_fact_imp fun _ held =>
-                  CertiLean.Runtime.InPlaceAtWith.arm held.1.1 member fun _ _ equal => by
+                (run arm member (ready.alternative member) armSame)).of_fact_imp fun _ wf held =>
+                  CertiLean.Runtime.InPlaceAtWith.armValid held.1.1 wf member fun _ _ equal => by
                     subst equal
                     obtain ⟨value, read, tagged⟩ := held.2
                     exact ⟨value, read, CertiLean.Runtime.Value.caseTag?_of_readTag? tagged⟩)

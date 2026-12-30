@@ -117,8 +117,8 @@ def lastAt? {α : Type} : List α → Option α
   | [] => none
   | a :: as => some (lastAt a as)
 
-/-- `200` or `1` by the side of the option, minus `3`; `flag` is unused. -/
-def joinAt (flag : UInt8) (x : Option UInt32) : UInt64 :=
+/-- `200` or `1` by the side of the option, minus `3`; the first argument is unused. -/
+def joinAt (_flag : UInt8) (x : Option UInt32) : UInt64 :=
   (match x with | some _ => 200 | none => 1) - 3
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/

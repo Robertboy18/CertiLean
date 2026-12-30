@@ -26,7 +26,7 @@ example : CertiLean.EndToEnd.ByteArrayCallRefines byte.certified.program
 /-- The size counts elements, each eight bytes long. -/
 def count (a : @& FloatArray) : Nat := a.size
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean count
 
@@ -34,6 +34,14 @@ certilean count
 example : CertiLean.EndToEnd.FloatCallRefines count.certified.program
     count.certified.function count.certified.declaration count.certified.code :=
   count.certified.refines
+
+open CertiLean.EmitC in
+/-- For each representable array, the result counts its elements, including the empty case. -/
+example (xs : FloatArray) :
+    ObjectMeasure.Returned.Computes count.certified.input ⟨1, [0], rfl, by decide, rfl⟩
+      ((ObjectMeasure.Returned.inspect count.certified.function 0 []).get (by decide +kernel))
+      .floats xs id Function.injective_id (count xs) :=
+  count.certified.total xs
 
 /-- A tagged index selects a double. -/
 def boxed (a : @& FloatArray) (i : @& Nat) (h : i < a.size) : Float := a.get i h

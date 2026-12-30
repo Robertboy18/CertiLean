@@ -239,4 +239,70 @@ run_meta do
   let plain := mkAppN head (info.type.getAppArgs.set! switch (toExpr false))
   if CertiLeanCertify.boundsTags env plain then throwError "a domain without the switch"
 
+/-! ## A sparse switch after a previous match -/
+
+namespace Narrow
+
+open Closing.Sparse
+
+inductive Reply where
+  | data (n : Nat)
+  | error (n : Nat)
+  | pending
+  | absent
+
+@[inline] def resolved : Reply → Bool
+  | .data _ | .error _ => true
+  | .pending | .absent => false
+
+@[noinline] def resolveSlow (x : Reply) : { y // resolved y } :=
+  match x with
+  | .pending => ⟨.data 5, rfl⟩
+  | _ => ⟨.error 7, rfl⟩
+
+@[inline] def resolve (x : Reply) : { y // resolved y } :=
+  if h : resolved x then ⟨x, h⟩ else resolveSlow x
+
+/-- The compiled body tests for pending and absent replies and jumps to
+a second switch. Only the two resolved constructors have arms there. -/
+def read (x : Reply) : Nat :=
+  match resolve x with
+  | ⟨.data n, _⟩ => n
+  | ⟨.error n, _⟩ => n + 1
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean read
+
+/-- A tag from another switch cannot execute an absent arm, even if
+the tag is in the whole-body table. -/
+theorem missingArm {whole active : GlobalInfo} {c : Cases .impure}
+    (checked : Selection whole active c) {rt : RuntimeModel} {joins : JoinEnv}
+    {state : rt.State} {discr : rt.Value} {tag : Nat} {result : ExecResult rt}
+    (read : rt.read state c.discr = some discr) (tagged : rt.tag discr state = some tag)
+    (missing : tag ∉ explicitTags c.alts)
+    (noDefault : ∀ body, .default body ∉ c.alts.toList) :
+    ¬ CertiLean.Exec rt joins state (.cases c) result := by
+  intro run
+  obtain ⟨d, t, body, lookup, tagOf, _, selected, _⟩ := checked.runs rt joins state result run
+  obtain rfl := Option.some.inj (lookup.symm.trans read)
+  obtain rfl := Option.some.inj (tagOf.symm.trans tagged)
+  rcases selected with ⟨info, mem, same, _, _⟩ | ⟨_, mem⟩
+  · exact missing (List.mem_filterMap.mpr ⟨_, mem, congrArg some same⟩)
+  · exact noDefault body mem
+
+/-- A local domain cannot justify a tag missing from the original table. -/
+example (x : FVarId) :
+    let c : Cases .impure := .mk ``Reply ImpureType.object x #[
+      .ctorAlt ⟨``Reply.error, 1, 1, 0, 0⟩ (.return x)]
+    let whole := GlobalInfo.ofConstructorTags fun _ => [0]
+    let unchecked := GlobalInfo.ofConstructorTags fun _ => [1]
+    legal unchecked c = true ∧ legal whole c = false ∧ legal (activeGlobals whole) c = false := by
+  exact ⟨rfl, rfl, rfl⟩
+
+#assert_axioms read.certified.refines read.certified.refines_reached missingArm
+  selection_of_legal of_check
+
+end Narrow
+
 end CertiLeanTest.Certify.CountedDefaults

@@ -131,7 +131,7 @@ theorem TaskState.rename_rename (first second : Address → Address) (state : Ta
 theorem Payload.rename_rename (first second : Address → Address) (payload : Payload) :
     (payload.rename first).rename second = payload.rename (second ∘ first) := by
   cases payload <;>
-    simp [Payload.rename, List.map_map, Option.map_map, Value.rename_comp, Value.rename_rename,
+    simp [Payload.rename, List.map_map, Option.map_map, Value.rename_comp,
       TaskState.rename_rename]
 
 /-- Renaming twice is renaming by the composite. -/
@@ -169,7 +169,7 @@ theorem HeapObject.Valid.rename {limits : RuntimeLimits} {object : HeapObject}
   refine ⟨live, ?_⟩
   cases payload <;> simp only [HeapObject.rename, Payload.rename] <;>
     (try simp only [allObjectValues_map_rename, optionalObjectValue_map_rename,
-      TaskState.valid_rename, Value.isObject_rename, List.length_map]) <;>
+      TaskState.valid_rename, List.length_map]) <;>
     first
       | exact shape
       | exact ⟨shape.1, shape.2.1, (Value.isObject_rename _ _).2 shape.2.2⟩

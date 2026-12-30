@@ -25,6 +25,7 @@ public import CertiLean.EndToEnd.Closing.Route.RunConstants
 public import CertiLean.EndToEnd.Closing.Route.RunStatic
 public import CertiLean.EndToEnd.Closing.Route.Table
 public import CertiLean.Tactic.Certify.Answers
+public meta import CertiLean.Tactic.Certify.Route.ArrayTargets
 public import CertiLean.Tactic.Certify.Route.Direct
 public import CertiLean.Tactic.Certify.Built.Claim
 public import CertiLean.Tactic.Certify.Built.CodeMap
@@ -157,10 +158,10 @@ def selfTail (self : Name) (declaration : LetDecl .impure) (next : Code .impure)
 
 /-- A shared setter prefix after a reuse test. The join starts with the writes
 for the fresh object, followed by the continuation common to both arms. -/
-private def sharedFill? (decl : FunDecl .impure) (code : Code .impure) :
+def sharedFill? (decl : FunDecl .impure) (code : Code .impure) :
     Option (Code .impure × Code .impure) := do
   let .cases (.mk _ _ _ ⟨[reuse, fresh]⟩) := code | none
-  let suffix ← RouteWitness.joinFill? decl fresh.getCode
+  let suffix ← RouteWitness.joinFill? decl fresh.getCode true true
   guard !EmitC.SemanticBridge.caseAlternativesUseSwitch [reuse, fresh]
   return (reuse.getCode, suffix)
 
@@ -172,7 +173,7 @@ partial def witness (node? : Name → Option BodyWitness) (self : Name) (names :
   | .return _ | .unreach _ => .ok .leaf
   | .let declaration next => do
       if selfTail self declaration next then return .tail
-      if let some suffix := RouteWitness.afterFill? true declaration next then
+      if let some suffix := RouteWitness.afterFill? true declaration next (boxes := true) then
         return .filled (← witness node? self names suffix)
       match declaration.value with
       | .box .. | .unbox _ | .sproj .. | .uproj .. | .fvar .. =>
@@ -281,7 +282,7 @@ def closureUse (bodies : List (Code .impure)) : ClosureUse :=
 
 /-- A store whose bounds are checked by the runtime needs the counted array
 write rules, just like a store with an erased proof of the bounds. -/
-private def usesCheckedStore (bodies : List (Code .impure)) : Bool :=
+def usesCheckedStore (bodies : List (Code .impure)) : Bool :=
   bodies.any (anyNode (callsName [Source.Model.OwnedOp.setBang.name]))
 
 /-- Whether a module uses a checked store or has a claim at the tables of
@@ -405,7 +406,7 @@ def needsOf (evaluation : Evaluation) (bodies : List (Code .impure)) (applies : 
 /-- The translation unit can declare an incompatible operation outside this
 group of bodies. Omit its family only when no body calls it. The kernel
 checks the omitted names again in every application via `ContractLine.checkValue`. -/
-private def excludedFamilies (evaluation : Evaluation) (need : RouteConfig)
+def excludedFamilies (evaluation : Evaluation) (need : RouteConfig)
     (bodies : List (Code .impure)) : List Name :=
   Source.Model.CallFamily.kinds.flatMap fun kind =>
     if kind.all.any (fun op => !(routeTable kind).has need op &&
@@ -526,11 +527,13 @@ def declarationsOf (evaluation : Evaluation) (members : List Nat) : List (Decl .
 
 /-- The module of the definition `index` of `evaluation` and of the definitions named `roots`, as
 the indices of its definitions with `index` first: those that they reach by full applications. When
-one of them applies a closure, also those that a member partially applies
-(`Module.memberPapTargets`), until there is no other one: the function of a closure that the module
-builds is then a member, and the calls of this closure are runs of its certified body. A function of
-`outside` is a member only when a member calls it. Without an application no function of a closure
-runs. -/
+one of them applies a closure, also close under partial applications
+(`Module.memberPapTargets`) that may be called through the direct closure ABI.
+A wrapper taking an array of arguments cannot be called that way at any
+arity (`Closing.ArrayEntry.noDirectRun`). Its declaration still supplies
+the arity of the partial application, and all full applications and roots
+are still followed. A function of `outside` is a member only when a member
+calls it. Without an application no function of a closure runs. -/
 def membersOf (evaluation : Evaluation) (index : Nat) (roots : List Name := [])
     (outside : List Name := []) : List Nat := Id.run do
   let mut roots := roots
@@ -541,6 +544,7 @@ def membersOf (evaluation : Evaluation) (index : Nat) (roots : List Name := [])
       let definition ← evaluation.definitions[j]?
       let .code _ := definition.declaration.value | none
       guard !outside.contains definition.declaration.name
+      guard !Closing.ArrayEntry.check definition.declaration.params.size definition.lowered.function
       some definition.declaration.name
     if built.isEmpty then break
     roots := roots ++ built
@@ -555,11 +559,12 @@ def partiallyApplied (bodies : List (Code .impure)) : List Name :=
     | _ => none).eraseDups
 
 /-- Find the first allocation whose scalar words can remain uninitialized.
-At a checked reuse join, the allocation arm ends immediately in the jump. -/
+At a checked reuse join, the allocation arm ends in the jump after zero or more stores. -/
 private partial def unfilled? (code : Code .impure) : Option (Code .impure) :=
   match code with
   | .let d rest =>
-      if !RouteWitness.smallCheck d.value && (RouteWitness.afterFill? true d rest).isNone then
+      if !RouteWitness.smallCheck d.value &&
+          (RouteWitness.afterFill? true d rest (boxes := true)).isNone then
         some code
       else unfilled? rest
   | .jp decl rest =>
@@ -906,7 +911,7 @@ partial def rejectedNodes
       return if ← accepts single env (alone code) then [] else [code]
     match witness, code with
     | .filled next, .let d rest =>
-        let some suffix := RouteWitness.afterFill? true d rest | return [code]
+        let some suffix := RouteWitness.afterFill? true d rest (boxes := true) | return [code]
         let failures ← rejectedNodes accepts next env suffix
         if failures.isEmpty && !(← accepts witness env code) then return [code]
         return failures
@@ -1004,6 +1009,29 @@ def addTogether (hooks : Module.Hooks) (name : Name) (facts : Array Fact) :
     TermElabM Unit := do
   let some (n, t, v, doc) := together? name facts | return
   discard <| hooks.addTheorem n t v doc
+  projectFacts hooks name facts
+
+/-- Check long lists of member proofs from the end. Each group proves its
+members conjoined with the already checked suffix. Thus the final theorem
+and the projections used by every member have exactly their original types.
+Within each group the kernel still shares reductions of the program. -/
+def addEntryGroups (hooks : Module.Hooks) (name : Name) (facts : Array Fact) (groupSize : Nat) :
+    TermElabM Unit := do
+  let limit := max 2 groupSize
+  if facts.size ≤ limit then return ← addTogether hooks name facts
+  let mut stop := facts.size
+  let mut suffix := #[]
+  let mut index := 0
+  while stop > 0 do
+    let start := stop - limit
+    let part := if start == 0 then name else .num name index
+    let group := facts.extract start stop ++ suffix
+    let some (_, type, proof, doc) := together? part group
+      | throwError "expected a group of member checks"
+    discard <| hooks.addTheorem part type proof doc
+    suffix := #[(part, type, ← Answers.constE part, doc)]
+    index := index + 1
+    stop := start
   projectFacts hooks name facts
 
 /-- All initializers see the same recording. Check the independent facts in one
@@ -1681,8 +1709,10 @@ private def prepareModule (shared : Option SharedFacts)
   let smallTagsE := toExpr smallTags
   let linear := usesLinear bodies
   let checkedStore := usesCheckedStore bodies
-  if (linear || checkedStore) && (tables || applies || (closureUse bodies).any) then
-    throwError "array marking and checked stores require a module without closed terms or closures"
+  if linear && (tables || applies || (closureUse bodies).any) then
+    throwError "array marking requires a module without closed terms or closures"
+  if checkedStore && (linear || !externs || !need.hasArrayCall .set) then
+    throwError "checked stores require the ordinary runtime tables with array stores enabled"
   let table ← if linear then do
       unless table.otherNames.isEmpty do
         throwError "the array mark rule needs a module without other direct calls"
@@ -1720,11 +1750,19 @@ private def prepareModule (shared : Option SharedFacts)
     addOwnBodies hooks plan table needE excludedE externs smallTags members.toList
   -- The arguments of the claim theorem.
   let claimTheorem := match use with
-    | .builds => ``Closing.Input.routeBuiltModuleCallRefines
-    | .applies => ``Closing.Input.routeClosuresModuleCallRefines
+    | .builds =>
+      if checkedStore then ``Closing.Input.routeCheckedBuiltModuleCallRefines
+      else ``Closing.Input.routeBuiltModuleCallRefines
+    | .applies =>
+      if checkedStore then ``Closing.Input.routeCheckedClosuresModuleCallRefines
+      else ``Closing.Input.routeClosuresModuleCallRefines
     | .none =>
       if linear then ``Closing.Input.linearModuleCallRefinesOver
-      else if checkedStore then ``Closing.Input.checkedArrayModuleCallRefinesOver
+      else if checkedStore then
+        if !tables then ``Closing.Input.checkedArrayModuleCallRefinesOver
+        else if CertiLean.Runtime.declsInPlace declarations then
+          ``Closing.Input.routeCheckedTablesModuleCallRefinesOver
+        else ``Closing.Input.routeCheckedTablesModuleCallRefinesOverFields
       else if readable then
         if CertiLean.Runtime.declsInPlace declarations then ``Closing.Input.readableTables
         else ``Closing.Input.readableTablesFields
@@ -1800,7 +1838,16 @@ private def prepareModule (shared : Option SharedFacts)
       toExpr (tableFunctions evaluation), functions, RunCheck.trueRefl, defined,
       ← runtime.contracts (mkConst ``Contract.ArrayLinear.entries)]
   | .inr tablesE =>
-    if checkedStore then
+    if checkedStore && (tables || use.any) then
+      -- Recover the ownership family on the same runtime as the table proof.
+      -- The body sees only `excluded`, so a store still needs the exact call.
+      let store := mkAppN (mkConst ``StoreTables.checked)
+        #[givesE, needE, baseE, inputE, membersE, excludedE,
+          tablesE.beta #[mkBVar 0], RunCheck.trueRefl,
+          ← runtime.contracts (mkConst ``OwnedCall.entries)]
+      let stored := Expr.lam `on (← mkEq onE (mkConst ``Bool.true)) store .default
+      arguments := arguments ++ #[externsE, smallTagsE, excludedE, stored]
+    else if checkedStore then
       arguments := arguments ++ #[givesE, smallTagsE,
         toExpr (!CertiLean.Runtime.declsInPlace declarations), excludedE,
         tablesE.beta #[RunCheck.trueRefl], RunCheck.trueRefl,
@@ -1952,7 +1999,8 @@ private def prepareModule (shared : Option SharedFacts)
     if applies then
       if let some schedule := scheduleDirect? then
         schedule (← Answers.later do
-          let rule := ``Closing.Input.routeDirectModuleCallRefines
+          let rule := if checkedStore then ``Closing.Input.routeCheckedDirectModuleCallRefines
+            else ``Closing.Input.routeDirectModuleCallRefines
           let ready ← withLocalDeclD `bound (mkConst ``Nat) fun bound => do
             calleesFor (← inferType (mkConst rule)) (some bound)
           let (type, proof) ← atHeader ``HeaderRouteDirectModuleCallRefines rule

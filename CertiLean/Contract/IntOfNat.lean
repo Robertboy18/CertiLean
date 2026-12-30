@@ -53,15 +53,10 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/--
-One valid source object that is not a constructor, allocated at the source frontier, and one
-fresh target block `block` of a later memory: from a state relation at `memory` and a later
-memory `finalMemory` that preserves the blocks of `memory` and has `block` at or beyond the
-frontier of `memory` and below its own, with `block` not reserved, some later world with one more
-source address, which maps to `block`, relates the allocated state to `finalMemory` and the
-returned address to the pointer to `block`.
--/
-theorem allocateFresh {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+/-- Extend a world by an arbitrary fresh object. A constructor must be
+represented in the fresh target block at the extended embedding. An
+object with any other payload has no constructor fields to check. -/
+theorem allocateFreshOfBlock {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
     {memory finalMemory : Memory.State}
     (relation : AllocationStateRelation ids reserved allocation source memory)
@@ -70,8 +65,12 @@ theorem allocateFresh {ids : ProjectionHeaderClight.Identifiers} {reserved : Blo
     (below : block.toNat < finalMemory.nextBlock.toNat)
     (notReserved : ¬ reserved block) (object : CertiLean.Runtime.HeapObject)
     (valid : object.Valid RuntimeLimits.lean64)
-    (nonConstructor : ∀ objectFields usizeFields scalarBytes,
-      object.payload ≠ .constructor objectFields usizeFields scalarBytes) :
+    (held : ∀ (later : BlockAllocation), allocation.Extends later →
+      later.sourceNext = allocation.sourceNext + 1 →
+      later.embedding allocation.sourceNext = block →
+      ∀ fields words bytes, object.payload = .constructor fields words bytes →
+        EmbeddedConstructorBlockRelation ids later.embedding object.header fields words bytes
+          finalMemory block) :
     ∃ later : BlockAllocation, allocation.Extends later ∧
       later.sourceNext = allocation.sourceNext + 1 ∧
       later.embedding allocation.sourceNext = block ∧
@@ -113,7 +112,8 @@ theorem allocateFresh {ids : ProjectionHeaderClight.Identifiers} {reserved : Blo
             Option.some.inj
               (lookup.symm.trans (CertiLean.Runtime.State.allocate_lookup source object))
           subst candidate
-          exact absurd payload (nonConstructor objectFields usizeFields scalarBytes)
+          rw [relation.sourceNext_eq, mapped]
+          exact held later extension rfl mapped _ _ _ payload
         · rw [CertiLean.Runtime.State.allocate_preserves_lookup source object address fresh]
             at lookup
           exact constructorsTransported address candidate objectFields usizeFields scalarBytes
@@ -121,6 +121,33 @@ theorem allocateFresh {ids : ProjectionHeaderClight.Identifiers} {reserved : Blo
   · change EmbeddedValueRelation later.embedding (.heap source.next) (.pointer block Offset.zero)
     rw [EmbeddedValueRelation.heap_iff, relation.sourceNext_eq, mapped]
     exact ⟨Nat.lt_succ_self _, rfl⟩
+
+/--
+One valid source object that is not a constructor, allocated at the source frontier, and one
+fresh target block `block` of a later memory: from a state relation at `memory` and a later
+memory `finalMemory` that preserves the blocks of `memory` and has `block` at or beyond the
+frontier of `memory` and below its own, with `block` not reserved, some later world with one more
+source address, which maps to `block`, relates the allocated state to `finalMemory` and the
+returned address to the pointer to `block`.
+-/
+theorem allocateFresh {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+    {memory finalMemory : Memory.State}
+    (relation : AllocationStateRelation ids reserved allocation source memory)
+    (preservation : memory.PreservesExistingBlocks finalMemory) {block : Block}
+    (above : memory.nextBlock.toNat ≤ block.toNat)
+    (below : block.toNat < finalMemory.nextBlock.toNat)
+    (notReserved : ¬ reserved block) (object : CertiLean.Runtime.HeapObject)
+    (valid : object.Valid RuntimeLimits.lean64)
+    (nonConstructor : ∀ objectFields usizeFields scalarBytes,
+      object.payload ≠ .constructor objectFields usizeFields scalarBytes) :
+    ∃ later : BlockAllocation, allocation.Extends later ∧
+      later.sourceNext = allocation.sourceNext + 1 ∧
+      later.embedding allocation.sourceNext = block ∧
+      AllocationStateRelation ids reserved later (source.allocate object).1 finalMemory ∧
+      later.ValueRelation (source.allocate object).2 (.pointer block Offset.zero) :=
+  relation.allocateFreshOfBlock preservation above below notReserved object valid
+    (fun _ _ _ _ fs ws bs shape => absurd shape (nonConstructor fs ws bs))
 
 end CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation
 

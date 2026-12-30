@@ -187,9 +187,8 @@ structure Clight1TypedColdExecution
     (slotValue cellValue initValue stateValue comparisonValue callResult resultValue :
       model.Value)
     (argumentValues : List model.Value) (trace : model.Trace)
-    (initialMemory bodyMemory calledMemory finalMemory : model.Memory)
-    extends Clight1CellStateExecution model ids cellValue stateValue comparisonValue bodyMemory :
-      Type where
+    (initialMemory bodyMemory calledMemory finalMemory : model.Memory) : Type
+    extends Clight1CellStateExecution model ids cellValue stateValue comparisonValue bodyMemory where
   entry :
     functionEntry (clight1TypedFunction ids valueType) [slotValue, cellValue, initValue]
       initialMemory locals temps bodyMemory

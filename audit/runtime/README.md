@@ -20,7 +20,7 @@ See [results/headers.txt](results/headers.txt).
 comparison is left out. A run takes about a minute and replaces the files in `results`, which name the version of Lean.
 
 - [`calls.c`](calls.c) with the cases of [`cases.h`](cases.h) calls the C functions of the table of foreign calls
-  (`Source.Model.foreignCalls`, printed by [`Rows.lean`](Rows.lean)), except those on tasks and promises. It takes
+  (`Source.Model.foreignCalls`, printed by [`Rows.lean`](Rows.lean)), except the entries checked by `tasks.c` and `values.c`. It takes
   object arguments at the counts 1, 2 and 0 (persistent). It checks that the answer is a tree of new objects of the
   declared shape, each with count 1, or a string argument with one more reference. A borrowed argument must keep its
   count and its contents, an owned one must lose one reference, and no other live object may change. The result is
@@ -38,6 +38,9 @@ comparison is left out. A run takes about a minute and replaces the files in `re
   loop gives. At last it runs `lean_mark_mt` and `lean_mark_persistent`, each on 20,000 random graphs of objects with
   finished tasks among them, and the calls that no contract describes because they run the closure at once. The result
   is [`results/tasks.txt`](results/tasks.txt).
+- [`values.c`](values.c) checks modular products, including zero moduli and products above the word bound.
+  It also checks expression and level metadata against Lean's object layout and calls the comparison, hashing
+  and printing functions on these objects. See [`results/values.txt`](results/values.txt).
 - [`sources.py`](sources.py) reads the sources. It compares the C types of each function with those of its contract, and
   it lists the global and thread-local variables that each function can reach. It follows calls by name, so a chain of
   calls in its list is a possible one. The result is [`results/sources.txt`](results/sources.txt).

@@ -13,11 +13,13 @@ public import CertiLean.Simulation.Concrete.Body.Ground
 meta import CertiLean.Contract.Rows.Inline.NewObjects
 meta import CertiLean.Contract.Rows.Inline.Literal
 meta import CertiLean.Source.Claim.FreshCall
+import all Lean.DocString.Links
 
 /-!
-# Header functions that copy a build string
+# Runtime functions that copy a build string
 
-Both `lean_system_platform_target` and `lean_version_get_special_desc` return
+The functions `lean_system_platform_target`, `lean_version_get_special_desc`,
+`lean_manual_get_root` and `lean_get_githash` return
 `lean_mk_string` of a literal. The call reads the literal from the program's global
 memory. Only copying the UTF-8 buffer into a Lean string is a runtime contract.
 -/
@@ -48,7 +50,8 @@ def copy (text : String) : Contract.Entry where
     v = .pointer m.nextBlock Offset.zero ∧
     stringAllocationMemory m b 0 text.utf8ByteSize text.length = some out
 
-/-- `lean.h`, lines 3780–3786. Both functions ignore the unit argument. -/
+/-- The functions in `lean.h`, lines 3780–3786 and 3796–3798, and `runtime/platform.cpp`,
+line 52, ignore the unit argument. -/
 def code (symbol text : String) : Code where
   symbol := symbol
   function :=
@@ -195,16 +198,25 @@ theorem refines (q : BuildText)
     exact .cons ⟨.tagged 0 (by decide), trivial⟩ .nil
 
 /-- The target triple in this Lean build. -/
-@[inline_row System.Platform.getTarget]
 theorem target : RefinesLiteral (FreshCall.table.Step (.build .target)) BuildText.target.literal
     (code BuildText.target.symbol BuildText.target.literal) :=
   refines _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- The suffix used in this Lean build's version string. -/
-@[inline_row Lean.version.getSpecialDesc]
 theorem specialDesc :
     RefinesLiteral (FreshCall.table.Step (.build .specialDesc)) BuildText.specialDesc.literal
       (code BuildText.specialDesc.symbol BuildText.specialDesc.literal) :=
   refines _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- Resolve all the string queries through one rule. The manual root is the
+header literal, before the caller consults the environment. -/
+@[inline_family BuildText.all BuildText.name]
+theorem queries (q : BuildText) :
+    RefinesLiteral (FreshCall.table.Step (.build q)) q.literal (code q.symbol q.literal) := by
+  cases q with
+  | target => exact target
+  | specialDesc => exact specialDesc
+  | githash | manualRoot =>
+    exact refines _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 end CertiLean.Tactic.Header.Inline.BuildString

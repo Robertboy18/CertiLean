@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
+public import CertiLean.Contract.Scalar.Array
 public import CertiLean.EndToEnd.Evaluation.Cached.View
 public import CertiLean.Simulation.Claim.Fresh
 public import CertiLean.Source.Claim.ArrayRep
@@ -37,21 +38,32 @@ def walk (ids : ProjectionHeaderClight.Identifiers) (m : Memory.State) (v : Valu
     let .pointer b offset ← walk ids m v p | none
     if offset = Offset.zero then readEdge ids m b edge else none
 
-/-- Read the unique UTF-8 string with these bytes, header and size fields. -/
-noncomputable def stringAt (m : Memory.State) (v : Value) : Option Piece := by
+/-- Observe the unique contents determined by a memory representation.
+The result depends only on the final block and return word. -/
+noncomputable def readPiece {A : Type} (rep : MemRep A) (piece : A → Piece)
+    (m : Memory.State) (v : Value) : Option Piece := by
   classical
-  exact if h : ∃ str, stringObjectRep.holds m str v then some (.text h.choose) else none
+  exact if h : ∃ x, rep.holds m x v then some (piece h.choose) else none
+
+/-- Functionality of the representation forces the observed contents. -/
+theorem readPiece_of_holds {A : Type} {rep : MemRep A} {piece : A → Piece}
+    {m : Memory.State} {v : Value} {x : A} (holds : rep.holds m x v) :
+    readPiece rep piece m v = some (piece x) := by
+  unfold readPiece
+  split
+  next h => rw [rep.functional m _ _ v h.choose_spec holds]
+  next h => exact (h ⟨x, holds⟩).elim
+
+/-- Read the unique UTF-8 string with these bytes, header and size fields. -/
+noncomputable def stringAt (m : Memory.State) (v : Value) : Option Piece :=
+  readPiece stringObjectRep .text m v
 
 /-- The header and byte loads of a string determine the result of the read. -/
 theorem stringAt_of_holds {m : Memory.State} {v : Value} {str : String}
-    (holds : stringObjectRep.holds m str v) : stringAt m v = some (.text str) := by
-  unfold stringAt
-  split
-  next h =>
-    rw [stringObjectRep.functional m _ _ v h.choose_spec holds]
-  next h => exact (h ⟨str, holds⟩).elim
+    (holds : stringObjectRep.holds m str v) : stringAt m v = some (.text str) :=
+  readPiece_of_holds holds
 
-/-- No tag or length comes from the source state. All four observations
+/-- No tag or length comes from the source state. All observations
 inspect the returned word or memory reachable from it. -/
 noncomputable def observe (m : Memory.State) (v : Value) (r : Read) : Option Piece := do
   match v with
@@ -70,6 +82,13 @@ noncomputable def observe (m : Memory.State) (v : Value) (r : Read) : Option Pie
       let .long n ← m.load .int64 b 8 | none
       some (.size n.toNat)
     | .text => stringAt m (.pointer b offset)
+    | .elements k => readPiece k.rep (.elements k) m (.pointer b offset)
+    | .word n i =>
+      let .long w ← m.load .int64 b (Int.ofNat (8 + 8 * (n + i))) | none
+      some (.scalar w.toNat)
+    | .byte n i =>
+      let .int w ← m.load .int8Unsigned b (Int.ofNat (8 + 8 * n + i)) | none
+      some (.scalar w.toNat)
     | .flag fields =>
       let .int w ← m.load .int8Unsigned b (Int.ofNat (8 + 8 * fields)) | none
       boolean w.toNat

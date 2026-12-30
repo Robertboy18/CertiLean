@@ -154,12 +154,12 @@ reversed lists of their UTF-8 bytes are. -/
       · have bytes_eq : definition.name.toByteArray.data.toList.reverse =
             name.toByteArray.data.toList.reverse := by
           rw [names_eq]
-        rw [if_pos bytes_eq, if_pos names_eq]
+        rw [ite_eq_left bytes_eq, ite_eq_left names_eq]
       · have bytes_ne : ¬definition.name.toByteArray.data.toList.reverse =
             name.toByteArray.data.toList.reverse := fun bytes_eq =>
           names_eq (String.toByteArray_inj.mp
             (ByteArray.ext (Array.toList_inj.mp (List.reverse_inj.mp bytes_eq))))
-        rw [if_neg bytes_ne, if_neg names_eq]
+        rw [ite_eq_right bytes_ne, ite_eq_right names_eq]
   | _ => rfl
 
 /--

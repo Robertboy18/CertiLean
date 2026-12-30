@@ -325,7 +325,7 @@ end World
 /-- **The setters and the deletions of an initializer and of the functions of its module act on
 counted objects** (`declsInPlaceWith`). -/
 def _root_.CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.InPlace (unit : CellUnit) : Prop :=
-  ∃ fieldReads, ∃ declaration : Decl .impure, declaration.value = .code unit.code ∧
+  ∃ fieldReads : Bool, ∃ declaration : Decl .impure, declaration.value = .code unit.code ∧
     declsInPlaceWith fieldReads (declaration :: unit.calls) = true
 
 /-- The run of an initializer keeps the fixed objects, and every object that is persistent after it

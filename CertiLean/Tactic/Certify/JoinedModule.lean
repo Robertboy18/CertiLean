@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 module
 
+public import CertiLean.EndToEnd.Closing.Joined.Entry
 public import CertiLean.EndToEnd.Closing.Joined.Module
 public import CertiLean.Tactic.Certify.Calls
 
@@ -16,11 +17,12 @@ A body of the join route with call `let`s (`Closing.Input.CalleeEntryReady`) tha
 functions of the C file is certified with those functions as one module, as on the module route
 (`Tactic.Certify.Module`), with members whose bodies may declare join points. For each member `g`
 other than `f` the route adds its input `f.certified.callee.g.input` (`Module.addMemberInput`) and
-its entry facts `f.certified.callee.g.ready` (`Closing.Input.CalleeEntryReady`, from the kernel's
-reduction of `Closing.Input.joinCallsEntryCheck`). Every member's body, `f`'s included, then has
+its entry facts `f.certified.callee.g.ready` (`Closing.Input.CalleeEntryReady`, by the indexed
+checks of `Closing.Input.of_joinedEntryChecks`). Every member's body, `f`'s included, then has
 the facts `JoinStepsBody` with the call `let`s of `JoinCallStep.check` over the call table of the
-module, one target per member and one per header row (one kernel evaluation of
-`Closing.Input.joinStepsBodyWith`), so its declaration is a `JoinedModuleCallee` of the module
+module, shared as `f.certified.joined_table` with one target per member and one per header row
+(one kernel evaluation of `Closing.Input.joinStepsBodyWith`), so its declaration is a
+`JoinedModuleCallee` of the module
 (`Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check`), and `f.certified.refines`, stated as
 `ModuleCallRefines` over the module's declarations, comes from
 `Closing.moduleCallRefinesAt_of_joinedMembers` over the links `f.certified.links` of the header
@@ -52,18 +54,23 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- The theorem `readyName` that the member `name` of the module of `f` with the input `inputE` has
-the entry facts of the join route with call `let`s (`Closing.Input.CalleeEntryReady`), from the
-kernel's reduction of `Closing.Input.joinCallsEntryCheck` to `true`, with the kernel's heartbeats. -/
+/-- Check a member with the proof `locals` of distinctness of local C names.
+The indexed checks agree with the original entry checks. -/
+def addEntryWithNames (hooks : Module.Hooks) (context : Module.Context)
+    (name readyName : Name) (input locals : Expr) : TermElabM Nat :=
+  hooks.addTheorem readyName (mkApp (mkConst ``Closing.Input.CalleeEntryReady) input)
+    (mkApp3 (mkConst ``Closing.Input.of_joinedEntryChecks) input locals
+      (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)))
+    s!"The declaration of `{name}`, a member of the module of `{context.f}`, has the entry facts \
+      of the join route with call `let`s (`Closing.Input.CalleeEntryReady`), by the indexed \
+      checks of `Closing.Input.of_joinedEntryChecks`."
+
+/-- Check the first entry of a joined module, including the indexed
+distinctness test for the local C names of the recording. -/
 def addEntryReady (hooks : Module.Hooks) (context : Module.Context) (name readyName : Name)
     (inputE : Expr) : TermElabM Nat :=
-  hooks.addTheorem readyName (mkApp (mkConst ``Closing.Input.CalleeEntryReady) inputE)
-    (mkAppN (mkConst ``Closing.Input.of_joinCallsEntryCheck_of_evaluation_eq)
-      #[inputE, context.evaluationBits, context.evaluationBitsEq,
-        mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)])
-    s!"The declaration of `{name}`, a member of the module of `{context.f}`, has the entry facts \
-      of the join route with call `let`s (`Closing.Input.CalleeEntryReady`), from the kernel's \
-      reduction of `Closing.Input.joinCallsEntryCheck` to `true`."
+  addEntryWithNames hooks context name readyName inputE
+    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
 
 /--
 The joined module route for `f` (see the module docstring), where `ready` is the readiness of the
@@ -103,19 +110,29 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
     (mkApp (mkConst ``List.nil [0]) Calls.linkType, Calls.externLinksNil)
   let functionsE := mkApp2 (mkConst ``Closing.moduleLinkedFunctions) membersE linksE
   let first := members[0]!
+  let firstEntry ← Module.entryReady ready
   let certificateE := mkApp (mkConst ``Closing.Input.programCertificate) first.input
   let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
     #[none, none, none, none, none, none, none, none, certificateE]
   -- The call table over `program`: one target per member, then the header targets.
   let memberTargetsOf ← Module.memberTargets members functionsE namesNodupE
-  let targets (program : Expr) : List Expr :=
-    memberTargetsOf program ++ context.headerTargets program functionsE namesNodupE
   let targetNames := members.map (fun member => some member.name) ++ context.headerNames
-  -- `fun member => Nonempty (EntriesCallee ... member.declaration) ∨
-  -- Nonempty (JoinedModuleCallee ... member.declaration)` over the program of `f`.
   let firstProgramE := mkApp (mkConst ``Closing.Input.program) first.input
+  -- Each target carries its proof of lookup and placement. All inputs have the same program
+  -- by reduction, so the kernel can check these proofs once and reuse the table for every body.
+  let targets := memberTargetsOf firstProgramE ++
+    context.headerTargets firstProgramE functionsE namesNodupE
+  let targetType := mkApp2 (mkConst ``CallTarget) firstProgramE functionsE
+  let table := mkApp3 (mkConst ``BodyModule.ofTargets) firstProgramE functionsE
+    (← mkListLit targetType targets)
+  let tableName := ns ++ `joined_table
+  hooks.addDefinition tableName (← inferType table) table
+    s!"The checked call table shared by the members of the joined module of `{context.f}`."
+  let moduleE := mkConst tableName
   let runtimeE := mkApp (mkConst ``EndToEnd.dispatcher) firstProgramE
   let idsE := mkConst ``EndToEnd.dispatcherIds
+  -- `fun member => Nonempty (EntriesCallee ... member.declaration) ∨
+  -- Nonempty (JoinedModuleCallee ... member.declaration)` over the program of `f`.
   let nonemptyOf (structureName : Name) (declaration : Expr) : Expr :=
     mkApp (mkConst ``Nonempty [1])
       (mkAppN (mkConst structureName)
@@ -132,9 +149,6 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
     let programE := mkApp (mkConst ``Closing.Input.program) member.input
     let profileE ← Module.profileAtInput member.input
       (mkApp2 (mkConst ``BodyProfile.dispatcher) programE globalsE)
-    let targetType := mkApp2 (mkConst ``CallTarget) programE functionsE
-    let moduleE := mkApp3 (mkConst ``BodyModule.ofTargets) programE functionsE
-      (← mkListLit targetType (targets programE))
     let profileArguments := (← inferType profileE).getAppArgs
     let extraCheckE := mkAppN (mkConst ``JoinCallStep.check)
       (profileArguments.push functionsE ++
@@ -164,7 +178,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
     if i != 0 then
       -- A member other than `f`: its body check as a theorem, else the line route.
       let readyName := member.ready.constName!
-      let joinBodyName := readyName.getPrefix ++ `join_body
+      let joinBodyName := readyName.modifyBase Name.getPrefix ++ `join_body
       let joined? ← try
           some <$> hooks.addTheorem joinBodyName
             (mkApp3 (mkConst ``Eq [Level.one]) (mkConst ``Bool) bodyCheck trueE) reflE
@@ -177,7 +191,10 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
           pure none
       if let some heartbeats := joined? then
         costs := costs.push (joinBodyName, heartbeats)
-        let heartbeats ← addEntryReady hooks context member.name readyName member.input
+        let same ← mkEqRefl (mkApp (mkConst ``Closing.Input.recording) member.input)
+        let locals := mkApp4 (mkConst ``Closing.Input.localNamesIndexed_of_entry)
+          member.input first.input same firstEntry
+        let heartbeats ← addEntryWithNames hooks context member.name readyName member.input locals
         costs := costs.push (readyName, heartbeats)
         callees := callees ++ [(member.input, ← joinedCallee (mkConst joinBodyName))]
         continue
@@ -210,13 +227,13 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
         (mkApp2 (mkConst ``Nonempty.intro [1]) (nonemptyOf ``EntriesCallee declarationE).appArg!
           entriesE))]
   let calleesE ← Module.forallMem inputType p callees
-  -- `notExtern`, decided by the kernel, at the statement of the closing theorem.
+  -- The checked entry of each member already excludes all modeled extern names.
   let refinesType ← Meta.instantiateForall
     (← inferType (mkConst ``Closing.moduleCallRefinesAt_of_joinedMembers))
     #[first.input, membersE, linksE, linkedE, runtimeE, idsE]
   let .forallE _ _ (.forallE _ notExternType _ _) _ := refinesType
     | throwError "unexpected statement {refinesType}"
-  let notExtern ← mkDecideProof notExternType
+  let notExtern ← Module.notExterns notExternType (members.toList.map fun m => (m.input, m.ready))
   let tail ← mkListLit inputType (members.toList.tail.map (·.input))
   let mem := mkApp3 (mkConst ``List.mem_cons_self [0]) inputType first.input tail
   let codeE := mkConst (ns ++ `code)
@@ -243,6 +260,42 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
       (`Closing.moduleCallRefinesAt_of_joinedMembers`; compiler IR → C refinement)."
   costs := costs.push (refinesName, heartbeats)
   return costs
+
+/-- Certify a joined module inside a call certificate. The caller supplies the
+checked recording, evaluation and members. Its definition hook must check that
+any existing aliases agree with the expressions requested here. The same
+header rows and links are used as in the ordinary module route. -/
+def atCallInput (hooks : Module.Hooks) (f : Name) (evaluation : Evaluation)
+    (index : Nat) (members : List Nat) : TermElabM Unit := do
+  let ns := certileanNamespace (← getEnv) f
+  let input := mkConst (ns ++ `input)
+  let record := mkConst (ns ++ `record)
+  let evaluated := mkConst (ns ++ `evaluation)
+  let valid := mkConst (ns ++ `valid)
+  let checks := mkConst (ns ++ `checks)
+  hooks.addDefinition (ns ++ `input) (mkConst ``Closing.Input)
+    (← callsInputOf record evaluated valid checks index) s!"The checked C definition of `{f}`."
+  for (suffix, projection) in [(`program, ``Closing.Input.program), (`function, ``Closing.Input.function),
+      (`declaration, ``Closing.Input.declaration), (`code, ``Closing.Input.code)] do
+    let value := mkApp (mkConst projection) input
+    hooks.addDefinition (ns ++ suffix) (← inferType value) value s!"The checked {suffix} of `{f}`."
+  let headers ← Calls.lineHeaders evaluation index input
+  let links? ← if headers.isEmpty then pure none else do
+    let (links, linked) ← Calls.headerLinks headers
+    let name := ns ++ `links
+    hooks.addDefinition name (mkApp (mkConst ``List [0]) Calls.linkType) links
+      s!"The header functions linked with the module of `{f}`."
+    pure (some (mkConst name, Calls.externLinked headers (mkConst name) linked))
+  let context : Module.Context := {
+    f, evaluation, members, recordE := record, evaluationE := evaluated, validE := valid
+    checksE := checks, evaluationBits := evaluated, evaluationBitsEq := ← mkEqRefl evaluated
+    headerNames := (headers.map fun header => some header.row.function).toArray
+    headerTargets := fun program functions distinct =>
+      headers.map (·.target program functions distinct)
+    links? }
+  let readyName := ns ++ `ready
+  discard <| addEntryReady hooks context f readyName input
+  discard <| certify hooks context (mkConst readyName) false
 
 /-- Whether every node of an impure LCNF body, through its join bodies and its alternatives, is a
 `let`, a `jp`, a `jmp`, a `cases` or a `return`: `JoinBodyReady.check` with no leaf, the body check

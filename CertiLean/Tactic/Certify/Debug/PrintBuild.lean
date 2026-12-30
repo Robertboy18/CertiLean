@@ -4,7 +4,7 @@ module
 
 public meta import CertiLean.Tactic.Certify.Imported
 public meta import CertiLean.Tactic.Certify.Streams.Generate
-public import CertiLean.Tactic.Certify.Debug.PrintMerge
+public import CertiLean.Tactic.Certify.Debug.PrintReached
 
 /-!
 # Check the linked debug trace
@@ -38,13 +38,14 @@ private def stderrProof (hooks : Module.Hooks) (ns : Name) (checked : Expr)
   return mkConst key
 
 /-- Check the common definitions, build the link, then certify this specific pair. -/
-private def addMerge (hooks : Module.Hooks) (ns : Name) (input file reader io stderr writer : Expr) :
-    TermElabM Unit := do
+private def addMerge (reached : Bool) (hooks : Module.Hooks) (ns : Name)
+    (input file reader io stderr writer : Expr) : TermElabM Unit := do
   let pairName := ns ++ `stderr.pair
   let (type, proof) ← finishChecks (mkApp2 (mkConst ``Debug.Print.Pair.mk) input io)
   discard <| hooks.addTheorem pairName type proof
     "The two recorded files agree on shared declarations and code names."
-  let (type, proof) ← finishChecks <| mkAppN (mkConst ``Debug.Print.mergedRuns)
+  let rule := if reached then ``Debug.Print.mergedReached else ``Debug.Print.mergedRuns
+  let (type, proof) ← finishChecks <| mkAppN (mkConst rule)
     #[input, io, file, stderr, reader, writer, mkConst pairName]
   discard <| hooks.addTheorem (ns ++ `refines_stderr) type proof
     "The checked caller runs in the merge with the checked stderr export. The result also \
@@ -66,7 +67,8 @@ private def recordStderr (ns : Name) : DecisionM Recording := do
   return result
 
 /-- Charge the stderr proof, merged theorem and full axiom audit to the caller. -/
-private def merged (result : Certified) (ns : Name) (input file : Expr) : DecisionM Certified := do
+private def merged (reached : Bool) (result : Certified) (ns : Name)
+    (input file : Expr) : DecisionM Certified := do
   let io := ns ++ `stderr
   let mark ← Mark.now
   let recording ← recordStderr io
@@ -78,9 +80,10 @@ private def merged (result : Certified) (ns : Name) (input file : Expr) : Decisi
   let members := CountedRoute.membersOf e index
   let (axioms, beats, costs) ← Forward.checkMembers stderrRoot io "G (stderr merge)" e members
     fun hooks _ ctx out => do
-      let (checked, p) ← checkStreams hooks ctx io recording out
+      let adjust : RouteConfig → RouteConfig := if reached then storedTraceNeeds else id
+      let (checked, p) ← checkStreamsWith adjust hooks ctx io recording out
       let writer ← stderrProof hooks io checked p
-      addMerge hooks ns input file (mkConst result.refines) out p.file writer
+      addMerge reached hooks ns input file (mkConst result.refines) out p.file writer
   let name := ns ++ `refines_stderr
   let label (s : String) := if s == name.toString then "refines_stderr" else "stderr." ++ s
   return { result with
@@ -96,14 +99,15 @@ claim and its reason. An audit rejection is always fatal. -/
 def withStderr (result : Certified) : DecisionM Certified := do
   let some info := (← getEnv).find? result.refines | return result
   let type := info.type.consumeMData
-  unless type.isAppOfArity ``Debug.Print.ProgramRuns 3 do return result
-  let ns := result.refines.getPrefix
+  let reached := type.isAppOfArity ``Debug.Print.ReachedRuns 3
+  unless reached || type.isAppOfArity ``Debug.Print.ProgramRuns 3 do return result
+  let ns := result.refines.modifyBase Name.getPrefix
   let input := type.getArg! 0
   let file := type.getArg! 1
   unless input.isConstOf (ns ++ `input) && file.isConstOf (ns ++ `checkedFile) &&
       type.appArg! == input do return result
   let before ← Before.now
-  tryCatchThe Rejection (merged result ns input file) fun why => do
+  tryCatchThe Rejection (merged reached result ns input file) fun why => do
     if why.phase == "A (audit)" then throwThe Rejection why
     before.restore
     noteDropped (ns ++ `refines_stderr) why.summary

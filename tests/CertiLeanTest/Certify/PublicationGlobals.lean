@@ -53,9 +53,13 @@ example : ∃ read path, ChainReturns bytes.certified.input read path :=
 #guard_msgs in
 #assert_axioms bytes.certified.refines_published_chain
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean host
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms host.certified.refines host.certified.total
 
 example : ∃ read path, ChainReturns host.certified.input read path :=
   ⟨_, _, host.certified.refines_published_chain ⟨fun _ _ => none⟩⟩
@@ -64,9 +68,13 @@ example : ∃ read path, ChainReturns host.certified.input read path :=
 #guard_msgs in
 #assert_axioms host.certified.refines_published_chain
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean hostInst
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms hostInst.certified.refines hostInst.certified.total
 
 /-- The claim of a reader of a global replaces the premise that the global is placed. -/
 example : ∃ members pointers table path,
@@ -77,9 +85,13 @@ example : ∃ members pointers table path,
 #guard_msgs in
 #assert_axioms hostInst.certified.refines_published_chain
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pair
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms pair.certified.refines pair.certified.total
 
 example : ∃ read path, ChainReturns pair.certified.input read path :=
   ⟨_, _, pair.certified.refines_published_chain ⟨fun _ _ => none⟩⟩

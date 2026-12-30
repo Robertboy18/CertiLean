@@ -200,12 +200,12 @@ theorem arraySwapIfInBounds_model {memory : Memory.State} {block : Block}
         writableI writableJ
     refine ⟨result, finalMemory, ?_, .inl call⟩
     simp only [arraySwapIfInBoundsModel, sized, sizeNat, unboxI, unboxJ]
-    rw [if_pos inBounds]
+    rw [ite_eq_left inBounds]
     exact modeled
   · refine ⟨.pointer block Offset.zero, memory, ?_,
       .inr ⟨block, size, capacity, i, j, rfl, fields, hi, hj, by omega, rfl, rfl⟩⟩
     simp only [arraySwapIfInBoundsModel, sized, sizeNat, unboxI, unboxJ]
-    rw [if_neg inBounds]
+    rw [ite_eq_right inBounds]
 
 /-! The contract row of `lean_array_swap`: the entry `arraySwapIfInBoundsEntry`, met by
 `arraySwapIfInBoundsModel` (`arraySwapIfInBounds_model`), for `Array.swapIfInBounds`. -/

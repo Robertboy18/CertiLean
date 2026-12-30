@@ -163,7 +163,7 @@ namespace RouteStep
 
 section ProjectionFacts
 
-variable {fieldReads : Bool}
+variable {fieldReads : CertiLean.Runtime.DeleteReads}
 
 open CertiLean.Runtime (InPlaceAtWith)
 

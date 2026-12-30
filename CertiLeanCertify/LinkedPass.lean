@@ -42,6 +42,8 @@ structure LinkReport extends Recorded where
   module? : Option Environment := none
   /-- The bridge compared a section that leaves address-only callbacks as declarations. -/
   sectioned : Bool := false
+  /-- Local calls with checked prototypes and separate implementation obligations. -/
+  localCalls : Array Name := #[]
 
 /-- Only list imported bodies that occur in the certificate. A callback whose
 address occurs in it can have been linked in preparation for a different call.

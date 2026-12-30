@@ -1077,7 +1077,7 @@ theorem _root_.CertiLean.Runtime.State.CountedAt.write_heap {state : CertiLean.R
     (counted : ∀ object, state.heap address = some object → object.header.references ≠ .uncounted) :
     (state.write written (.heap address)).CountedAt written := by
   intro found read object lookup
-  rw [CertiLean.Runtime.State.read_write, if_pos rfl] at read
+  rw [CertiLean.Runtime.State.read_write, ite_eq_left rfl] at read
   cases read
   exact counted object lookup
 

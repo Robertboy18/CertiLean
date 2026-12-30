@@ -508,7 +508,7 @@ theorem emitPartialApplication_render
       Direct.requireFunction context functionName = .ok info)
     (harguments :
       Direct.emitArgs context arguments = .ok surfaceArguments)
-    (hfunction : Direct.functionGlobal info = .ok function)
+    (hfunction : Direct.closureGlobal info = .ok function)
     (hparameterCount :
       Direct.natLiteral context info.signature.params.size =
         .ok parameterCount)
@@ -551,7 +551,7 @@ theorem emitPartialApplication_render
   simp only at hemitted
   injection hemitted with hequal
   rw [← hequal]
-  have hfunctionRender := functionGlobal_render hfunction
+  have hfunctionRender := closureGlobal_render hfunction
   have hparameterRender :=
     Correspondence.integerLiteral_render hparameterCount
   have hargumentRender :=

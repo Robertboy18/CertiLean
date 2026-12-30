@@ -45,7 +45,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool}
+  {fieldReads : CertiLean.Runtime.DeleteReads}
   {Op : Type} {T : Source.Model.CallTable Op}
 
 /-- A derivation tree for the prefix ending at ordinary checked suffixes. -/
@@ -63,6 +63,9 @@ inductive Witness (Op : Type) where
   | pap (next : Witness Op)
   | projection (next : Witness Op)
   | branch (body next : Witness Op)
+  | store (next : Witness Op)
+  | fill (next : Witness Op)
+  | fillJoin (reuse next : Witness Op)
 
 namespace Witness
 
@@ -84,11 +87,14 @@ each let is the actual code that follows the call in this callee. -/
       suffix.check base module P callee tails joins drops tags scalars closures
         excluded checked env code
   | .call op next, env, .let d rest =>
-      bindings.check T op callee P d rest && checkAt next env rest
+      bindings.check T op callee P d rest profile.boxHeader.isSome && checkAt next env rest
   | .step node next, env, .let d rest =>
       (BodyFrame.letCheck base module P callee drops scalars excluded checked node d rest ||
         (RouteWitness.memberCheck base module P callee node d rest &&
-          ContractLine.checkValue excluded checked d.value)) &&
+          ContractLine.checkValue excluded checked d.value) ||
+        BodyFrame.wordCheck profile callee drops scalars closures d rest ||
+        ((d.value matches .isShared _) &&
+          RouteWitness.nodeCheck base module P callee drops node (.let d RouteWitness.stop))) &&
         checkAt next env rest
   | .family next, env, .let d rest =>
       checkFamilyCall profile.tableCalls callee P d RouteWitness.stop &&
@@ -133,6 +139,26 @@ each let is the actual code that follows the call in this callee. -/
          | none => drops && RouteWitness.nodeCheck base module P callee drops (.rc .leaf)
              (.dec object 1 test false none RouteWitness.stop)) &&
         checkAt next env rest
+  | .fill next, env, .let d rest =>
+      match RouteWitness.fillNext? profile scalars d rest with
+      | some suffix => checkAt next env suffix
+      | none => false
+  | .fillJoin again next, env, code =>
+    match code with
+    | .jp decl (.cases (.mk _ _ discr ⟨[reuse, fresh]⟩)) =>
+      match RouteWitness.joinFill? decl fresh.getCode (RouteWitness.joinLoads profile drops)
+          (scalars && profile.objectUnboxes.isSome) with
+      | some suffix =>
+          RouteWitness.joinCheck profile callee joins (JoinEnv.ofList env) decl discr reuse fresh &&
+            checkAt again (decl :: env) reuse.getCode && checkAt next env suffix
+      | none => false
+    | _ => false
+  | .store next, env, code =>
+      match BodyFrame.storeNext? code with
+      | some rest =>
+          RouteWitness.plainCheck profile callee drops scalars closures code &&
+            checkAt next env rest
+      | none => false
   | .delete next, env, .del object rest =>
       RouteWitness.plainCheck profile callee drops scalars closures (.del object rest) &&
         checkAt next env rest
@@ -181,8 +207,10 @@ It can be supplied by disjoint bindings or by a covering operation. -/
 def CallsIn (bindings : Bindings Op) (T : Source.Model.CallTable Op)
     (frame : BodyFrame certified program runtime ids P (primitives.withTable T) functions callee
       pointers cells tails joins drops tags scalars closures excluded checked gives codes good)
-    (fieldReads : Bool) : Prop :=
-  ∀ {op d next ambient}, bindings.check T op callee P d next = true →
+    (fieldReads : CertiLean.Runtime.DeleteReads) : Prop :=
+  ∀ {op d next ambient box}, (box = true → Nonempty
+      (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)) →
+    bindings.check T op callee P d next box = true →
     frame.Runs fieldReads next ambient → frame.Runs fieldReads (.let d next) ambient
 
 mutual
@@ -206,14 +234,26 @@ theorem checkAt_sound {ambient : JoinEnv}
       cases code with
       | «let» d rest =>
         rw [checkAt, Bool.and_eq_true] at valid
-        exact rules valid.1 (checkAt_sound rules separate same nodes next env rest valid.2 scope growth)
+        refine rules ?_ valid.1 (checkAt_sound rules separate same nodes next env rest valid.2 scope growth)
+        intro erased
+        obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp erased
+        exact header
       | _ => simp [checkAt] at valid
   | .step node next, env, code, valid, scope, growth => by
       cases code with
       | «let» d rest =>
         rw [checkAt, Bool.and_eq_true] at valid
         have after : frame.Runs fieldReads rest ambient := checkAt_sound rules separate same nodes next env rest valid.2 scope growth
-        rcases Bool.or_eq_true_iff.mp valid.1 with ordinary | present
+        rcases Bool.or_eq_true_iff.mp valid.1 with step | shared
+        case inr =>
+          obtain ⟨shape, node⟩ := Bool.and_eq_true_iff.mp shared
+          split at shape
+          · rename_i h
+            exact BodyFrame.sharedStep (nodes rfl node) h after
+          · cases shape
+        rcases Bool.or_eq_true_iff.mp step with short | word
+        case inr => exact BodyFrame.wordStep word after
+        rcases Bool.or_eq_true_iff.mp short with ordinary | present
         · exact BodyFrame.letStep_for nodes ordinary after
         · obtain ⟨called, value⟩ := Bool.and_eq_true_iff.mp present
           exact BodyFrame.member called value after
@@ -302,6 +342,34 @@ theorem checkAt_sound {ambient : JoinEnv}
           obtain ⟨on, node⟩ := Bool.and_eq_true_iff.mp ok
           exact BodyFrame.decrement on (nodes rfl node) after
       | _ => simp [checkAt] at valid
+  | .fill next, env, code, valid, scope, growth => by
+      cases code with
+      | «let» d rest =>
+        rw [checkAt] at valid
+        split at valid
+        · rename_i tail found
+          exact BodyFrame.fill found (checkAt_sound rules separate same nodes next env tail valid scope growth)
+        · cases valid
+      | _ => simp [checkAt] at valid
+  | .fillJoin again next, env, code, valid, scope, growth => by
+      unfold checkAt at valid
+      split at valid <;> try contradiction
+      rename_i decl name ty discr reuse fresh
+      split at valid <;> try contradiction
+      rename_i suffix found
+      simp only [Bool.and_eq_true] at valid
+      exact scope.joinFill growth valid.1.1 (RouteWitness.joinFill?_sound found)
+        (fun entered more => checkAt_sound rules separate same nodes again (decl :: env) _
+          valid.1.2 entered more)
+        (fun source more => checkAt_sound rules separate same nodes next env suffix valid.2 scope more)
+  | .store next, env, code, valid, scope, growth => by
+      rw [checkAt] at valid
+      split at valid
+      · rename_i rest after
+        rw [Bool.and_eq_true] at valid
+        exact BodyFrame.store valid.1 after
+          (checkAt_sound rules separate same nodes next env rest valid.2 scope growth)
+      · cases valid
   | .delete next, env, code, valid, scope, growth => by
       cases code with
       | del object rest =>
@@ -367,7 +435,7 @@ theorem check_sound {ambient : JoinEnv}
     ∀ witness code, check bindings T profile base module P callee tails joins drops tags scalars closures
         excluded checked witness code = true → frame.Runs fieldReads code ambient
   := fun witness code ok =>
-    checkAt_sound (fun valid rest => rules.step valid rest) separate same nodes witness [] code ok
+    checkAt_sound (fun box valid rest => rules.step box valid rest) separate same nodes witness [] code ok
       BodyFrame.Scope.empty (JoinEnv.Extends.empty _)
 
 /-- Selection of any arm dispatches to a checked body of that exact arm. -/
@@ -381,7 +449,7 @@ theorem checkArms_sound {ambient : JoinEnv}
         closures excluded checked witnesses alts = true →
       ∀ alt ∈ alts, frame.Runs fieldReads alt.getCode ambient
   := fun witnesses alts ok =>
-    armsAt_sound (fun valid rest => rules.step valid rest) separate same nodes witnesses [] alts ok
+    armsAt_sound (fun box valid rest => rules.step box valid rest) separate same nodes witnesses [] alts ok
       BodyFrame.Scope.empty (JoinEnv.Extends.empty _)
 
 end Witness

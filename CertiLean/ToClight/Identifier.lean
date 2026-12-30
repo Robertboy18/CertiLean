@@ -13,8 +13,8 @@ public import CertiLean.Runtime.Lowering.NameDigits
 /-!
 # Quoting Clight identifiers by their source names
 
-`addValueReusing` quotes a computed value as a constructor term and proves the
-equation `term = .ok literal` by `Eq.refl`, checked by the kernel. The Clight
+`addValueUsing` takes a proposed constructor term and checks the equation
+`term = .ok literal` in the kernel. The Clight
 identifier of a source name `s` is the `Clight.Positive`
 `LP64ClightContext.sourceIdentifier s`, eight constructors for each UTF-8 byte of
 `s`. As a constructor term, the kernel compares it with the computed
@@ -31,7 +31,7 @@ decoded name is the quoted value (`sourceName?`), and the equation that the
 kernel checks is the same, so the replacement changes the cost of the check
 and not what it proves.
 
-The certifier passes `quoteSourceIdentifiers` to `addValueReusing` as the
+The certifier passes `quoteSourceIdentifiers` to `addValueUsing` as the
 transform of the literal.
 
 A check that compares the names of a program with each other needs their digits.

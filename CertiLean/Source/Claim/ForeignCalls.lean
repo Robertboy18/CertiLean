@@ -6,6 +6,7 @@ module
 
 public import CertiLean.Source.Claim.CallTable
 public import CertiLean.Source.Claim.ForeignTable
+public import Init.Data.UInt.Modular
 
 /-! # The table of foreign calls that only allocate their answer
 
@@ -66,6 +67,14 @@ have exact steps of their own (`PromiseOp`, `WaitOp`).
 empty array that the runtime stores (object.cpp:512, 2976), a persistent object, where a row allocates
 a new object with one owner.
 
+The arithmetic and kernel rows read their arguments and return an unboxed
+word or a fresh string. See lean.h:1889, 2376 and 3724, kernel/expr.cpp:96,
+110 and 368, kernel/expr_eq_fn.cpp:115 and 119, kernel/level.cpp:42 and 145,
+library/expr_lt.cpp:75 and 79 and library/print.cpp:304. A normal return
+from either metadata constructor requires a small range or depth. The
+argument is then immediate. Budgeted equality can observe sharing and is
+excluded. The answer relation specifies the results of opaque operations.
+
 A row does not say in which order the function allocates the objects of its answer, or what it allocates for
 its own use and frees again, such as the C++ string of a path. The contract of the C function leaves both open
 (`Contract.foreignEntry`).
@@ -84,7 +93,7 @@ def Shape.ioError : Shape := foreign_shape% IO.Error
 code of a module declares the function (`Contract.foreignSpec`). They fit the runtime's definition in one of two
 ways:
 
-* **The types are the same** in 142 of the 144 rows.
+* **The types are the same** except for the following two signedness differences.
 * **Two rows fit only by the ABI**: the runtime has the signed type of the same width. They are the priority of
   `Std.Internal.UV.System.osSetPriority`, which is `uint64_t` here and `int64_t` at uv/system.cpp:334, and the
   backlog of `Std.Internal.UV.TCP.Socket.listen`, which is `uint32_t` here and `int32_t` at uv/tcp.cpp:364. That the
@@ -149,6 +158,9 @@ def foreignCalls : List ForeignCall := foreign_calls% [
   Std.Internal.UV.TCP.Socket.accept, Std.Internal.UV.TCP.Socket.waitAcceptable,
   Std.Internal.UV.TCP.Socket.cancelAccept, Std.Internal.UV.TCP.Socket.shutdown,
   Std.Internal.UV.TCP.Socket.close, Std.Internal.UV.UDP.Socket.send, Std.Internal.UV.UDP.Socket.recv,
-  Std.Internal.UV.UDP.Socket.waitReadable, Std.Internal.UV.UDP.Socket.cancelRecv]
+  Std.Internal.UV.UDP.Socket.waitReadable, Std.Internal.UV.UDP.Socket.cancelRecv,
+  UInt64.mulMod, Lean.Literal.natHash, Lean.Expr.data, Lean.Expr.mkData, Lean.Expr.mkAppData,
+  Lean.Expr.dbgToString, Lean.Expr.eqv, Lean.Expr.equal, Lean.Expr.hasLooseBVar, Lean.Expr.lt, Lean.Expr.quickLt,
+  Lean.Level.mkData, Lean.Level.beq]
 
 end CertiLean.Source.Model

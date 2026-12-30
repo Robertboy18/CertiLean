@@ -6,6 +6,7 @@ module
 
 public import CertiLean.Runtime.Text
 public import CertiLean.Source.Claim.Represent
+public import CertiLean.Source.Claim.ScalarArray
 
 /-! # A shared decoder for source objects and Clight memory -/
 
@@ -19,6 +20,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 open CertiLean.Source.Claim
+open CertiLean.Source.Model (ScalarKind)
 
 open CertiLean.Runtime (State HeapObject Text)
 
@@ -30,13 +32,16 @@ inductive Edge
 /-- The last edge is written first so a decoder can extend a path cheaply. -/
 abbrev Path := List Edge
 
-/-- Each observation has a concrete memory read. For the trailing byte the
-field count determines the offset after the object fields. -/
+/-- Each observation has a concrete memory read. A native-size word follows the
+object fields. Packed bytes follow both object fields and native-size words. -/
 inductive Read
   | head
   | size
   | text
   | flag (objects : Nat)
+  | elements (kind : ScalarKind)
+  | word (objects index : Nat)
+  | byte (words offset : Nat)
 
 /-- Tagged words and heap constructor tags remain distinct. -/
 inductive Piece
@@ -45,6 +50,8 @@ inductive Piece
   | size (n : Nat)
   | text (s : String)
   | flag (b : Bool)
+  | elements (kind : ScalarKind) (data : List kind.Element)
+  | scalar (bits : Nat)
 
 /-- The data visible from a returned root. -/
 abbrev View := Path → Read → Option Piece
@@ -88,6 +95,16 @@ def flag (p : Path) (objects : Nat) : Decoder Bool := do
   let .flag b ← get p (.flag objects) | reject
   pure b
 
+/-- Read the complete byte array, including any embedded zero bytes. -/
+def byteArray (p : Path) : Decoder ByteArray := do
+  let .elements .byte xs ← get p (.elements .byte) | reject
+  pure ⟨xs.toArray⟩
+
+/-- Decode a binary64 array without any floating-point operations. -/
+def floatArray (p : Path) : Decoder FloatArray := do
+  let .elements .float xs ← get p (.elements .float) | reject
+  pure ⟨(xs.map Float.ofBits).toArray⟩
+
 /-- Follow object fields or array elements, checking the source layout. -/
 def child (o : HeapObject) (edge : Edge) : Option SourceValue :=
   match edge, o.payload with
@@ -123,6 +140,10 @@ def inspect (s : State) (v : SourceValue) (r : Read) : Option Piece := do
     | .head, .constructor .. => some (.ctor obj.header.tag)
     | .size, .array n _ _ => some (.size n)
     | .text, .string _ _ _ bytes => (Text.ofBytes? bytes).map fun t => .text t.string
+    | .word n i, .constructor fields words _ =>
+      if fields.length = n then words[i]?.map fun w => .scalar w.toNat else none
+    | .byte n i, .constructor fields words bytes =>
+      if fields.length + words.length = n then bytes[i]?.map fun b => .scalar b.toNat else none
     | .flag n, .constructor fields [] (b :: _) =>
       if fields.length = n then boolean b.toNat else none
     | _, _ => none

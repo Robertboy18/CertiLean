@@ -141,10 +141,6 @@ def RouteProfile.withSmallTags {program : CheckedProgram} {runtime : Runtime.Int
     | true => some ⟨primitives.withSmallTags_smallTags true⟩
     | false => none
 
-/-- Only an unbox of a heap object needs both the scalar tie and the external helpers. -/
-def objectUnboxType (type : Expr) : Bool :=
-  boxingScalarType? type && !taggedBoxType? type
-
 namespace RouteWitness
 
 variable
@@ -317,35 +313,92 @@ def memberCheck (profile : RouteProfile program runtime projectionIds runtimeHea
         callee.directContext callee.lowered.function index declaration next
   | _ => false
 
-/-- A fresh constructor can jump to its setters. Require the same join and local,
-a single parameter and argument, and a complete prefix of writes to that parameter. -/
-def joinFill? (decl : FunDecl .impure) (code : Code .impure) : Option (Code .impure) :=
+/-- A shared path runs twice in the proof. On the reuse arm, ordinary field
+operations need a drop-enabled profile and the target's byte order. -/
+@[no_expose] def joinLoads (p : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (drops : Bool) : Bool := drops && unpacking p && p.littleEndian.isSome
+
+/-- A fresh constructor can jump to its remaining setters. Track writes in the
+allocation arm and at the join on one mask. Both parts must target the right local. -/
+def joinFill? (decl : FunDecl .impure) (code : Code .impure)
+    (loads : Bool := false) (boxes : Bool := false) : Option (Code .impure) :=
   match decl.params.toList, code with
-  | [p], .let d (.jmp target ⟨[.fvar x]⟩) =>
+  | [p], .let d rest =>
     match d.value with
     | .ctor info args =>
-      if target == decl.fvarId && x == d.fvarId && !smallCheck (.ctor info args) then
-        fill? p.fvarId info (.initial info.ssize) decl.value
-      else none
+      if smallCheck (.ctor info args) then none else
+        match toJump? decl.fvarId d.fvarId info (.initial info.ssize) rest with
+        | some m => scanFill? loads p.fvarId info m decl.value boxes
+        | none => none
     | _ => none
   | _, _ => none
 
 /-- The recognized jump enters the checked setters with the newly allocated object. -/
 theorem joinFill?_sound {decl : FunDecl .impure} {code tail : Code .impure}
-    (h : joinFill? decl code = some tail) : JoinFill decl tail code := by
+    {loads boxes : Bool} (h : joinFill? decl code loads boxes = some tail) :
+    JoinFill decl tail loads boxes code := by
   unfold joinFill? at h
   split at h <;> try contradiction
-  rename_i p d target x param
+  rename_i p d rest param
   split at h <;> try contradiction
   rename_i info args shape
   split at h <;> try contradiction
-  rename_i ok
-  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at ok
-  obtain ⟨⟨rfl, rfl⟩, wide⟩ := ok
-  refine .mk param shape ?_ (fill?_sound _ _ _ _ _ h)
+  rename_i wide
+  split at h <;> try contradiction
+  rename_i m found
+  refine .mk param shape ?_ (toJump?_sound _ _ _ _ _ found) (scanFill?_sound _ _ _ _ _ _ h)
   intro empty
   simp only [Bool.and_eq_true, decide_eq_true_eq] at empty
   simp [smallCheck, empty.1.2, empty.2] at wide
+
+/-- Skip a complete constructor initialization. The returned suffix may
+use the ordinary counted calls or a checked table of additional calls. -/
+@[no_expose] def fillNext? (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (scalars : Bool) (d : LetDecl .impure) (rest : Code .impure) : Option (Code .impure) :=
+  if profile.constructorLayer.isSome && profile.setterHeader.isSome &&
+    profile.setterLayer.isSome && profile.setters.isSome && profile.littleEndian.isSome then
+    afterFill? (unpacking profile) d rest (scalars && profile.objectUnboxes.isSome)
+  else none
+
+/-- Check the shared branch and the headers needed to fill a fresh object
+across a jump. Both ordinary and table-call bodies use this check. -/
+def joinCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (callee : JoinedCallee program runtime) (joins : Bool) (env : JoinEnv)
+    (decl : FunDecl .impure) (discr : FVarId) (reuse fresh : Alt .impure) : Bool :=
+  (joins && (env decl.fvarId).isNone &&
+    (callee.directContext.localType discr).any (isConstType ``UInt8 ·) &&
+    !caseAlternativesUseSwitch [reuse, fresh]) &&
+  (profile.boxHeader.isSome && profile.constructorLayer.isSome &&
+    profile.setterHeader.isSome && profile.setterLayer.isSome && profile.setters.isSome &&
+    profile.littleEndian.isSome)
+
+/-- Expose the branch type and runtime capabilities checked at a shared join. -/
+theorem joinCheck_elim {profile : RouteProfile program runtime projectionIds runtimeHeader primitives}
+    {callee : JoinedCallee program runtime} {joins : Bool} {env : JoinEnv}
+    {decl : FunDecl .impure} {discr : FVarId} {reuse fresh : Alt .impure} {p : Prop}
+    (ok : joinCheck profile callee joins env decl discr reuse fresh = true)
+    (go : joins = true → env decl.fvarId = none →
+      callee.directContext.localType discr = some ImpureType.uint8 →
+      caseAlternativesUseSwitch [reuse, fresh] = false →
+      Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader →
+      ConstructorRuntimeLayer.Includes runtime program projectionIds →
+      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader →
+      ScalarSetRuntimeLayer.Includes runtime program → ScalarSetters program runtimeHeader →
+      primitives.byteOrder = .little → p) : p := by
+  simp only [joinCheck, Bool.and_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at ok
+  obtain ⟨⟨⟨⟨on, free⟩, typed⟩, route⟩, support⟩ := ok
+  have lookup : callee.directContext.localType discr = some ImpureType.uint8 := by
+    cases h : callee.directContext.localType discr <;> rw [h] at typed
+    · contradiction
+    · exact congrArg some (eq_of_isConstType typed)
+  obtain ⟨⟨⟨⟨⟨box, ctor⟩, header⟩, includes⟩, setters⟩, little⟩ := support
+  obtain ⟨⟨⟨box⟩⟩, _⟩ := Option.isSome_iff_exists.mp box
+  obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
+  obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
+  obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp includes
+  obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+  obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
+  exact go on free lookup route box ctor header includes setters little
 
 mutual
 
@@ -372,12 +425,10 @@ route simulates under the join declarations `env`, the innermost first (`RouteBo
   | .filled next, env, code =>
       match code with
       | .let declaration rest =>
-        match afterFill? (unpacking profile) declaration rest with
+        match fillNext? profile scalars declaration rest with
         | some suffix =>
-          profile.constructorLayer.isSome && profile.setterHeader.isSome &&
-            profile.setterLayer.isSome && profile.setters.isSome && profile.littleEndian.isSome &&
-            check profile module P callee tails joins drops tags scalars closures excluded checked
-              next env suffix
+          check profile module P callee tails joins drops tags scalars closures excluded checked
+            next env suffix
         | none => false
       | _ => false
   | .step node next, env, code =>
@@ -422,14 +473,10 @@ route simulates under the join declarations `env`, the innermost first (`RouteBo
   | .fillJoin again next, env, code =>
     match code with
     | .jp decl (.cases (.mk _ _ discr ⟨[reuse, fresh]⟩)) =>
-      match joinFill? decl fresh.getCode with
+      match joinFill? decl fresh.getCode (joinLoads profile drops)
+          (scalars && profile.objectUnboxes.isSome) with
       | some suffix =>
-        (joins && (JoinEnv.ofList env decl.fvarId).isNone &&
-          (callee.directContext.localType discr).any (isConstType ``UInt8 ·) &&
-          !caseAlternativesUseSwitch [reuse, fresh]) &&
-        (profile.boxHeader.isSome && profile.constructorLayer.isSome &&
-          profile.setterHeader.isSome && profile.setterLayer.isSome && profile.setters.isSome &&
-          profile.littleEndian.isSome) &&
+        joinCheck profile callee joins (JoinEnv.ofList env) decl discr reuse fresh &&
         check profile module P callee tails joins drops tags scalars closures excluded checked
           again (decl :: env) reuse.getCode &&
         check profile module P callee tails joins drops tags scalars closures excluded checked
@@ -474,24 +521,6 @@ variable {profile : RouteProfile program runtime projectionIds runtimeHeader pri
   {callee : JoinedCallee program runtime}
   {tails joins drops tags scalars closures : Bool} {excluded : List Name}
   {checked : List (Decl .impure)}
-
-/-- The same setters also work on a reused constructor, whose scalar fields
-were already readable. Check the shared continuation only once. -/
-private theorem readyOfFill {x info suffix mask code env}
-    (includes : ScalarSetRuntimeLayer.Includes runtime program)
-    (setters : ScalarSetters program runtimeHeader)
-    (little : primitives.byteOrder = .little)
-    (chain : FillChain x info suffix mask code)
-    (ready : RouteBodyReady certified program runtime projectionIds P primitives functions callee
-      module.statics module.cells tails joins drops tags scalars closures excluded checked env
-      suffix) :
-    RouteBodyReady certified program runtime projectionIds P primitives functions callee
-      module.statics module.cells tails joins drops tags scalars closures excluded checked env
-      code := by
-  induction chain with
-  | done => exact ready
-  | scalar fit aligned _ ih => exact .scalarSet includes setters little fit aligned ih
-  | usize fit _ ih => exact .usizeSet includes setters fit ih
 
 variable {other : CertiLean.Runtime.Primitives}
 
@@ -643,15 +672,124 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
       code :=
   plainCheck_sound_for rfl valid after ready
 
-/-- The facts used to unpack constructor fields also survive a change to the calls. -/
-private theorem unpacking_for (same : other =
+/-- A reused object no longer needs a partial readback, so the same unbox can be
+executed by the ordinary rule for a single step. -/
+theorem joinUnbox {info : CtorInfo} {d : LetDecl .impure} {y : FVarId} {k : Code .impure}
+    (on : joinLoads profile drops = true)
+    (typed : unpackType (scalars && profile.objectUnboxes.isSome) info d.type = true)
+    (shape : d.value = .unbox y) :
+    plainCheck profile callee drops scalars closures (.let d k) = true := by
+  simp only [joinLoads, unpacking, Bool.and_eq_true] at on
+  obtain ⟨⟨_, ⟨⟨⟨facts, _⟩, _⟩, _⟩⟩, order⟩ := on
+  simp only [plainCheck, shape, Bool.and_eq_true, Bool.or_eq_true]
+  refine ⟨facts, ?_⟩
+  simp only [unpackType, Bool.or_eq_true, Bool.and_eq_true] at typed
+  rcases typed with tagged | ⟨⟨⟨enabled, helpers⟩, _⟩, object⟩
+  · exact .inl tagged
+  · exact .inr ⟨⟨⟨object, enabled⟩, order⟩, helpers⟩
+
+/-- The profile supplies each unbox and decrement during the fresh allocation. -/
+theorem joinSupport (same : other =
     { primitives with call := other.call, applyClosure := other.applyClosure })
-    (allowed : unpacking profile = true) :
+    (on : joinLoads profile drops = true) :
     FillSupport program runtime projectionIds runtimeHeader other := by
-  rw [same]
-  have h := unpacking_sound allowed
-  exact ⟨h.projection, h.emitted, ⟨h.boxing.box, h.boxing.unbox⟩, h.counts, h.decHeader,
-    ⟨h.decrement.decrement, h.decrement.delete⟩⟩
+  simp only [joinLoads, Bool.and_eq_true] at on
+  exact (unpacking_sound on.1.2).change same
+
+/-- The reused path can release the same box as the fresh path. -/
+theorem joinDrops (on : joinLoads profile drops = true) : drops = true := by
+  simp only [joinLoads, Bool.and_eq_true] at on
+  exact on.1.1
+
+/-- The decrement in a checked shared path requires no additional call witness. -/
+theorem joinDec {pointers cells y check}
+    (same : other = { primitives with call := other.call, applyClosure := other.applyClosure })
+    (on : joinLoads profile drops = true) :
+    CalleeBodyReadyWith certified program runtime projectionIds P other functions callee
+      true pointers cells tails drops (.dec y 1 check false none stop) := by
+  have pack := joinSupport same on
+  obtain ⟨header⟩ := pack.decHeader
+  exact .externalDec (joinDrops on) rfl pack.counts header pack.decrement (.return _)
+
+/-- A heap box can be read only when the four unbox helpers are present. -/
+theorem boxSupport (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (scalars : Bool) :
+    BoxSupport program runtime scalars (scalars && profile.objectUnboxes.isSome) := by
+  intro enabled
+  rw [Bool.and_eq_true] at enabled
+  obtain ⟨on, helpers⟩ := enabled
+  obtain ⟨⟨members, ghost, includes⟩, _⟩ := Option.isSome_iff_exists.mp helpers
+  exact ⟨on, members, ghost, includes⟩
+
+/-- The same setters also work on a reused constructor, whose scalar fields
+were already readable. Check the shared continuation only once. -/
+private theorem readyOfFill {x info suffix mask code env}
+    (same : other = { primitives with call := other.call, applyClosure := other.applyClosure })
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (setters : ScalarSetters program runtimeHeader)
+    (little : other.byteOrder = .little)
+    (chain : FillPath (joinLoads profile drops) x info suffix mask code
+      (scalars && profile.objectUnboxes.isSome))
+    (ready : RouteBodyReady certified program runtime projectionIds P other functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      suffix) :
+    RouteBodyReady certified program runtime projectionIds P other functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      code := by
+  induction chain with
+  | done => exact ready
+  | scalar fit aligned _ ih => exact .scalarSet includes setters little fit aligned ih
+  | usize fit _ ih => exact .usizeSet includes setters fit ih
+  | unbox on shape typed _ _ drop _ ih =>
+    refine plainCheck_sound_for same (joinUnbox on typed shape) rfl ?_
+    rcases drop with rfl | ⟨check, rfl⟩
+    · exact ih
+    · exact .dec (joinDrops on) (joinDec same on) ih
+
+/-- Expose all writes checked by `fillNext?`. The suffix proof is
+independent of how the caller handles subsequent calls and branches. -/
+theorem fillNext?_elim {d : LetDecl .impure} {rest tail : Code .impure} {C : Prop}
+    (same : other = { primitives with call := other.call, applyClosure := other.applyClosure })
+    (found : fillNext? profile scalars d rest = some tail)
+    (finish : ∀ {info : CtorInfo} {args : Array (Arg .impure)},
+      ConstructorRuntimeLayer.Includes runtime program projectionIds →
+      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader →
+      ScalarSetRuntimeLayer.Includes runtime program → ScalarSetters program runtimeHeader →
+      other.byteOrder = .little → d.value = .ctor info args →
+      ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) →
+      (FillChain d.fvarId info tail (.initial info.ssize) rest ∨
+        ∃ boxes, FillSupport program runtime projectionIds runtimeHeader other ∧
+          BoxSupport program runtime scalars boxes ∧
+          FillPath true d.fvarId info tail (.initial info.ssize) rest boxes) → C) : C := by
+  unfold fillNext? at found
+  split at found
+  · rename_i valid
+    simp only [Bool.and_eq_true] at valid
+    obtain ⟨⟨⟨⟨ctor, header⟩, layer⟩, setters⟩, little⟩ := valid
+    obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
+    obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
+    obtain ⟨⟨layer⟩, _⟩ := Option.isSome_iff_exists.mp layer
+    obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+    obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
+    unfold afterFill? at found
+    split at found
+    · rename_i info args shape
+      split at found
+      · cases found
+      · rename_i wide
+        refine finish ctor header layer setters (by rw [same]; exact little) shape ?_ ?_
+        · simp only [smallCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at wide ⊢
+          omega
+        have path := scanFill?_sound _ _ _ _ _ _ found
+        cases allowed : unpacking profile with
+        | false =>
+          rw [allowed] at path
+          exact .inl path.consecutive
+        | true =>
+          rw [allowed] at path
+          exact .inr ⟨_, (unpacking_sound allowed).change same, boxSupport profile scalars, path⟩
+    · cases found
+  · cases found
 
 mutual
 
@@ -686,34 +824,11 @@ theorem check_sound_for (same : other =
       · rename_i d rest
         split at valid
         · rename_i tail found
-          simp only [Bool.and_eq_true] at valid
-          obtain ⟨⟨⟨⟨⟨ctor, header⟩, layer⟩, setters⟩, little⟩, recursive⟩ := valid
-          obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
-          obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
-          obtain ⟨⟨layer⟩, _⟩ := Option.isSome_iff_exists.mp layer
-          obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
-          obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
-          unfold afterFill? at found
-          split at found
-          · rename_i info args shape
-            split at found
-            · cases found
-            · rename_i wide
-              have reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0) := by
-                simp only [smallCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at wide ⊢
-                omega
-              have path := scanFill?_sound _ _ _ _ _ _ found
-              have later := check_sound_for same nodes next env tail recursive
-              cases allowed : unpacking profile with
-              | false =>
-                rw [allowed] at path
-                exact .filled ctor header layer setters (by rw [same]; exact little) shape reference path.consecutive later
-              | true =>
-                rw [allowed] at path
-                exact .unpacked ctor header layer setters (by rw [same]; exact little)
-                  (unpacking_for same allowed)
-                  shape reference path later
-          · cases found
+          have later := check_sound_for same nodes next env tail valid
+          refine fillNext?_elim same found fun ctor header layer setters little shape reference path => ?_
+          rcases path with chain | ⟨_, support, helpers, chain⟩
+          · exact .filled ctor header layer setters little shape reference chain later
+          · exact .unpacked ctor header layer setters little support helpers shape reference chain later
         · cases valid
       · cases valid
   | .step node next, env, code, valid => by
@@ -776,27 +891,17 @@ theorem check_sound_for (same : other =
       rename_i decl name ty discr reuse fresh
       split at valid <;> try contradiction
       rename_i suffix found
-      simp only [Bool.and_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at valid
-      obtain ⟨⟨⟨⟨⟨⟨on, free⟩, typed⟩, route⟩, support⟩, left⟩, right⟩ := valid
-      have lookup : callee.directContext.localType discr = some ImpureType.uint8 := by
-        cases h : callee.directContext.localType discr <;> rw [h] at typed
-        · contradiction
-        · exact congrArg some (eq_of_isConstType typed)
-      obtain ⟨⟨⟨⟨⟨box, ctor⟩, header⟩, includes⟩, setters⟩, little⟩ := support
-      obtain ⟨⟨⟨box⟩⟩, _⟩ := Option.isSome_iff_exists.mp box
-      obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
-      obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
-      obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp includes
-      obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
-      obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
+      simp only [Bool.and_eq_true] at valid
+      obtain ⟨⟨test, left⟩, right⟩ := valid
+      refine joinCheck_elim test fun on free lookup route box ctor header includes setters little => ?_
       have final := check_sound_for same nodes next env _ right
       have fill := joinFill?_sound found
       refine .fillJoin on free lookup route box ctor header includes setters
-        (by rw [same]; exact little) fill ?_
+        (by rw [same]; exact little) (joinSupport same) (boxSupport profile scalars) fill ?_
         (check_sound_for same nodes again (decl :: env) _ left) final
       generalize fresh.getCode = code at fill
-      obtain ⟨_, _, _, chain⟩ := fill
-      exact readyOfFill includes setters (by rw [same]; exact little) chain final
+      obtain ⟨_, _, _, _, chain⟩ := fill
+      exact readyOfFill same includes setters (by rw [same]; exact little) chain final
   | .jump, env, code, valid => by
       cases code with
       | jmp target arguments =>

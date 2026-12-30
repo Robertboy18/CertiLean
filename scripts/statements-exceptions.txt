@@ -241,10 +241,10 @@ CertiLean.CompCert.V318.Concrete.Runtime.FieldShapedBodyReady.projection: the ke
 CertiLean.CompCert.V318.Concrete.Runtime.FillChain.brecOn: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.FillChain.scalar: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.FillChain.usize: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.FillPath.brecOn: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.FillPath.scalar: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.FillPath.unbox: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.FillPath.usize: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.brecOn: deleted the generated recursor for FillPath. Induction now uses FillSteps, with the same four cases when boxes are disabled.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.scalar: deleted when FillSteps took over the same cases. FillPath now specializes it with boxes disabled by default.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.unbox: deleted when FillSteps took over the same cases. FillPath now specializes it with boxes disabled by default.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.usize: deleted when FillSteps took over the same cases. FillPath now specializes it with boxes disabled by default.
 CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder.boxLet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder.constructorLet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.FramedLocatedRecursiveUnder.groundReadLet: the kernel checked definitional equality of the original type after module conversion.
@@ -486,7 +486,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectTagIfLocated
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectTagIfSimulation: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectTagIfSimulation_of_callee: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectTagIfStraightLineRecursive: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectUnboxLetSimulation: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.objectUnboxLetSimulation: Require only the payloads read by unboxing. BoxReads.ofHeap derives these from the full heap relation.
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.papLetRecursive: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.persistentDecRecursive: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.persistentDecRecursiveWith: the kernel checked definitional equality of the original type after module conversion.
@@ -658,7 +658,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.objectSetWith: the kerne
 CertiLean.CompCert.V318.Concrete.Runtime.ReuseCellsFact.shape: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady: the new fillJoin case checks construction through a unary join, with the same allocation and field obligations as direct initialization.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.box: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.brecOn: Lean regenerated the recursion principle for fillJoin. The kernel checked definitional equality of its type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.brecOn: Regenerate induction for the extended checked constructors.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.dec: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.decKnown: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.delete: the kernel checked definitional equality of the original type after module conversion.
@@ -675,38 +675,38 @@ CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.scalarSet: the kernel ch
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.setTag: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.unbox: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.unboxObject: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.unpacked: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.unpacked: Load and box permissions are independent. With boxes false no box certificate is required.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.usizeProjection: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.usizeSet: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.beginFillWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.beginFillWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.box: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.boxWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.boxWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.delete: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.deleteWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.deleteWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.filled: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.filledWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.filledWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.pap: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.papWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.papWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.persistentDec: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.persistentDecWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.persistentDecWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarProjection: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarProjectionWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarProjectionWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSetTo: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSetToWith: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSetWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSetToWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSetWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.setTag: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.setTagWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.setTagWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unbox: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unboxObject: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unboxObjectWith: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unboxWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unboxObjectWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.unboxWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeProjection: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeProjectionWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeProjectionWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSetTo: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSetToWith: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSetWith: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSetToWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.usizeSetWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness: the new fillJoin witness records the two continuations when both branches jump to the same initialized constructor.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.brecOn.eq: Lean regenerated the recursion principle for fillJoin. The kernel checked definitional equality of its type.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.brecOn.go: Lean regenerated the recursion principle for fillJoin. The kernel checked definitional equality of its type.
@@ -1513,15 +1513,15 @@ CertiLean.Runtime.InPlaceAt.plainLet: the kernel checked definitional equality o
 CertiLean.Runtime.InPlaceAt.scalarSet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Runtime.InPlaceAt.setTag: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Runtime.InPlaceAt.usizeSet: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.arm: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.decrement: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.delete: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.increment: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.live: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.objectSet: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.scalarSet: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.setTag: the kernel checked definitional equality of the original type after module conversion.
-CertiLean.Runtime.InPlaceAtWith.usizeSet: the kernel checked definitional equality of the original type after module conversion.
+CertiLean.Runtime.InPlaceAtWith.arm: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.InPlaceAtWith.decrement: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.delete: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.increment: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.live: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.objectSet: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.scalarSet: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.setTag: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.usizeSet: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
 CertiLean.Runtime.LeafCovered.constructorLet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Runtime.LeafCovered.primLet: the kernel checked definitional equality of the original type after module conversion.
 CertiLean.Runtime.LetValue.LiveIn: the kernel checked definitional equality of the original type and body after module conversion.
@@ -1778,7 +1778,7 @@ CertiLean.Tactic.Certify.RouteEverywhere.buildClosures.build: deleted from the p
 CertiLean.Tactic.Certify.Shaped.fieldPath?.projections: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.projectionPath?.back: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
 CertiLean.Tactic.Certify.Shaped.scalarWitness.go: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
-CertiLean.Tactic.Certify.TotalRepresentation: Distinguish measured fields, consuming switches, record fields, static tags, stored integers and tag-dependent numbers in the report.
+CertiLean.Tactic.Certify.TotalRepresentation: Describe the decoded object in final memory at the address assigned by the replay.
 CertiLean.Tactic.Certify.TotalRuntime: Report chosenDigits separately so a proof at the selected digit runtime cannot be read as a theorem for every interface.
 CertiLean.Tactic.Certify.Verdict.Last.Stage.passes: the new keepApplied flag defaults to false. It preserves a checked closure result when choosing which certification pass to run first.
 CertiLean.Tactic.Certify.WholeModule.abstractNames.visit: deleted from the public list as a private local implementation helper. The kernel checked its type against the original.
@@ -1908,3 +1908,228 @@ CertiLean.Tactic.Certify.BodySelection.mk: Store the reusable section context wi
 CertiLean.Tactic.Certify.MeasureCall.total: Pass optional forwarding information to measure calls. Omitting it selects the direct check.
 CertiLean.Tactic.Certify.Module.Context.mk: Share the section context between the module and body selection. The module still verifies the same declarations.
 CertiLean.Tactic.Certify.NaturalCall.total: Pass optional forwarding information to numeric calls. The default keeps the ordinary direct entry.
+
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.afterCodes: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.afterTied: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.alias: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.bodies: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.calls: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.construct: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.found: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.fromInitial: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.graphRuns: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.inline: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.layout: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.linked: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.lookup: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.maps: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.mk: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.reached: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.reachedWithCallbacks: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.Address.Verified.warm: Support checked array writes. With stores false, StoreTables is the original ExternsUnit.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.absent: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.bytes: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.conversions: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.foreign: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.numbers: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.panics: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.refs: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.stringWrites: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.tables: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.waits: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.AtBlocks.Preserved.writes: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyCall.keepsObjects: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.Runs: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.Scope: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.Scope.empty: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.Scope.join: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.Scope.ordinary: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.applyStep: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.casesStep: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.decrement: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.decrementKnown: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.delete: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.family: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.increment: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.joinBody: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.letStep: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.letStep_for: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.member: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.moduleCallRunFrom: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.moduleCallRunOnFor: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.moduleCallRunWithTables: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.ordinary: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.persistentIncrement: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.projection: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.BodyFrame.unbox: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CellUnit.InPlace: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Bindings.check: Treat ordinary declarations as imports only in the new mode. The flag defaults to false.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Bindings.mk: Track ordinary imports separately. When false only the external table is used.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Covers.provides: Ordinary imports add a separate call rule. With ordinary false, CallRules reduces to the external table rule.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.File.fieldReads: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.File.mk: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Refines.calls: Ordinary imports add a separate call rule. With ordinary false, CallRules reduces to the external table rule.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Refines.mk: Ordinary imports add a separate call rule. With ordinary false, CallRules reduces to the external table rule.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Refines.step: Allow boxed call steps with a verified header. At box false the extra implication is vacuous.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness: Let the checker propose fills, join fills and stores. Each proposal must pass the corresponding body checks.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.CallsIn: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.armsAt_sound: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.brecOn.eq: Regenerate induction for the extended checked constructors.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.brecOn.go: Regenerate induction for the extended checked constructors.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.brecOn_1.eq: Regenerate induction for the extended checked constructors.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.brecOn_1.go: Regenerate induction for the extended checked constructors.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.checkArms_sound: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.checkAt_sound: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Witness.check_sound: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.step: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.GraphRuns: Use GraphsFor with the same Calls reader at every saved state.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Installed: Use the shared initializer traversal with the process reader at each reached state.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Linked: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Linked.member: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Linked.mk: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Linked.reads: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Linked.scheduled: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.bodies: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.calls: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.callsOn: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.found: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.graphRuns: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.inline: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.installed: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.layout: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.linked: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.lookup: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.maps: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.mk: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.noTag: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.reached: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.run: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Verified.unused: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.action_refines: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.calls: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.invariant: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.linked: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.partialApplications: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.provides: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.runFile: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.Contract.ReadsParam: Read borrowed data only with the checked layout, matching shape and a memory representation.
+CertiLean.CompCert.V318.Concrete.Runtime.Debug.Print.Stderr.checked: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.Debug.Print.Stderr.mk: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.consecutive: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.done: deleted when FillSteps took over the same cases. FillPath now specializes it with boxes disabled by default.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.letIn: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.FillPath.returns: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.FixedTask.tables: Parameterize the string invariant. RouteStrings specializes the rule to the original program.
+CertiLean.CompCert.V318.Concrete.Runtime.JoinFill: Allow stores before and after a join. FillPrefix.done and the unboxed setter chain give the immediate jump.
+CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.letIn: Allow stores before and after a join. FillPrefix.done and the unboxed setter chain give the immediate jump.
+CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk: Allow stores before and after a join. FillPrefix.done and the unboxed setter chain give the immediate jump.
+CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.returns: Allow stores before and after a join. FillPrefix.done and the unboxed setter chain give the immediate jump.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.fillJoin: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.moduleCallRunFrom: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.moduleCallRunOnFor: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.moduleCallRunOnWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.recursiveWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.applyWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPathWith: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.scalarSwitchWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.wordLiteralWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.afterFill?: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.joinFill?: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.joinFill?_sound: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.scanFill?: Share the fill proof with boxed values. Set boxes to false for the original paths.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.scanFill?_sound: Load and box permissions are independent. With boxes false no box certificate is required.
+CertiLean.CompCert.V318.Concrete.Runtime.SourceFunction.InPlace.checked: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.CompCert.V318.Concrete.Runtime.SourceFunction.InPlace.mk: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.bodies: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.inProgram: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.inline: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.internal: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.layout: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.linked: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.mk: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.programRuns: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.reached: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.runAt: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.Certified.tables: Allow initialization to restrict the assignment. The default domain accepts every assignment.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.certify: Allow checked initializers. With no cells, assignments_iff recovers the unrestricted domain.
+CertiLean.CompCert.V318.Concrete.Runtime.StdStream.step: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.CompCert.V318.Concrete.Runtime.keepObjects_gradedCalls: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.CompCert.V318.Concrete.Runtime.objectUnbox_callRuns: Require only the payloads read by unboxing. BoxReads.ofHeap derives these from the full heap relation.
+CertiLean.EmitC.ConstructorCorrespondence.emitPartialApplication_render: Use closureGlobal, the same prototyped C function type even when ordinary imports may lack a prototype.
+CertiLean.EmitC.DeclarationSimulation.EmittedFunctionStartPlacement.existsBoxedExecutionResourcesWithCompCertMemoryLaws: Instantiate ArgumentWords at pointers, whose element is the same block and offset pair.
+CertiLean.EmitC.GroundLoad.Layout.mk: Recognize a direct load as well as a cast. The cast field defaults to true.
+CertiLean.EmitC.RuntimeRefinement.GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingletonFunctionEntry: Instantiate ArgumentWords at pointers, whose element is the same block and offset pair.
+CertiLean.EmitC.RuntimeRefinement.GeneratedBoxedArgumentDestinationLocals.existsStoreResources: Instantiate ArgumentWords at pointers, whose element is the same block and offset pair.
+CertiLean.EmitC.Simulation.PartialApplicationSourceFunction.functionGlobal: Use closureGlobal, the same prototyped C function type even when ordinary imports may lack a prototype.
+CertiLean.EndToEnd.Cached.Graph.persistent: Use the shared graph check. Its nonextended case is the original check on all objects.
+CertiLean.EndToEnd.Cached.Graph.place: Use the shared graph check. Its nonextended case is the original check on all objects.
+CertiLean.EndToEnd.Cached.Piece: Represent scalar arrays and scalars in addition to object graphs.
+CertiLean.EndToEnd.Cached.Read: Describe reading a byte, scalar array or word from the saved graph.
+CertiLean.EndToEnd.Cached.Readback: Specialize ReadbackAt to the source replay. It checks the same slot, run and decoded result.
+CertiLean.EndToEnd.Cached.Ready: Use ReadyWith Placed without changing the required placement.
+CertiLean.EndToEnd.Cached.publish: Use the shared graph check. Its nonextended case is the original check on all objects.
+CertiLean.EndToEnd.CellReplay.SizeWord.initialized: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.EndToEnd.Closing.Input.RouteCalleeReady.body: Sparse.Ready includes full JoinLineReady and additionally admits restricted switches with a proof of selection.
+CertiLean.EndToEnd.Closing.Input.RouteCalleeReady.mk: Sparse.Ready includes full JoinLineReady and additionally admits restricted switches with a proof of selection.
+CertiLean.EndToEnd.Closing.Input.checkedArrayModuleCallRefinesOver: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.EndToEnd.Closing.Input.linearModuleCallRefinesOver: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.EndToEnd.Closing.Input.readableTablesFields: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.EndToEnd.Closing.Input.readableTablesWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.EndToEnd.Closing.Input.routeBuiltModuleCallRefines: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeClosuresModuleCallRefines: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeDirectModuleCallRefines: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeModuleCallRefinesOverFields: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.EndToEnd.Closing.Input.routeModuleCallRefinesOverWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesAt: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesAtFrom: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesAtWith: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesOver: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesOverFields: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesOverWith: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesAt: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesAtFrom: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesAtWith: StoreTables false reduces to ExternsUnit. For field policies, DeleteReads.fields retains the original checks.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesOverWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.EndToEnd.IOPublication.Registered: Use Assigned at the registered initializer with the primary flag true.
+CertiLean.EndToEnd.addValueReusing: deleted the wrapper for addValuePartwise 0. Its callers use the same checked equation.
+CertiLean.Exec.keepsFixed: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.GlobalInfo.mk: Select tag sets per switch only when requested. Complete constructor tables remain the default.
+CertiLean.Runtime.DeleteContract.PassesWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.DeletesAtWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.Header.Inline.BodyRuns: Add the segment case for a checked header body.
+CertiLean.Runtime.Header.Inline.BodyRuns.brecOn: Regenerate induction for the extended checked constructors.
+CertiLean.Runtime.InPlaceAtWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.cases: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.InPlaceAtWith.entry: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.joinPoint: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.jump: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.InPlaceAtWith.letStep: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.Primitives.KeepsFixed.closeCallsAt: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.Primitives.KeepsFixed.closedCall: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.declsInPlaceWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.declsInPlaceWith_of_subset: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.deletesLiveAltListWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.deletesLiveAltListWith_mem: Select DeleteReads.fields with the same Boolean flag, preserving precisely the same deletion check.
+CertiLean.Runtime.deletesLiveAltWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.deletesLiveAltsWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.deletesLiveCasesWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.deletesLiveFunDeclWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Runtime.deletesLiveWith: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Source.Model.BuildText: Record the manual root path as an additional kind of build text.
+CertiLean.Source.Model.BuildText.ofNat_ctorIdx: Regenerate the constructor index after adding the manual root path.
+CertiLean.Source.Model.ForeignCall.Narrow: Also require the modular product for UInt64.mulMod and the first data word for Lean.Expr.data.
+CertiLean.Source.Model.ForeignParam: Describe a borrowed, layout-checked data argument, preserving all other parameter forms.
+CertiLean.Source.Model.ForeignParam.Reads: Require a value of the specified layout for borrowed data. All other parameters read as before.
+CertiLean.Tactic.Certify.PersistentRef.provides: Quantify over the deletion policy. DeleteReads.fields recovers both choices of the field flag.
+CertiLean.Tactic.Certify.TableRoute.addStreams: Allow the caller to measure each stream proof. The default simply runs the action.
+CertiLean.Tactic.Certify.Verdict.Last.Stage: Distinguish caller proofs with import obligations from closed proofs.
+CertiLean.TagsLegal: Complete tables are unchanged. A sparse switch uses only tags from its full table and must prove selection for each run.
+CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith.of_fact_imp: The implication is needed only at well-formed states, supplied by the run. An implication on all states still suffices.
+CertiLean.EndToEnd.Closing.wordsCheck_of_evaluation_eq: deleted the transport helper. Substitution along the given equality proves the same claim directly. The checker now uses wordsCheck_of_numbers.
+CertiLean.EndToEnd.IOPublication.in_file: Locate the emitted group in its own initializer section. An unmarked declaration has primary = true, giving the first section as before.

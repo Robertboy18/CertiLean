@@ -831,6 +831,16 @@ def functionReference
         ["&" ++ info.cName, "&" ++ info.cName ++ "_once",
           info.initName]
 
+/-- The expression of a successful `Direct.closureGlobal info` renders as `info.cName`. -/
+theorem closureGlobal_render
+    {info : Direct.FunctionInfo}
+    {function : Surface.Expr}
+    (hemitted : Direct.closureGlobal info = .ok function) :
+    function.render = info.cName := by
+  lowering_cases hemitted [Direct.closureGlobal] with resultType argumentTypes
+  subst hemitted
+  simp [Surface.Expr.render]
+
 /-- The expression of a successful `Direct.functionGlobal info` renders as `info.cName`. -/
 theorem functionGlobal_render
     {info : Direct.FunctionInfo}

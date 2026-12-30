@@ -29,7 +29,7 @@ noncomputable def source (file : CheckedTable.File input) (p : Placement)
   file.source (table p base) value (Source.Model.primsAt file.smallTags).applyClosure gives
 
 /-- An address reader with no closure operations has no application premise. -/
-theorem Verified.reached (v : Verified file member ordinary)
+theorem Verified.reached {stores : Bool} (v : Verified file member ordinary stores)
     (runtime : RouteRuntime input.program rt (.tables gives) (ordinary ++ entries p))
     (typed : file.TypedCells value)
     (premise : ReachedPremise file.need (file.warm value) held)
@@ -50,7 +50,7 @@ theorem Verified.reached (v : Verified file member ordinary)
 
 /-- Every supplied callback has to run its actual code in the same
 program and runtime, including at the given nesting depth. -/
-theorem Verified.reachedWithCallbacks (v : Verified file member ordinary)
+theorem Verified.reachedWithCallbacks {stores : Bool} (v : Verified file member ordinary stores)
     (runtime : RouteRuntime input.program rt (.tables gives) (ordinary ++ entries p))
     (typed : file.TypedCells value)
     (premise : ReachedPremise file.need (file.warm value) held)

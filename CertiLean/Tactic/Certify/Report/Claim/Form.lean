@@ -11,6 +11,7 @@ public import CertiLean.Tactic.Certify.Publication.Entry
 public import CertiLean.Tactic.Certify.Report.Claim.Binders
 public import CertiLean.Tactic.Certify.Report.Claim.Scopes
 public import CertiLean.Tactic.Certify.Report.Claim.Address
+public import CertiLean.Tactic.Certify.Report.Claim.OpenCalls
 public import CertiLean.Tactic.Certify.Report.Claim.Cached
 public import CertiLean.Tactic.Certify.Report.Claim.Directory
 public import CertiLean.Tactic.Certify.Report.Claim.Imported
@@ -700,6 +701,8 @@ claims of certify say. A statement that names one runtime (`headerRouteBaseAt`) 
 def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   if (type.find? (·.isConstOf ``CertiLean.EndToEnd.headerRouteBaseAt)).isSome then none else
   if let some (premises, scope, memories) := ImportScope.form? env type then
+    some ⟨premises, scope, memories⟩ else
+  if let some (premises, scope, memories) := OpenScope.form? env type then
     some ⟨premises, scope, memories⟩ else
   if let some (premises, scope, memories) := AddressScope.form? env type then
     some ⟨premises, scope, memories⟩ else
@@ -1767,6 +1770,11 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         "every runtime interface", .any⟩
   | `CertiLean.Source.Claim.TotalCorrect =>
       some ⟨#[], "statement CertiLean.Source.Claim.TotalCorrect", .any⟩
+  | `CertiLean.EndToEnd.IOPublication.Selected => do
+      guard (!quantifiedType.consumeMData.isForall && arguments.size == 3)
+      let .lit (.strVal slot) := arguments[2]! | none
+      some ⟨#[], s!"The emitted initialization section calls the registered action, tests the \
+        error result and places the assignment to {slot} on the success path.", .any⟩
   | `CertiLean.EndToEnd.IOPublication.Supplier.Initializes => do
       guard (!quantifiedType.consumeMData.isForall && arguments.size == 2)
       guard (arguments[1]!.isAppOfArity ``Prod.mk 4)
@@ -1895,6 +1903,17 @@ def binderKinds (env : Environment) (claim : Name) (type : Expr) : Array (Name �
     rest := body
     let mut kind := BinderKind.unlisted
     if isVariable domain then kind := .variable
+    -- The template compares the complete statement, including the
+    -- quantified implementation family and its agreement hypothesis.
+    -- Keep both binders unclassified for every other statement.
+    else if (domain.getForallBody.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.OpenCalls.Implementation ||
+        domain.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.OpenCalls.Imports.Agreement 3) &&
+        (OpenScope.form? env type).isSome then
+      kind := .named
+    else if domain.getForallBody.isAppOfArity
+          ``CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess.Callbacks 10 &&
+        (ProcessScope.form? env type).isSome then
+      kind := .named
     else if calls.contains position || (namedRunPremise? domain).isSome || headerPlatform env claim domain ||
         reads.contains position then
       kind := .named

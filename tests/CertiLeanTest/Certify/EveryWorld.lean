@@ -596,7 +596,9 @@ theorem next_applied : modulePaps nextIn.P = [``keep] := by decide +kernel
 noncomputable def alone (gives : Source.Model.ForeignAnswers) :
     World nextNeed (base gives nextProgram) nextProgram headerIds :=
   World.ofFiles next.certified.input.initialMemory_exists
-    (.base (externs := .tables gives) (fun _ => rfl) nextProgram) rfl (fun _ => False) nofun nofun
+    (.base (externs := .tables gives) (fun _ => rfl) nextProgram) rfl (fun _ => False)
+    (fun {_} member => member.elim) (fun {_} member => member.elim)
+    (fun {_} member => member.elim)
 
 /-- **Over the world without functions the condition on the caller is only about its arguments**: the
 module of `next` reads no closed terms, and it calls no function at which other threads act. -/

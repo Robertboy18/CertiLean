@@ -137,8 +137,11 @@ def groundVerdict? (f : Name) (recording : Recording) :
   let mark ← Mark.now
   if env.contains refines then return some (.ok (← groundCertified f mark))
   let before ← Before.now
+  -- Ground values can close over an entire file of functions. Use the
+  -- ordinary recording depth for that same kernel evaluation.
   let route : TermElabM (Except String (Array Name)) :=
-    attemptOr (.ok <$> certifyGround (ns ++ `record) recording #[f] true)
+    attemptOr (.ok <$> withOptions (maxRecDepth.set · recordingRecDepth)
+      (certifyGround (ns ++ `record) recording #[f] true))
       fun error => return .error ((← error.toMessageData.toString).take 600).toString
   let names ← match ← (route : DecisionM (Except String (Array Name))) with
     | .ok names => pure names
@@ -189,7 +192,8 @@ heartbeat or recursion limit too, or when some target fails its checks before th
 def groundBatch (recordName : Name) (recording : Recording) (targets : Array Name) :
     TermElabM (Except String (Array Name)) := do
   let route : TermElabM (Array Name) := do
-    let names ← certifyGround recordName recording targets true
+    let names ← withOptions (maxRecDepth.set · recordingRecDepth)
+      (certifyGround recordName recording targets true)
     return targets.filter fun x => names.contains (x ++ `certified ++ `groundRefines)
   attemptOr (.ok <$> route)
     fun error => return .error ((← error.toMessageData.toString).take 600).toString

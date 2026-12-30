@@ -22,7 +22,7 @@ open CertiLean.Tactic.Certify
 
 variable {gives : ForeignAnswers} {need : RouteConfig} {program : CheckedProgram}
   {runtime : Runtime.Interface} {ghost : MpzGhost} {initial : BlockAllocation}
-  {code : Name → Value}
+  {code : Name → Value} {strings : Prop}
   {held : BlockAllocation → CertiLean.Runtime.HeapObject → Memory.State → Block → Prop}
 
 /-- Reference operations share their source arguments before a write.
@@ -31,7 +31,7 @@ and update laws. -/
 theorem refs (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.Route initial]
     (on : need.survives = true) :
     RouteTable.CallsAt (.fixed .refs) need program runtime ghost.headed gives
-      (Tie held need code (RouteStrings program) ghost.headed initial) := by
+      (Tie held need code strings ghost.headed initial) strings := by
   intro unit available ids P primitives ctx caller R closed
   refine TableCallsRefineAt.beside (kind := .fixed .refs) Contract.RefCell.entry
     (fun {op _ _ _ _} run => Source.Model.RefOp.Step.reads (op := op) run)
@@ -51,7 +51,7 @@ release conditions, with the extra fact surviving all schedules. -/
 theorem waits (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.Route initial]
     (on : need.survives = true) :
     RouteTable.CallsAt (.fixed .waits) need program runtime ghost.headed gives
-      (Tie held need code (RouteStrings program) ghost.headed initial) := by
+      (Tie held need code strings ghost.headed initial) strings := by
   intro unit available ids P primitives ctx caller R closed
   refine TableCallsRefineAt.beside (kind := .fixed .waits) Contract.WaitCall.entry
     (fun {op _ _ _ _} run => Source.Model.WaitOp.Step.reads (op := op) run)
@@ -69,7 +69,7 @@ can still use every supplied answer and interleaving. -/
 theorem foreign (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.Route initial]
     (on : need.survives = true) (op : ForeignOp) :
     RouteTable.CallsAt (.foreign op) need program runtime ghost.headed gives
-      (Tie held need code (RouteStrings program) ghost.headed initial) := by
+      (Tie held need code strings ghost.headed initial) strings := by
   intro unit available ids P primitives ctx caller R closed
   refine TableCallsRefineAt.beside (kind := .foreign op)
     (fun _ => Contract.foreignEntry gives op.1)

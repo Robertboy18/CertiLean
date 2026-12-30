@@ -446,6 +446,17 @@ inductive BodyRuns (program : CheckedProgram) (runtime : Concrete.Runtime.Interf
       (rest : BodyRuns program runtime function locals owned Q falls statement pending' memory var
         temps) :
       BodyRuns program runtime function locals owned Q falls (.goto label) pending memory var temps
+  /-- Execute a statement proved directly in the small-step semantics, such as
+  a loop writing into a fresh buffer. It must reach the same continuation
+  and preserve every block outside the frame's writable set. -/
+  | segment {falls statement pending memory var temps after later}
+      (kept : memory.PreservesBlocksOutside owned after)
+      (steps : ∀ k : Continuation (clightModel program runtime), ∃ traces,
+        Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.executing function statement k locals temps memory) traces
+          (.executing function .skip k locals later after))
+      (rest : BodyRuns program runtime function locals owned Q falls .skip pending after var later) :
+      BodyRuns program runtime function locals owned Q falls statement pending memory var temps
 
 /-- A store into a block of `owned` keeps a frame memory: no variable of the frame is in it. -/
 theorem OwnedFrameMemory.stored {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
@@ -618,6 +629,13 @@ theorem BodyRuns.steps {program : CheckedProgram} {runtime : Concrete.Runtime.In
       rw [pendingContinuation_callContinuation]
       exact found _
     exact ⟨_, .cons (.goto reached) steps⟩
+  | @segment _ _ pending _ _ _ _ _ kept segment _ ih =>
+    intro frame
+    obtain ⟨v, exit, final, post, preserves, free, run⟩ := ih (frame.preserved kept)
+    refine ⟨v, exit, final, post, preserves, free, fun continuation call => ?_⟩
+    obtain ⟨_, first⟩ := segment (pendingContinuation pending continuation)
+    obtain ⟨_, rest⟩ := run continuation call
+    exact ⟨_, first.trans rest⟩
 
 /-- The end of a call entered at `entry`, whose body started at `body`: the memory `final` is the
 memory `exit` without the blocks of the frame, which are valid in `body` and not in `entry`. -/

@@ -333,9 +333,10 @@ def callerClaim (ns source : Name) (graph : Bool) : Term.TermElabM Unit := do
   forallBoundedTelescope info.type (some kept) fun outer _ => do
     let args ← if graph && arity != kept then do
         let some (origin, proof) ← claimBody? info | throwError "missing graph proof"
+        let built := origin.modifyBase Name.getPrefix ++ `refines_built
         let some held := (proof.beta outer).find?
-            (·.isAppOfArity (origin.getPrefix ++ `refines_built) arity)
-          | throwError "the proof of {source} does not use {origin.getPrefix ++ `refines_built}, \
+            (·.isAppOfArity built arity)
+          | throwError "the proof of {source} does not use {built}, \
               which fixes its tables"
         pure held.getAppArgs
       else pure outer

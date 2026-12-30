@@ -58,15 +58,26 @@ List.forall_mem_append combines the proofs in the recorded order. -/
 def publishGroups (hooks : Module.Hooks) (ns : Name) (binders : Array Expr)
     (predicate : Expr) (facts : List (Expr × Expr)) : TermElabM Expr := do
   let input := mkConst ``Closing.Input
-  let groupSize := 64
-  if facts.length ≤ groupSize then return ← Module.forallMem input predicate facts
-  let mut remaining := facts.reverse
+  -- A large case tree can cost more than dozens of simple definitions.
+  -- Pack from the end so each list keeps its source order and can be
+  -- prepended to the already checked suffix. The sizes affect only the cuts.
+  if facts.length ≤ 1 then return ← Module.forallMem input predicate facts
+  let mut groups := #[]
+  let mut current := []
+  let mut weight := 0
+  for pair in facts.reverse do
+    let size ← pair.2.numObjs
+    if current.length == 24 || (!current.isEmpty && weight + size > 40 * 1024) then
+      groups := groups.push current
+      current := []
+      weight := 0
+    current := pair :: current
+    weight := weight + size
+  if groups.isEmpty then return ← Module.forallMem input predicate facts
   let mut tail ← mkListLit input []
   let mut combined := mkApp2 (mkConst ``List.forall_mem_nil [0]) input predicate
   let mut index := 0
-  while !remaining.isEmpty do
-    let (last, rest) := remaining.splitAt groupSize
-    let group := last.reverse
+  for group in groups.push current do
     let members ← mkListLit input (group.map Prod.fst)
     let checked ← Module.forallMemType input predicate members
     let name := Name.str ns s!"bodyGroup{index}"
@@ -80,7 +91,6 @@ def publishGroups (hooks : Module.Hooks) (ns : Name) (binders : Array Expr)
         mkApp4 (mkConst ``List.forall_mem_append [0]) input predicate members tail,
         mkApp4 (mkConst ``And.intro) checked previous (mkAppN (mkConst name) binders) combined]
     tail := joined
-    remaining := rest
     index := index + 1
   return combined
 
@@ -110,13 +120,20 @@ def addBodies (p : Prepared) (hooks : Module.Hooks) (ns : Name) (paramVars : Arr
     | some app => check app #[]
     | none => withLocalDeclD `apply (mkConst ``CheckedTable.Application) fun app => check app #[app]
 
+/-- Additional ownership operations are proved separately at their
+original names. Keep the body exclusions unchanged. -/
+def excludedAt (p : Prepared) (stores : Bool) : MetaM Expr := do
+  let excluded := mkApp2 (mkConst ``CheckedTable.File.excluded) p.first p.file
+  if stores then mkAppM ``List.append #[mkConst ``ownedNames, excluded]
+  else pure excluded
+
 /-- Use the ordinary counted route to validate the table calls of this
 translation unit. The operation-specific declarations are checked separately. -/
-def addDefined (p : Prepared) (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name) :
-    TermElabM Expr := do
+def addDefinedAt (p : Prepared) (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
+    (stores : Bool) : TermElabM Expr := do
   let program := mkApp (mkConst ``Closing.Input.program) p.first
   let need := mkApp2 (mkConst ``CheckedTable.File.need) p.first p.file
-  let excluded := mkApp2 (mkConst ``CheckedTable.File.excluded) p.first p.file
+  let excluded ← p.excludedAt stores
   let nodup ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
     #[none, none, none, none, none, none, none, none,
       mkApp (mkConst ``Closing.Input.programCertificate) p.first]
@@ -129,6 +146,11 @@ def addDefined (p : Prepared) (hooks : Module.Hooks) (ctx : Module.Context) (ns 
     (mkApp3 (mkConst ``TablesDefined) need program excluded) defined
     "The ordinary runtime calls in the file have their declared prototypes."
   return mkConst name
+
+/-- Check the entire ordinary table at the file's original exclusions. -/
+def addDefined (p : Prepared) (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name) :
+    TermElabM Expr :=
+  p.addDefinedAt hooks ctx ns false
 
 /-- The root selected by `Forward.checkMembers` is the first declaration.
 The resulting membership is checked against the prepared file. -/

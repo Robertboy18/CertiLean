@@ -25,11 +25,15 @@ open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit)
 
 -- A missing target or a saturated call cannot be certified as a partial application.
 example (u : CellUnit) (s : CertiLean.Runtime.State) (f : Name) :
-    CellReplay.partialApply u ⟨fun _ => none, fun _ => []⟩ (fun _ => none) s f [] = none := by
+    CellReplay.partialApply u
+      { functionArity := fun _ => none, constructorTags := fun _ => [] }
+      (fun _ => none) s f [] = none := by
   rfl
 
 example (u : CellUnit) (s : CertiLean.Runtime.State) (f : Name) :
-    CellReplay.partialApply u ⟨fun _ => some 1, fun _ => []⟩ (fun _ => none) s f [.erased] = none := by
+    CellReplay.partialApply u
+      { functionArity := fun _ => some 1, constructorTags := fun _ => [] }
+      (fun _ => none) s f [.erased] = none := by
   rfl
 
 namespace CertiLeanTest.Certify.BuilderFlag

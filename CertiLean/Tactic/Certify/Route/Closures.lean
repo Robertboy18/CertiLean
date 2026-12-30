@@ -368,13 +368,13 @@ Then the function of every declaration refines its body at every code map of the
 (`RouteBuiltModuleCallRefines need`), at the arities `globals` that the certificates use. It holds
 for every program.
 -/
-theorem routeBuiltModuleCallRefines
+theorem routeBuiltModuleCallRefinesStores (stores : Bool)
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
+    (tables : externs.on = true → StoreTables stores externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -408,7 +408,7 @@ theorem routeBuiltModuleCallRefines
       projectionIds members pointers cells value globals (members.map Input.declaration) function
       declaration code externs smallTags :=
   fun codes codePointers =>
-    routeTablesModuleCallRefinesAt (codes := codes) (globals := globals)
+    routeTablesModuleCallRefinesAtStores stores (codes := codes) (globals := globals)
       (smallTags := smallTags) isScalar (projectionIds := projectionIds) (need := need) tables
       notExtern nodups recorded entries inPlace map disjoint undeclared value valueTyped
       (applyClosure := (Source.Model.primsAt smallTags).applyClosure)
@@ -420,6 +420,16 @@ theorem routeBuiltModuleCallRefines
           applications := nofun
           resultsObjects := nofun })
       member isCode (function := function) mapped
+
+@[inherit_doc routeBuiltModuleCallRefinesStores]
+theorem routeBuiltModuleCallRefines :
+    type_of% (@routeBuiltModuleCallRefinesStores input false) :=
+  @routeBuiltModuleCallRefinesStores input false
+
+/-- The corresponding theorem with the checked store contract. -/
+theorem routeCheckedBuiltModuleCallRefines :
+    type_of% (@routeBuiltModuleCallRefinesStores input true) :=
+  @routeBuiltModuleCallRefinesStores input true
 
 /--
 **The members of a module on the counted route that build and apply closures refine.** The premises
@@ -433,14 +443,14 @@ induction on the nesting depth, `RouteFunctions.nested` supplies the same map at
 A call of a closure whose function is in `built` is a run of its
 certified body (`calleesRun_gradedCalls`). It holds for every program.
 -/
-theorem routeClosuresModuleCallRefines
+theorem routeClosuresModuleCallRefinesStores (stores : Bool)
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {need : RouteConfig} (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
+    (tables : externs.on = true → StoreTables stores externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -492,15 +502,8 @@ theorem routeClosuresModuleCallRefines
       (holds := fun _ => IsScalarRuntimeLayer.Includes) (fun added includes => includes.lift added)
       isScalar (below + 1)
   have externsReady := fun below (on : externs.on = true) =>
-    ExternsUnit.mk (need := need)
-      (nestedRouteBase_of_lift (program := input.program)
-        (holds := fun ghost runtime =>
-          ContractLayer.IncludesOf (routeTableEntries externs.gives) runtime ghost)
-        (fun added includes => includes.lift added) (tables on).contracts (below + 1))
-      (nestedRouteBase_of_lift (program := input.program)
-        (holds := fun ghost runtime => ContractLayer.IncludesOf tableRunEntries runtime ghost)
-        (fun added includes => includes.lift added) (tables on).arrays (below + 1))
-      (tables on).defined (tables on).outside
+    StoreTables.lift (extended := nestedRouteBase input.program base (below + 1))
+      (tables on) fun _ includes => nestedRouteBase_contracts includes (below + 1)
   have unmapped : ∀ name, (tablesStored pointers cells value name).isSome = true →
       functions name = none := fun _ found =>
     have ⟨_, stored⟩ := Option.isSome_iff_exists.mp found
@@ -522,7 +525,7 @@ theorem routeClosuresModuleCallRefines
       {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
       {code : Code .impure} (isCode : declaration.value = .code code)
       {function : Clight.Function} mapped =>
-    routeWarmModuleCallRefinesAt (codes := codes) (scalars below)
+    routeWarmModuleCallRefinesAtStores stores (codes := codes) (scalars below)
       (projectionIds := projectionIds) (need := need) (externsReady below) notExtern nodups recorded
       entries inPlace
       (map.nested (below + 1))
@@ -583,6 +586,16 @@ theorem routeClosuresModuleCallRefines
         final ▸ claims below (Nat.le_of_lt lt) runs declared isCode mapped i.1 i.2 arguments state
           entryState result bodyState typed bound execution)
     member isCode mapped
+
+@[inherit_doc routeClosuresModuleCallRefinesStores]
+theorem routeClosuresModuleCallRefines :
+    type_of% (@routeClosuresModuleCallRefinesStores input false) :=
+  @routeClosuresModuleCallRefinesStores input false
+
+/-- The corresponding theorem with the checked store contract. -/
+theorem routeCheckedClosuresModuleCallRefines :
+    type_of% (@routeClosuresModuleCallRefinesStores input true) :=
+  @routeClosuresModuleCallRefinesStores input true
 
 section LinkedArithmetic
 

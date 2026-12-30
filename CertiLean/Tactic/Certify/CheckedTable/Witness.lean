@@ -48,6 +48,8 @@ private partial def build (opType : Expr) (op? : Name → Option Expr)
     return mkApp (ctor ``CheckedTable.Witness.cases)
       (← mkListLit (ctor ``CheckedTable.Witness) items)
   | .let d next =>
+    if let some suffix := RouteWitness.afterFill? true d next (boxes := true) then
+      return mkApp (ctor ``CheckedTable.Witness.fill) (← visit suffix)
     let rest ← visit next
     match d.value with
     | .fap n _ =>
@@ -64,8 +66,12 @@ private partial def build (opType : Expr) (op? : Name → Option Expr)
     | .error reason => throwError "{self}: {reason}"
   | .inc _ _ _ _ next | .dec _ 1 _ false _ next =>
     return mkApp (ctor ``CheckedTable.Witness.rc) (← visit next)
+  | .sset _ _ _ _ _ next | .uset _ _ _ next | .setTag _ _ next =>
+    return mkApp (ctor ``CheckedTable.Witness.store) (← visit next)
   | .del _ next => return mkApp (ctor ``CheckedTable.Witness.delete) (← visit next)
   | .jp decl next =>
+    if let some (reuse, suffix) := CountedRoute.sharedFill? decl next then
+      return mkApp2 (ctor ``CheckedTable.Witness.fillJoin) (← visit reuse) (← visit suffix)
     let body ← visit decl.value
     if CountedRoute.anyNode needed next then
       return mkApp2 (ctor ``CheckedTable.Witness.branch) body (← visit next)

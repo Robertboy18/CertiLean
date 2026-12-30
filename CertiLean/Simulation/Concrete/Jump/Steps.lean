@@ -182,7 +182,7 @@ theorem check_sound {declaration : LetDecl .impure} (checked : check declaration
   · next valueShape => exact .box valueShape
   · next info _ valueShape =>
       by_cases empty : (info.size = 0 && info.usize = 0 && info.ssize = 0) = true
-      · rw [if_pos empty] at checked
+      · rw [ite_eq_left empty] at checked
         simp only [Bool.and_eq_true, decide_eq_true_eq] at checked empty
         exact .boxedScalar (by rw [valueShape]; exact .constructor ⟨empty.1.1, empty.1.2, empty.2⟩)
           checked.1 checked.2
@@ -472,7 +472,7 @@ theorem JoinedCallee.callRun_of_stepCheck
       (GeneratedValueType · callee.declaration.type)
       (nonvoidEntries callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
-  fun reserved _ memory argumentValues caller callerLocals callerTemps continuation
+  fun reserved _ memory _ caller callerLocals callerTemps continuation
       temporary relation reservedValid related casted =>
     callee.callReturn_of_stepHeadCheck sectionCertificate member notBoxed
       argumentsEnvironment header literalHeader compatibility literalEnvironment literalRefinement

@@ -33,6 +33,8 @@ arguments, a module of two declarations: `certilean` evaluates such a module und
 `BodyProfile.headerArray`: the claim is `EndToEnd.HeaderArrayModuleCallRefines`
 (`Closing.arrayMembersCallRunAt` at every ghost), or `EndToEnd.HeaderCountedArrayModuleCallRefines`
 with count steps or owned reads (`Closing.countedArrayMembersCallRunAt`), for every such module.
+For both the direct call in `Trailer.size` and the wrapper in `Index.size`, the source theorem
+also identifies the returned length for every input at the generated runtime.
 `Index.size` has the shape of `Std.DHashMap.Raw.Internal.numBuckets` and
 `Std.Http.Internal.IndexMultiMap.size`; `Index.get` reads an element (`Array.getInternal`, an owned
 read); `Index.push` pushes into an array the body does not own, which only the counted route takes.
@@ -102,10 +104,17 @@ structure Trailer where
 def Trailer.size (t : Trailer) : Nat := t.headers.entries.size
 
 /--
-info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Trailer.size.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Trailer.size
+certilean? Trailer.size
+
+example := (Trailer.size.certified.refines :
+  CertiLean.EndToEnd.HeaderArrayCallRefines _ _ _ _)
+
+example (t : Trailer) := Trailer.size.certified.total t
 
 /-- A count and an array of `UInt64` words. -/
 structure Words where
@@ -165,12 +174,14 @@ example := (Index.push.certified.refines :
   ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array module route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Index.size.certified.refines holds at the source model with the `Array` calls under the calls of the module and the array tie (`EndToEnd.HeaderArrayModuleCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? Index.size
+
+example {α : Type} (i : Index α) := Index.size.certified.total i
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

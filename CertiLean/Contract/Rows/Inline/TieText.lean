@@ -37,7 +37,8 @@ def tieConditions : List Name :=
   [``CompCert.V318.Concrete.Runtime.MpzTied, ``CompCert.V318.Concrete.Runtime.CountsReady,
     ``Certify.ArrayCall.ArrayTieAt, ``Certify.StringCall.StringTie, ``Certify.ThunkCall.ThunkTie,
     ``Certify.ByteArrayCall.PayloadTie, ``CompCert.V318.Concrete.Runtime.ObjectsTie,
-    ``CompCert.V318.Concrete.Runtime.TasksHeld, `CertiLean.Tactic.Header.Inline.Task.Start.Shared]
+    ``CompCert.V318.Concrete.Runtime.TasksHeld, `CertiLean.Tactic.Header.Inline.Task.Start.Shared,
+    `CertiLean.Tactic.Header.Inline.StringPush.Storage]
 
 /-- The conditions of the proposition `e` of a tie: its conjuncts, with `True → p` read as `p` and
 the definitions unfolded that are not in `tieConditions`. `none` when a part has another form. -/
@@ -65,11 +66,12 @@ def tieConditions? (env : Environment) (tie : Expr) : Option (Array Expr) :=
   conditionsOf? env (mkAppN tie tieVariables)
 
 /-- The name of the condition `e` of a tie and its parameters: the arguments before the world, the
-state and the memory of the caller, and for the tie of the big numbers before the ghost and the
+state and the memory of the caller, and for storage and big numbers before the ghost and the
 entry world too. `none` when the condition is about another ghost, world, state or memory. -/
 def condition? (e : Expr) : Option (Name × List Expr) := do
   let name ← e.getAppFn.constName?
-  let about := if name == ``CompCert.V318.Concrete.Runtime.MpzTied then tieVariables
+  let about := if name == ``CompCert.V318.Concrete.Runtime.MpzTied ||
+      name == `CertiLean.Tactic.Header.Inline.StringPush.Storage then tieVariables
     else tieVariables.extract 2 5
   let arguments := e.getAppArgs.toList
   let parameters := arguments.length - about.size
@@ -142,6 +144,11 @@ def tieText? (env : Environment) (tie : Expr) : Option (Array String × Array St
       guard (held.isAppOfArity ``Certify.ScalarArrayCall.Held 1)
       premises := premises.push (← scalarPremise? (← held.appArg!.constName?))
     | (``CompCert.V318.Concrete.Runtime.TasksHeld, []) => premises := premises.push taskPremise
+    | (`CertiLean.Tactic.Header.Inline.StringPush.Storage, []) =>
+      scope := scope.push "the MPZ tie at every ghost of the route"
+      premises := premises.push "StringPush.Storage caller (a code map for closures, \
+        ReleasedObjects, scalar headers, array, thunk and string representations, \
+        string capacities and writable storage for nonpersistent strings)"
     | (`CertiLean.Tactic.Header.Inline.Task.Start.Shared, []) =>
       premises := premises.push "Task.Start.Shared caller (a code map for the closures and a \
         framed headed MPZ ghost of the counted route, ReleasedObjects, scalar payload headers \

@@ -53,7 +53,7 @@ def Calls (file : CheckedTable.File input) (member : Closing.Input)
 
 /-- The memory relation and the placement refer to exactly the same
 allocation. Extend it through frame setup before applying the read rule. -/
-theorem Verified.calls (v : Verified file member ordinary)
+theorem Verified.calls {stores : Bool} (v : Verified file member ordinary stores)
     (typed : file.TypedCells value)
     (held : HeapHeld file.need.toRouteNeeds codes (RouteStrings input.program) reserved a s m)
     (bytes : file.need.byteWrites = true → ByteStorage a s m)
@@ -92,7 +92,7 @@ def Constructed (file : CheckedTable.File input) (member : Closing.Input)
       file.warm value reserved w memory ∧ Calls file member ordinary value codes reserved w state memory
 
 /-- The graph realization provides all the ordinary input premises. -/
-theorem Verified.construct (v : Verified file member ordinary)
+theorem Verified.construct {stores : Bool} (v : Verified file member ordinary stores)
     (typed : file.TypedCells value)
     (held : HeapHeld file.need.toRouteNeeds codes (RouteStrings input.program) reserved a s m)
     (bytes : file.need.byteWrites = true → ByteStorage a s m)
@@ -114,7 +114,7 @@ def GraphRuns (file : CheckedTable.File input) (member : Closing.Input)
     file.warm value reserved a m → Constructed file member ordinary value codes reserved a s m
 
 /-- The warm heap may contain aliases, closures and persistent objects. -/
-theorem Verified.graphRuns (v : Verified file member ordinary) : GraphRuns file member ordinary :=
+theorem Verified.graphRuns {stores : Bool} (v : Verified file member ordinary stores) : GraphRuns file member ordinary :=
   fun _ typed _ _ _ _ _ held bytes warm => v.construct typed held bytes warm
 
 /-- Replay initializers first and realize the caller graph at any code map. -/
@@ -124,7 +124,7 @@ def afterGraphs (file : CheckedTable.File input) (member : Closing.Input)
 
 /-- The replay supplies the warm cells and the whole counted heap
 before the caller chooses the graph and its address placement. -/
-theorem Verified.afterTied (v : Verified file member ordinary)
+theorem Verified.afterTied {stores : Bool} (v : Verified file member ordinary stores)
     (more : RouteConfig) (ids : ProjectionHeaderClight.Identifiers)
     (le : RouteConfig.Extends more file.need) :
     AfterCells.WithTables input.program file.members file.module.statics file.module.cells

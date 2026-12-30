@@ -106,7 +106,7 @@ inductive FirstSignal where | off | on
 inductive SecondSignal where | low | high
 end
 
-run_cmd do
+run_cmd Elab.Command.liftCoreM do
   let source ← getEnv
   let some base := source.importEnv? | throwError "missing imported environment"
   for (domain, other) in [(``FirstSignal, ``SecondSignal), (``SecondSignal, ``FirstSignal)] do
@@ -116,6 +116,19 @@ run_cmd do
       | throwError "expected a mutual-block refusal for {spec}"
     unless refused == domain && mutualByteIndexRecording source source base spec code domain do
       throwError "missed the recorded implementation of {spec}"
+    -- In block mode either root must install both types and the kernel's
+    -- constructors in the same order, counting both against the limit.
+    let .error (.limit 1) := missingDependencies source base [spec] (limit := 1) (blocks := true)
+      | throwError "a mutual block exceeded the copy budget"
+    let .ok plan := missingDependencies source base [spec] (blocks := true)
+      | throwError "missing block for {spec}"
+    let copied ← withEnv base do
+      addDependencies source source plan
+      getEnv
+    for name in [domain, other, spec, other ++ `ctorIdx] do
+      let some original := source.find? name | throwError "missing original {name}"
+      let some checked := copied.find? name | throwError "missing copy {name}"
+      unless sameCopy original checked do throwError "different copy of {name}"
     if mutualByteIndexRecording source base base spec code domain ||
         mutualByteIndexRecording source source source spec code domain ||
         mutualByteIndexRecording source source base spec (other ++ `ctorIdx._impl) domain ||

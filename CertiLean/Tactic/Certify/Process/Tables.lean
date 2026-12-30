@@ -45,13 +45,46 @@ theorem absent (unused : definesAny unusedSymbols program = false)
 
 /-- The same body invariant is available at every declared ordinary table
 call, including operations in helpers and all interleaved foreign calls. -/
-theorem tables (framed : ghost.Framed) [ghost.headed.Route initial]
+theorem tables {strings : Prop} (framed : ghost.Framed) [ghost.headed.Route initial]
     (on : need.survives = true) (unused : definesAny unusedSymbols program = false)
     (kind : CallFamily) :
     RouteTable.CallsAt kind need program runtime ghost.headed gives
-      (Tie focus need code (RouteStrings program) ghost.headed initial) := by
+      (Tie focus need code strings ghost.headed initial) strings := by
   refine (preserved focus).tables framed on (skip := omitted) ?_ unused kind
   intro k present
   cases k <;> simp [AtBlocks.Preserved.omitted, omitted] at present ⊢
 
 end CertiLean.CompCert.V318.Concrete.Runtime.FixedTask
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean CertiLean CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.EmitC CertiLean.EmitC.Simulation
+open CertiLean.Source.Model (CallFamily ForeignAnswers)
+
+variable {need : RouteConfig} {program : CheckedProgram} {runtime : Runtime.Interface}
+  {ghost : MpzGhost} {codes : Name → Value} {initial w : BlockAllocation}
+  {state : CertiLean.Runtime.State} {m : Memory.State}
+  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+  {gives : ForeignAnswers} {kind : CallFamily} {s t : Prop}
+
+/-- Forget the additional string invariant in a caller that reads fewer fields. -/
+theorem RouteTie.stringsOf (le : s → t) (tie : RouteTie need codes t ghost initial w state m) :
+    RouteTie need codes s ghost initial w state m :=
+  { tie with reads := fun on => ⟨(tie.reads on).1, fun used => (tie.reads on).2 (le used)⟩ }
+
+/-- An operation preserving the stronger invariant supplies every ordinary array rule. -/
+theorem RouteTie.ArrayRules.stringsOf (le : s → t) (rules : RouteTie.ArrayRules need t good) :
+    RouteTie.ArrayRules need s good :=
+  { rules with
+    reads := fun on _ _ _ h => ⟨(rules.reads on h).1, fun used => (rules.reads on h).2 (le used)⟩
+    strings := fun on used => rules.strings on (le used) }
+
+/-- Use a stronger string invariant without changing which external calls are possible. -/
+theorem RouteTable.CallsAt.stringsOf (le : s → t)
+    (calls : RouteTable.CallsAt kind need program runtime ghost gives good t) :
+    RouteTable.CallsAt kind need program runtime ghost gives good s :=
+  fun {unit} available => @calls unit
+    { available with used := fun op on id fd found mem => le (available.used op on id fd found mem) }
+
+end CertiLean.CompCert.V318.Concrete.Runtime

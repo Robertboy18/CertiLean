@@ -99,7 +99,7 @@ theorem CallsRefineAt.withCounts_true_iff {program : CheckedProgram}
     CallsRefineAt (WithCounts headroom fun _ _ _ => True) program runtime projectionIds P
         functions calls ↔
       CountedCallsRefine program runtime projectionIds P functions headroom calls := by
-  simp only [CallsRefineAt, CallsRefineAtBy, ModuleCallRunAt, ModuleCallRunAtBy, ModuleCallRunWith,
+  simp only [CallsRefineAt, CallsRefineAtBy, ModuleCallRunAtBy, ModuleCallRunWith,
     CountedCallsRefine, ClightCallRunAt.withCounts_true_iff]
 
 /-- A call relation none of whose calls names a function of `functions` is `CallsRefineAt good`

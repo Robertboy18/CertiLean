@@ -61,7 +61,7 @@ end TableClaims
 
 namespace Closing.Input
 
-variable {fieldReads : Bool} {input : Input}
+variable {fieldReads : CertiLean.Runtime.DeleteReads} {input : Input}
 
 /-- Use the ordinary selected targets with the read invariant at every arithmetic call. -/
 theorem CalleeEntryReady.readableFunctions (ready : input.CalleeEntryReady) {members : List Input}

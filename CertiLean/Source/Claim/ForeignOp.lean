@@ -11,8 +11,8 @@ public import CertiLean.Source.Claim.ForeignCalls
 /-! # The source steps of the foreign calls
 
 `ForeignCall.Step gives` is the source step of a row: it has the answers of the declared result type that
-the relation `gives` has. Four rows say more, from their C text (`ForeignCall.Narrow`): the environment,
-the clock, the metadata of a file and the real path. The choice of the answer is local to a call, even
+the relation `gives` has. Six rows say more, from their C text (`ForeignCall.Narrow`): the environment,
+the clock, the metadata of a file, the real path, modular multiplication and the cached word of an expression. The choice of the answer is local to a call, even
 at the same arguments in the same state. `ForeignCall.table` is the table with one row, and `ForeignOp`
 a row of `foreignCalls`. Each row is a table of its own, so a body asks only for what the rows that it
 calls need.
@@ -88,9 +88,29 @@ path has the answers `other`. -/
 def OnPath (path : String) (other : Answer → Prop) (x : Answer) : Prop :=
   if path.contains '\x00' then x = .error 12 22 "string contains NUL bytes" else other x
 
+/-- Read the first eight bytes of a constructor's scalar area as a little-endian
+word. The area already starts after the object fields, which is the offset
+computed by `lean_expr_data` in lean.h:3724. A shorter area has no word. -/
+def firstWord (area : List UInt8) : Option Answer :=
+  if area.length < 8 then none else
+    let word := (area.take 8).foldr (fun byte n => byte.toNat + 256 * n) 0
+    some (.scalar (.uint64 (UInt64.ofNat word)))
+
+/-- Evaluate a modular product only at the C signature of `lean_uint64_mul_mod`. -/
+def modularProduct : List Answer → Option Answer
+  | [.scalar (.uint64 a), .scalar (.uint64 b), .scalar (.uint64 m)] =>
+    some (.scalar (.uint64 (a.mulMod b m)))
+  | _ => none
+
+/-- Read the cached word only from an expression constructor. -/
+def expressionData : List Answer → Option Answer
+  | [.node _ _ area] => firstWord area
+  | _ => none
+
 /-- **What the C text says beyond the declared result type**, on the arguments that the call reads.
 Input checks precede the system choice (io.cpp:393-395, 994-1009, 1043-1048, 1172-1176). The clock is
-io.cpp:696-710. The answer of every other row is any object of the type. -/
+io.cpp:696-710. The wide product in lean.h:2376-2393 is reduced before narrowing to 64 bits.
+At zero modulus the Lean operation also returns the wrapped product. The answer of every other row is any object of the type. -/
 def Narrow (c : ForeignCall) (inputs : List Answer) (x : Answer) : Prop :=
   if c.name = ``IO.getEnv then ∀ key, inputs = [.text key] → x = .environment none ∨
     (validKey key = true ∧ ∃ value, x = .environment (some value))
@@ -101,6 +121,8 @@ def Narrow (c : ForeignCall) (inputs : List Answer) (x : Answer) : Prop :=
       ∃ code details, 0 < code ∧ code ≤ 2147483647 ∧ x = .error (metadataTag code) code details) x
   else if c.name = ``IO.FS.realPath then ∀ path, inputs = [.text path] → OnPath path (fun x =>
     (∃ result, x = .node 0 [.text result] []) ∨ x = .error 11 2 "") x
+  else if c.name = ``UInt64.mulMod then modularProduct inputs = some x
+  else if c.name = ``Lean.Expr.data then expressionData inputs = some x
   else True
 
 /-- **The source step of a row**, where the runtime can give the answers of `gives`. -/

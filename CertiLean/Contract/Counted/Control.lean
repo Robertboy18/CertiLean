@@ -40,7 +40,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool} {ambient : JoinEnv}
+  {fieldReads : CertiLean.Runtime.DeleteReads} {ambient : JoinEnv}
   {profile : RouteProfile program runtime ids runtimeHeader primitives}
   {module : BodyModule program functions} {d : LetDecl .impure} {next : Code .impure}
 

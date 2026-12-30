@@ -218,8 +218,9 @@ def signatureOf (f : Name) : CoreM (List IR.IRType × IR.IRType) := do
     | _ => return ([], IR.toIRType (← Compiler.LCNF.toImpureType type))
   split (← Compiler.LCNF.getOtherDeclMonoType f)
 
-/-- The C type of a type of the compiler, `none` for one without a value at run time and for a
-structure. -/
+/-- C types at the extern boundary (`Lean.Expr.toCType` in the compiler).
+A `void` or erased **result** is an object pointer. Only parameters of
+these types are omitted, before comparing the argument types below. -/
 def cTypeOf? : IR.IRType → Option Expr
   | .float => some (mkConst ``EmitC.ScalarClight.float64Type)
   | .float32 => some (mkConst ``EmitC.ScalarClight.float32Type)
@@ -227,7 +228,7 @@ def cTypeOf? : IR.IRType → Option Expr
   | .uint16 => some (mkConst ``EmitC.ScalarClight.uint16Type)
   | .uint32 => some (mkConst ``EmitC.ScalarClight.uint32Type)
   | .uint64 | .usize => some (mkConst ``EmitC.ScalarClight.uint64Type)
-  | .object | .tobject | .tagged => some (mkConst ``objectPointer)
+  | .object | .tobject | .tagged | .void | .erased => some (mkConst ``objectPointer)
   | _ => none
 
 /-- Check that the C function of `code` has the signature that the compiler calls for the extern

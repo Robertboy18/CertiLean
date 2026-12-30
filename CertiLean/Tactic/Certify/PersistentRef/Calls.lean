@@ -84,7 +84,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
   {tails joins : Bool} {checked : List (Decl .impure)}
-  {gives : Source.Model.ForeignAnswers} {fieldReads : Bool}
+  {gives : Source.Model.ForeignAnswers} {fieldReads : CertiLean.Runtime.DeleteReads}
 
 /-- The call rule for any live counted frame of the reader, including its suffix. -/
 theorem provides
@@ -99,7 +99,7 @@ theorem provides
       Source.closedCall (rt := CertiLean.Runtime.model p) P (p.withTable table).call
         Source.Model.enter Source.Model.leave f args s t v) :
     CheckedTable.Witness.CallsIn (bindings program) table frame fieldReads := by
-  intro op d next ambient accepted rest
+  intro op d next ambient _ _ accepted rest
   unfold CheckedTable.Bindings.check at accepted
   split at accepted
   · rename_i fn found

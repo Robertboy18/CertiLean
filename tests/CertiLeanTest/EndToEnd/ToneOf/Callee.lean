@@ -139,7 +139,7 @@ theorem toneGlobalsCovered : Readiness.ContextCoversGlobals toneContext toneGlob
 /-- The `cases` of `tone` has one alternative for each constructor of `Color`. -/
 theorem toneCasesReady : CasesReady toneGlobals internalCaseInfo := by
   simp [internalCaseInfo, CasesReady, Cases.alts, TagsUnique, TagsLegal, Tags,
-    caseTags, explicitConstructors, AltConstructor, explicitTags, defaultCount, AltTag,
+    caseTags, GlobalInfo.tagsAt, explicitConstructors, AltConstructor, explicitTags, defaultCount, AltTag,
     toneGlobals, internalAlternatives, constructor, Every]
 
 /-- The compiler readiness of `tone`'s body: a `cases` on the parameter whose alternatives each

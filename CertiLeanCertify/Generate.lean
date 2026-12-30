@@ -32,6 +32,26 @@ open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
 
+/-- Keep ordinary imports open, but link a forward declaration which
+names the C definition of a member of this very file. The usual linker
+checks uniqueness, both signatures, borrowing and erased parameters. -/
+private def localExports (env : Environment) (decls : Array (Compiler.LCNF.Decl .impure)) :
+    Option NameSet := Id.run do
+  let mut symbols : NameSet := {}
+  for d in decls do
+    if let some symbol := getExportNameFor? env d.name then
+      symbols := symbols.insert symbol
+  if symbols.isEmpty then return some {}
+  let scan : StateM NameSet Unit := do
+    for d in decls do
+      let .code code := d.value | continue
+      code.forM fun node => do
+        let .let binding _ := node | return
+        let .fap name _ := binding.value | return
+        let some symbol := getExternNameFor env `c name | return
+        if symbols.contains (.mkSimple symbol) then modify (·.insert name)
+  return some (scan.run {}).2
+
 /-- An initializer-only helper may introduce a new runtime table in the program and
 add a memory premise to the original reader. Require the same members, switches and
 tag checks on the two recordings before attempting the larger certificate. -/
@@ -52,6 +72,35 @@ private def keepsReader (f : Name) (cut full : Recording) : Bool := Id.run do
   if reads.isEmpty then return false
   let .ok (units, _) := CountedRoute.fillable full evaluation larger reads | return false
   return !units.isEmpty
+
+/-- Re-elaboration can shift a private macro scope onto the number of a
+different helper from the same declaration. Require an exact, unique copy
+of the re-elaborated definition under a sibling scope in the imported module,
+and compare all dependencies. No imported name is redirected. -/
+private def scopedCopy? (source controlled destination : Environment) (name : Name) :
+    Option Name := do
+  guard (isPrivateName name && name.hasMacroScopes)
+  let .num baseName _ := name | none
+  let module ← destination.getModuleIdxFor? name
+  guard (destination.header.moduleNames[module.toNat]! == source.header.mainModule)
+  let actual@(.defnInfo defn) ← source.constants.map₂.find? name | none
+  guard (defn.safety == .safe && (certificateOwner? name).isNone)
+  guard (sameConstant actual (← controlled.constants.map₂.find? name))
+  let used := actual.getUsedConstantsAsSet.toList
+  let .ok compared := originDisagreement source destination (fun _ => false) used {} | none
+  guard (!compared.contains name)
+  let copies := destination.header.moduleData[module.toNat]!.constNames.filter fun candidate =>
+    candidate != name && candidate.getPrefix == baseName && candidate.hasMacroScopes &&
+      candidate.eraseMacroScopes == name.eraseMacroScopes &&
+      (destination.find? candidate).any (sameConstant actual)
+  let #[copy] := copies | none
+  return copy
+
+/-- This fallback is for a proof about the recorded program alone. Reject a proof
+if any of its new declarations names the conflicting definition as a Lean constant. -/
+private def mentions (before after : Environment) (name : Name) : Bool :=
+  after.constants.map₂.foldl (init := false) fun found key info =>
+    found || (!before.contains key && info.getUsedConstantsAsSet.contains name)
 
 /--
 The verdict for the function `name` of the module elaborated in `moduleEnv`: for an `@[extern]`
@@ -93,7 +142,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     (name : Name) (linking : Option (IO.Ref LinkReport × Environment × Option Name) := none)
     (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations)
     (worthwhile : Name → Recording → Bool := fun _ _ => true)
-    (section? : Option (IO.Ref Bool) := none) :
+    (section? : Option (IO.Ref Bool) := none) (exportsOnly := false)
+    (caller? : Option (IO.Ref LinkReport) := none) :
     IO (Verdict × Option Environment) := do
   if let some verdict ← headerVerdict? context moduleEnv certifying name then return verdict
   let start ← Mark.now
@@ -102,9 +152,9 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     | .error reason => return (.rejected { phase := "R (record)", reason }, certifying)
   -- A registered slot has no standalone function body. Link its
   -- initialization action and check both declarations in a single file.
-  let action? ← if name == code && (getInitFnNameFor? moduleEnv code).isSome then do
+  let action? ← if name == code && (Registration.selected? moduleEnv code).isSome then do
       let (init?, _) ← context.run provenance.controlled.env (Registration.action? code)
-      if init? != getInitFnNameFor? moduleEnv code then pure none else pure init?
+      if init? != Registration.selected? moduleEnv code then pure none else pure init?
     else pure none
   -- With `linking`, the compiled functions of other modules that `code` calls are linked into
   -- the controlled compilation and into the module's environment (`Decide.linkCallees`); their
@@ -119,6 +169,9 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
         -- Retry both environments with exactly the same requested bodies. Linking
         -- unrelated imports makes the kernel recheck a larger translation unit.
         let link : CoreM CertiLean.Tactic.Decide.Links := do
+          if exportsOnly then
+            return ← CertiLean.Tactic.Decide.linkRecordedSection localExports code
+              Once.maxLinkedDeclarations source limit
           if let some helper := helper? then
             match ← CertiLean.Tactic.Decide.linkCallee helper (some source) true with
             | .ok linked => return { linked := #[linked] }
@@ -156,7 +209,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
         -- Inspect the unlinked recording only if the linker supplied no
         -- replacement. A monadic bind in the condition would run it every time.
         let useful ← if links.linked.isEmpty && !links.cut then
-            Prod.fst <$> context.run provenance.controlled.env more
+            if exportsOnly then pure false
+            else Prod.fst <$> context.run provenance.controlled.env more
           else pure true
         unless useful do
           unless (← linkedRef.get).cut do linkedRef.set { unlinked }
@@ -196,12 +250,18 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     else if full.isCut then 2 * Once.maxLinkedDeclarations
     else max limit Once.maxLinkedDeclarations
   -- Small local recordings keep the full proof whenever the counted pass
-  -- can run. Only a failed selection justifies another try on the reader.
+  -- can run. An empty history requests a fresh reader from a saved plan.
   let retry ← match section?, stage with
     | some _, .passes prior _ =>
-      pure <| (← prior.get).any fun mark => mark.1 == .counted && !mark.holds
+      let marks ← prior.get
+      pure <| marks.isEmpty || marks.any fun mark => mark.1 == .counted && !mark.holds
     | _, _ => pure false
-  let selected := section?.bind fun _ =>
+  let projected := match stage with
+    | .imports => if caller?.isSome && linking.isNone && action?.isNone then
+        ClosureSection.caller? controlledEnv code full bound
+      else none
+    | _ => none
+  let selected := projected.map Prod.fst <|> section?.bind fun _ =>
     if linking.isSome || retry || full.localDeclarations.size > bound then
       ClosureSection.select? controlledEnv code full bound linking.isSome
     else none
@@ -256,6 +316,12 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     | _, _ => pure (stage, none)
   if let some reason := reason? then
     return (.rejected { phase := "S (selection)", reason }, certifying)
+  -- The linked graph can still contain a missing target after opening
+  -- the imports. The local graph is a separate attempt with its own imports.
+  if let .imports := stage then
+    if linking.isSome && action?.isNone then
+      if let some reason := TableRoute.missingImport? code recording then
+        return (.rejected { phase := "G (checked calls)", reason }, certifying)
   let owner := if action?.isSome then name ++ `certified ++ `registered else name ++ `certified
   let (added, env) ← context.run env (addRecorded recording (owner ++ `record)).run
   let (recordName, evaluated) ← match added with
@@ -264,12 +330,14 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let (recordCost, _) ← context.run env (StepCost.since start "record" [recordName])
   let start ← Mark.now
   let bridge := match selected with
-    | some _ => ClosureSection.check recordName code full evaluated bound linking.isSome
+    | some _ => ClosureSection.check recordName code full evaluated bound linking.isSome projected.isSome
     | none => bridgeRecorded recordName evaluated
   if let .error rejection := (← context.run moduleEnv bridge.run).1 then
     return (.rejected rejection, some env)
   let (bridgeCost, _) ← context.run env (StepCost.since start "bridge" [])
   if evaluated.isCut || selected.isSome then adapted.modify (·.insert name)
+  if let (some (_, names), some report) := (projected, caller?) then
+    report.modify ({ · with localCalls := names, cut := full.isCut })
   if let (some part, some (report, _)) := (selected, linking) then
     report.modify (·.inSection part)
   let (counts, _) ← context.run moduleEnv (constructorCounts code)
@@ -277,7 +345,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let (noTotal?, _) ← context.run moduleEnv (noTotalReason? name)
   -- The statement of `name.certified.total` names `name`: its definition and the constants it
   -- uses that the certifying environment lacks are added, each checked by the kernel.
-  let (env, copyFailure?, recordOnly) ← match missingDependencies moduleEnv env [name] with
+  let beforeCopy := env
+  let (env, copyFailure?, recordOnly) ← match missingDependencies moduleEnv env [name] (blocks := true) with
     | .ok infos =>
       if let some info := infos.find? fun info =>
           info.name != name && (certificateOwner? info.name).isSome then
@@ -309,11 +378,15 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
           constants of the module it uses that the environment where certify proves the \
           certificates lacks, into that environment: {error}", collision)
     | .error (.disagreement homonym why) =>
-      return (.rejected {
-        phase := "R (record)"
-        reason := s!"{name} depends on {homonym}, a constant of the module that is not the \
-          constant {homonym} of the environment where certify proves the certificates ({why})"
-        costs := #[recordCost, bridgeCost] }, some env)
+      let some copy := if code == name && homonym == name then
+          scopedCopy? moduleEnv controlledEnv env name else none
+        | return (.rejected {
+            phase := "R (record)"
+            reason := s!"{name} depends on {homonym}, a constant of the module that is not the \
+              constant {homonym} of the environment where certify proves the certificates ({why})"
+            costs := #[recordCost, bridgeCost] }, some env)
+      pure (env, some s!"the same private helper occurs as {copy} in the imported module. \
+        Only the recorded body is certified.", true)
     | .error uncopied =>
       let recordOnly := match uncopied with
         | .mutual domain => mutualByteIndexRecording moduleEnv controlledEnv env name code domain
@@ -348,7 +421,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     let some mono := (← context.run controlledEnv (Compiler.LCNF.getMonoDecl? d.name)).1
       | return target
     return Compiler.LCNF.saveMonoDeclCore target mono
-  let close? := (moduleResidualProof? moduleEnv name).map fun proof =>
+  let scopedOnly := recordOnly && code == name
+  let close? := if scopedOnly then none else (moduleResidualProof? moduleEnv name).map fun proof =>
     closeWithModuleProof (name ++ `certified ++ `residual) proof
       (copyProofDependencies moduleEnv controlledEnv copied name proof)
   let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
@@ -360,6 +434,7 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
       return .ok (← generalizeClaims base (name ++ `certified) checked)
   let (certified, env) ← match stage, close? with
     | .passes .., _ => run close?
+    | .imports, _ => run none
     | _, none => run none
     | _, some close => do
       -- A residual left open, which the module closes: again, with the module's proof.
@@ -372,6 +447,11 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
   let copyReason? := copyFailure?
   match certified with
     | .ok certified =>
+        if scopedOnly && (certified.total?.isSome || mentions beforeCopy env name) then
+          return (.rejected {
+            phase := "V (validation)"
+            reason := s!"the proof of the recorded body of {name} depends on its homonym"
+            costs := #[recordCost, bridgeCost] }, some beforeCopy)
         let certified := match copyReason?, certified.total?, noTotal? with
           | some reason, none, none => { certified with totalReason? := some reason }
           | _, _, _ => certified
@@ -410,7 +490,8 @@ def decideFunction (context : Context) (moduleEnv : Environment) (provenance : P
     (linking : Option (IO.Ref LinkReport × Environment × Option Name) := none)
     (stage : Verdict.Last.Stage) (limit : Nat := Once.maxDeclarations)
     (worthwhile : Name → Recording → Bool := fun _ _ => true)
-    (section? : Option (IO.Ref Bool) := none) :
+    (section? : Option (IO.Ref Bool) := none) (exportsOnly := false)
+    (caller? : Option (IO.Ref LinkReport) := none) :
     IO (Verdict × Option Environment) := do
   let copiedNames ← copied.get
   if let some certificate := existing.find? copiedNames.contains then
@@ -420,7 +501,7 @@ def decideFunction (context : Context) (moduleEnv : Environment) (provenance : P
         certify has copied it, a function of the module, into the environment where it proves \
         the certificates" }, certifying)
   let (verdict, env?) ← generateVerdict context moduleEnv provenance certifying copied adapted
-    name linking stage limit worthwhile section?
+    name linking stage limit worthwhile section? exportsOnly caller?
   let verdict ← match verdict, env? with
     | .certified certified, some generated =>
         if certified.total?.isNone then pure verdict else

@@ -8,11 +8,12 @@ public import CertiLean.Source.Claim.ScalarReserve
 
 import all Init.Meta.Defs
 import all Init.Prelude
+import all Lean.DocString.Links
 
 /-!
 # Single allocations from a tagged argument
 
-Quotation records the target, version suffix and revision of the Lean build
+Quotation records the target, version suffix, manual root and revision of the Lean build
 that produces these tables. Each source step is relative to these literals.
 Using it for a different build requires matching the new build data.
 -/
@@ -23,38 +24,43 @@ open Lean CertiLean.Runtime
 
 namespace CertiLean.Source.Model
 
-/-- Lean's two version header strings and the runtime revision from `LEAN_GITHASH`. -/
+/-- Lean's build header strings and the runtime revision from `LEAN_GITHASH`. -/
 inductive BuildText where
   | target
   | specialDesc
   | githash
+  | manualRoot
   deriving DecidableEq
 
 namespace BuildText
 
-def all : List BuildText := [.target, .specialDesc, .githash]
+def all : List BuildText := [.target, .specialDesc, .githash, .manualRoot]
 
 def name : BuildText → Name
   | .target => ``System.Platform.getTarget
   | .specialDesc => ``Lean.version.getSpecialDesc
   | .githash => ``Lean.getGithash
+  | .manualRoot => ``Lean.getManualRoot
 
 def symbol : BuildText → String
   | .target => "lean_system_platform_target"
   | .specialDesc => "lean_version_get_special_desc"
   | .githash => "lean_get_githash"
+  | .manualRoot => "lean_manual_get_root"
 
 -- Quotation supplies only the literal. The kernel checks its allocation bound
 -- and that the C string reaches its terminator after the entire UTF-8 text.
 local macro "buildTarget%" : term => pure (Lean.quote System.Platform.target)
 local macro "buildSuffix%" : term => pure (Lean.quote Lean.version.specialDesc)
 local macro "buildRevision%" : term => pure (Lean.quote Lean.githash)
+local macro "manualRoot%" : term => pure (Lean.quote (Lean.getManualRoot ()))
 
-/-- The preprocessor values for the three `lean_mk_string` calls. -/
+/-- The preprocessor values for the four `lean_mk_string` calls. -/
 def literal : BuildText → String
   | .target => buildTarget%
   | .specialDesc => buildSuffix%
   | .githash => buildRevision%
+  | .manualRoot => manualRoot%
 
 /-- The literal has no embedded terminator and the string header, bytes and
 trailing NUL fit in an LP64 allocation. -/

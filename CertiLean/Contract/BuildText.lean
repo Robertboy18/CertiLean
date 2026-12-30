@@ -7,11 +7,14 @@ module
 public import CertiLean.Contract.CanonicalAnswer
 public import CertiLean.Source.Claim.FreshCall
 
+import all Lean.DocString.Links
+
 /-!
 # Build strings returned as Lean objects
 
-Lean 4.37's `lean_system_platform_target` and `lean_version_get_special_desc`
-each call `lean_mk_string` on a C string from `version.h`. In `runtime/platform.cpp`,
+Lean 4.37's `lean_system_platform_target`, `lean_version_get_special_desc` and
+`lean_manual_get_root` each call `lean_mk_string` on a C string from `version.h`.
+In `runtime/platform.cpp`,
 `lean_get_githash` calls the same allocator on `LEAN_GITHASH`. The contract asks what a
 foreign call that returns the text leaves (`Returned`): a new string with one reference and
 room for the terminator, and no change to an earlier block. It does not say which block

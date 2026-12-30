@@ -46,20 +46,28 @@ variable {Op : Type} {T : Source.Model.CallTable Op} {op : Op}
   {primitives : CertiLean.Runtime.Primitives}
   {R : Source.CallRel (CertiLean.Runtime.model primitives)}
 
-/-- Adding a table preserves the source facts needed for in-place updates
-when its operations make only the standard changes to the heap. -/
-theorem keepsInPlace (safe : primitives.KeepsInPlace)
-    (change : ∀ op args s t v, T.Step op args s t v → s.TableStep t) :
+/-- A linked operation can change the heap arbitrarily provided it preserves
+the two invariants used to justify in-place updates in the caller. -/
+theorem keepsOfEffects (safe : primitives.KeepsInPlace)
+    (change : ∀ op args s t v, T.Step op args s t v →
+      s.KeepsCounted t ∧ s.KeepsConstructors t) :
     (primitives.withTable T).KeepsInPlace := by
   have update {name args state later result} (call : T.Call name args state later result) :
-      state.TableStep later := by
+      state.KeepsCounted later ∧ state.KeepsConstructors later := by
     obtain ⟨op, _, step⟩ := call
     exact change op _ _ _ _ step
   exact ⟨{ safe.counted with
-      call := fun call => call.elim safe.counted.call (fun read => (update read).keepsCounted) },
+      call := fun call => call.elim safe.counted.call (fun read => (update read).1) },
     { safe.constructors with
-      call := fun call =>
-        call.elim safe.constructors.call (fun read => (update read).keepsConstructors) }⟩
+      call := fun call => call.elim safe.constructors.call (fun read => (update read).2) }⟩
+
+/-- The standard heap changes of a table preserve both invariants. -/
+theorem keepsInPlace (safe : primitives.KeepsInPlace)
+    (change : ∀ op args s t v, T.Step op args s t v → s.TableStep t) :
+    (primitives.withTable T).KeepsInPlace :=
+  keepsOfEffects safe fun op args s t v step =>
+    let changes := change op args s t v step
+    ⟨changes.keepsCounted, changes.keepsConstructors⟩
 
 /-- Transfer the update and deletion guards to the recursive call relation. -/
 theorem keepsClosed (safe : (primitives.withTable T).KeepsInPlace)
@@ -87,7 +95,7 @@ def check (T : Source.Model.CallTable Op) (op : Op) (fundef : Clight.Fundef)
   | _ => false
 
 variable {callee : JoinedCallee program runtime} {decl : LetDecl .impure} {next : Code .impure}
-  {frame : Option RootFrame} {fieldReads : Bool}
+  {frame : Option RootFrame} {fieldReads : CertiLean.Runtime.DeleteReads}
   {functionContinuation executionContinuation :
     ClightSemantics.Continuation (clightModel program runtime)}
   {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}

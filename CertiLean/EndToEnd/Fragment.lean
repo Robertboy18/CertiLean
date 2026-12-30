@@ -275,17 +275,24 @@ section ByteComparisons
 
 attribute [local instance high] Utf8.Name.bytesBEq
 
-/--
-The name that stands for the type of the constructor `name` in the lexical checks: the prefix of
-`name`; for a constructor `c._impl` of the type `T._impl` that `computed_field` adds beside a type
-`T` with computed fields (its constructors are those of `T` with the last component `_impl`), the
-prefix of `c`. The last component is compared by its UTF-8 bytes (`Utf8.bytes`).
--/
-def constructorTypeKey : Name → Name
+/-- Remove the constructor component of a name. The auxiliary constructor
+`c._impl` of a type with computed fields takes the same key as `c`. -/
+def constructorBaseKey : Name → Name
   | .anonymous => .anonymous
   | .str constructor last =>
       if decide (Utf8.bytes last = utf8_bytes% "_impl") then constructor.getPrefix else constructor
   | .num constructor _ => constructor
+
+/-- The type key used by the lexical checks. For a hygienic name the
+constructor component precedes the scope suffix. Replace only the base
+so that constructors created together share a key and distinct macro
+expansions keep their distinct scopes. -/
+def constructorTypeKey (name : Name) : Name :=
+  if Utf8.Name.bytesHasMacroScopes name then
+    let base := name.eraseMacroScopes
+    name.replacePrefix base (constructorBaseKey base)
+  else
+    constructorBaseKey name
 
 /--
 The tags of the type of the constructor `name` for a body: the tags of the
@@ -332,7 +339,7 @@ def casesCheck (globals : GlobalInfo) (cases : Cases .impure) : Bool :=
   decide (cases.alts.size > 0) &&
     decide ((explicitTags cases.alts).Pairwise (· ≠ ·)) &&
     (explicitConstructors cases.alts).all (fun info =>
-      decide (globals.constructorTags info.name = caseTags globals cases.alts) &&
+      decide (globals.tagsAt cases.alts info.name = caseTags globals cases.alts) &&
         (caseTags globals cases.alts).contains info.cidx) &&
     decide (defaultCount cases.alts ≤ 1) &&
     (decide (defaultCount cases.alts = 1) ||

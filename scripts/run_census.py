@@ -8,7 +8,9 @@ writes census/<Module>.json, the report of `certify --json --blockers`, for ever
 that the toolchain has. Use `--library Lean` or `--library Lake` in separate output directories
 to measure those libraries instead. Use `--toolchain` for every installed Lean module, including
 the standalone compiler tools and LakeMain. `--modules FILE` names other modules, one on each line. Everything after `--` goes
-to certify, except selection flags, `--against` and `--strict`.
+to certify, except selection flags, `--plan`, `--against` and `--strict`.
+Use `--plans DIR` to try the call graphs recorded in DIR/<Module>.json first. Use `--timings` when
+making the seed reports. Missing files leave the search unchanged. Every proof is checked again.
 Use `certify --strict` directly to enforce trust and certification policy. This runner checks collection only.
 
 The longest modules start first. Their times come from scripts/census-times.tsv, which has the processor
@@ -411,7 +413,8 @@ class Files:
     from the same bytes. `stamps` has the stamp of each path from before it was read. So as long as these stamps are
     those of the paths, both are right."""
 
-    def __init__(self, root, env, certify):
+    def __init__(self, root, env, certify, plans=None):
+        self.plans = plans
         self.root, self.certify = Path(root), Path(certify)
         toolchain = [Path(env["LEAN_SYSROOT"])] if "LEAN_SYSROOT" in env else []
 
@@ -475,11 +478,18 @@ class Files:
         listed = {module_path(name) for name in modules}
         imported = self.closure(name for module in listed
                                 for name in self.imports(self.sources(module), source_imports))
-        return {"bin/certify", *(f"{module}.lean" for module in listed | imported),
+        plans = {f"plan/{name}.json" for name in modules} if self.plans else set()
+        return {"bin/certify", *plans, *(f"{module}.lean" for module in listed | imported),
                 *(f"{module}.olean" for module in imported | self.closure([LIBRARY]))}
 
     def digest(self, name):
         """One digest of the files with a name of build.txt, which says also which of them do not exist."""
+        if name.startswith("plan/") and name.endswith(".json"):
+            if not self.plans:
+                return "no plan directory"
+            path = self.plans / name[5:]
+            self.read(path)
+            return self.digests[path]
         paths = [self.certify, self.root / "lake-manifest.json"] if name == "bin/certify" else \
             self.sources(name[:-5]) if name.endswith(".lean") else self.compiled(name[:-6])
         for path in paths:
@@ -495,10 +505,13 @@ class Census:
     """The parts that wait and run, and the files of the run."""
 
     def __init__(self, out, modules, table, certify, options=(), root=HERE.parent, env=None, workers=1, memory=None,
-                 part_memory=34.0, part_seconds=600.0, wall=3600.0, tick=0.5, batch_shards=1):
+                 part_memory=34.0, part_seconds=600.0, wall=3600.0, tick=0.5, batch_shards=1, plans=None):
         if not 1 <= batch_shards <= FEW:
             raise ValueError(f"batch_shards must be between 1 and {FEW}")
         self.batch_shards = batch_shards
+        if "--plan" in options:
+            raise ValueError("use --plans DIR to select a report for each module")
+        self.plans = Path(plans).resolve() if plans is not None else None
         if "--strict" in options:
             raise ValueError("run certify --strict directly to enforce policy, including on a resumed census")
         if "--against" in options:
@@ -507,6 +520,8 @@ class Census:
             raise ValueError(f"{' and '.join(sorted(SELECTORS & set(options)))} would leave functions out")
         self.out, self.parts, self.root = Path(out).resolve(), Path(out).resolve() / "parts", Path(root)
         self.certify, self.options, self.env = certify, ["--json", "--blockers", *options], env
+        if self.plans and (not self.plans.is_dir() or self.plans == self.out):
+            raise ValueError("--plans needs a directory separate from the output")
         self.workers, self.part_seconds, self.wall, self.tick = workers, part_seconds, wall, tick
         self.memory = memory or 0.9 * all_memory()
         self.part_memory = min(part_memory, self.memory)
@@ -540,13 +555,15 @@ class Census:
         if any(len(row) != 2 for row in rows) or len({row[0] for row in rows}) < len(rows):
             raise ValueError(f"{self.out / 'build.txt'} is not as this version of the script writes it, so it does not "
                              f"say of which build the results are. Give a new directory")
-        old, files = dict(rows), Files(self.root, self.env or os.environ, self.certify[-1])
+        old, files = dict(rows), Files(self.root, self.env or os.environ, self.certify[-1], self.plans)
         found = [re.fullmatch(r"(.+?)(\.shard-\d+-\d+)?\.(json|failed|why)", path.name)
                  for path in [*self.out.iterdir(), *self.parts.iterdir()]]
         results = sorted({match[1] for match in found if match})
         needed = files.names(results) if results else set()
         names = files.names(modules) | needed | set(old)
         made = dict(zip(names, parallel(files.digest, names)))
+        self.hints = {name: self.plans / f"{name}.json" for name in modules
+                      if self.plans and made[f"plan/{name}.json"] != "none"}
         made["bin/certify"] += " " + " ".join(map(shlex.quote, self.options))
         changed = sorted(name for name in old if made[name] != old[name])
         if changed:
@@ -731,7 +748,9 @@ class Census:
                         break
             if part.batch:
                 selector = ["--shards", ",".join(p.label for p in [part, *part.batch])]
-        command = [*self.certify, *self.options, *(LEAST if part.why else []), *selector, part.module.name]
+        hint = self.hints.get(part.module.name)
+        plan = ["--plan", str(hint)] if hint else []
+        command = [*self.certify, *self.options, *plan, *(LEAST if part.why else []), *selector, part.module.name]
         with open(self.path(part, ".tmp"), "wb") as out, open(self.path(part, ".err"), "wb") as err:
             part.process = subprocess.Popen(command, cwd=self.root, env=self.env, stdin=subprocess.DEVNULL, stdout=out,
                                             stderr=err, start_new_session=True, preexec_fn=with_parent)
@@ -973,6 +992,7 @@ def main():
     selection.add_argument("--library", choices=("Init", "Std", "Lean", "Lake"),
                            help="measure just this library, keeping the default Init and Std census separate")
     selection.add_argument("--modules", type=Path, help="one module name on each line (default: all of Init and Std)")
+    parser.add_argument("--plans", type=Path, help="try the call graphs recorded in DIR/<Module>.json first")
     parser.add_argument("--times", type=Path, default=HERE / "census-times.tsv", help="the times of an earlier run")
     try:
         processors = len(os.sched_getaffinity(0))
@@ -1009,7 +1029,8 @@ def main():
             names = toolchain_modules(env)
         names = list(dict.fromkeys(names))
         census = Census(args.directory, names, read_times(args.times), [str(certify)], args.options, args.root, env,
-                        args.workers, args.memory, args.part_memory, args.part_seconds, args.wall, batch_shards=args.batch_shards)
+                        args.workers, args.memory, args.part_memory, args.part_seconds, args.wall,
+                        batch_shards=args.batch_shards, plans=args.plans)
         hours = sum(m.seconds or 0 for m in census.open) / 3600
         print(f"{len(census.open)} of {len(names)} modules in {len(census.waiting)} parts, {hours:.1f} hours of one "
               f"processor by the table, {args.workers} at a time, {census.memory:.0f} GB", flush=True)

@@ -61,24 +61,6 @@ def CallbackClaim (input : Closing.Input) (file : CheckedTable.File input)
         (fun s reserved a m => ScalarsFilled (file.warm value) s reserved a m ∧ origin.Extends a)
         input.function input.declaration input.code
 
-/-- Use the exact syntax of an unread scalar field. -/
-private def unread (template : Template) : Template :=
-  let pattern := template.pattern.replace fun e =>
-    if e.isAppOfArity ``ScalarsFilled 5 then
-      some (mkApp3 (e.getArg! 0) (e.getArg! 2) (e.getArg! 3) (e.getArg! 4))
-    else none
-  { template with pattern }
-
-/-- The full quantified type determines both branch switches. -/
-private def matched? (type : Expr) : Option (Expr × Expr × Expr × Bool × Bool) := do
-  guard (type.getForallBody.isAppOfArity ``CountedStaticReachedRunsAt 10)
-  let plain := template% Claim
-  let calls := template% CallbackClaim
-  [(plain, false, true), (calls, true, true), (unread plain, false, false),
-    (unread calls, true, false)].findSome? fun (pattern, nested, scalars) => do
-      let #[input, file, ordinary] ← pattern.instance? type | none
-      return (input, file, ordinary, nested, scalars)
-
 /-- The address map is stable on the caller graph throughout the run. -/
 def placement : String :=
   "BlockAllocation.Extends origin (the original object-to-block map is preserved at entry)"
@@ -137,7 +119,8 @@ def form? (env : Environment) (type : Expr) :
       (if nested then #[callbacks] else #[])
     return (premises, runtime.scope ++ ". The reader constructs every caller graph." ++
       addresses ++ everyAnswersScope, .reached (.graph "HeapGraph.Extended" #[routeTiePremise]))
-  let (input, file, ordinary, nested, scalars) ← matched? type
+  let (#[input, file, ordinary], nested, scalars) ←
+    TableScope.reached? type (template% Claim) (template% CallbackClaim) | none
   let (config, warm) ← TableScope.file? env input file
   let needs := config.getArg! 0
   guard (needs.getArg! 1 == toExpr nested && needs.getArg! 3 == toExpr scalars)

@@ -5,7 +5,7 @@ import CertiLean.Tactic.Certify.Byte.WriteCalls
 /-! Print the table of foreign calls (`Source.Model.foreignCalls`) as a C header for `calls.c`. Before the table there is
 one comment for each row with the C types of its contract, `symbol|name|result|parameters`, which `sources.py` reads.
 The rows at which other threads act (`ForeignCall.concurrent`), the calls on tasks and promises and those that start or
-end work of the event loop, have such a comment and no entry in the table: `tasks.c` calls them. -/
+end work of the event loop, are called by `tasks.c`. `values.c` calls the typed primitives on numbers and kernel data. -/
 
 open CertiLean.Source.Model CertiLean.CompCert.V318
 
@@ -27,10 +27,11 @@ partial def shape : Shape → String
   | .task kept => if kept then "T!" else "T" | .promise shared => if shared then "P!" else "P"
 
 /-- A parameter as text: `@` borrowed, `!` owned, `h` a handle, `g` an object that a new task takes over, `l` one that
-the event loop takes over or the function releases, `t` a borrowed task. -/
+the event loop takes over or the function releases, `t` a borrowed task and `d` borrowed inductive data. -/
 def param : ForeignParam → String
   | .erased => "_" | .scalar k n => s!"w{bytes k}<{n}" | .borrowed s => s!"@{shape s}" | .owned s => s!"!{shape s}"
   | .handle _ => s!"h{CertiLean.Runtime.SpecialTag.external.encode}" | .given => "g" | .task => "t"
+  | .borrowedData _ => "d"
   | .sent s => s!"l{shape s}"
 
 /-- A C type of a contract. -/
@@ -43,7 +44,8 @@ def ctype : Clight.CType → String
   for c in foreignCalls do
     let s := Concrete.Runtime.Contract.foreignSpec c
     IO.println s!"// {s.name}|{c.name}|{ctype s.result}|{",".intercalate (s.arguments.map ctype)}"
-  let called := foreignCalls.filter (!ForeignCall.concurrent ·)
+  let called := foreignCalls.filter fun c =>
+    !(ForeignCall.concurrent c) && !Lean.Name.isPrefixOf `Lean c.name && !Lean.Name.isPrefixOf `UInt64 c.name
   for c in called do IO.println s!"extern lean_object* {c.symbol}();"
   IO.println "static const Row rows[] = {"
   for c in called do

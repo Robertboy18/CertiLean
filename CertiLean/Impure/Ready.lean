@@ -74,6 +74,10 @@ structure GlobalInfo where
   inductive type, as the environment records them.
   -/
   constructorTags : Name → List Nat
+  /-- Restrict default-free switches to the tags selected by their own alternatives.
+  Ordinary readiness uses the complete table. The sparse check separately validates the
+  complete table and proves selection for every execution of the source switch. -/
+  perSwitch : Bool := false
 
 /--
 The global information of a module that calls no function and builds no
@@ -402,8 +406,28 @@ def AltConstructor : Alt .impure → Option CtorInfo
 def explicitConstructors (alts : Array (Alt .impure)) : List CtorInfo :=
   alts.toList.filterMap AltConstructor
 
+/-- Each default-free switch may have a different set of reachable constructors after
+specialization. A restriction can only discard tags. Switches with a default keep the
+complete table, including tags for which they have no explicit alternative. -/
+def GlobalInfo.tagsAt (globals : GlobalInfo) (alts : Array (Alt .impure)) (name : Name) :
+    List Nat :=
+  let tags := globals.constructorTags name
+  if globals.perSwitch && defaultCount alts == 0 then
+    tags.filter (explicitTags alts).contains
+  else tags
+
+/-- The per-switch view never introduces a tag absent from the original type. -/
+theorem GlobalInfo.mem_of_mem_tagsAt {globals : GlobalInfo} {alts : Array (Alt .impure)}
+    {name : Name} {tag : Nat} (h : tag ∈ globals.tagsAt alts name) :
+    tag ∈ globals.constructorTags name := by
+  unfold tagsAt at h
+  dsimp only at h
+  split at h
+  · exact (List.mem_filter.mp h).1
+  · exact h
+
 /--
-The tags of the type a `cases` inspects: `globals.constructorTags` of the constructor
+The tags of the type a `cases` inspects, in its current scope, for the constructor
 named by its first explicit alternative, or `[]` if it has none.
 
 `ToImpure` replaces the type name of a `cases` by the name of the type's impure
@@ -413,7 +437,7 @@ representation, which several types share, but each explicit alternative keeps t
 def caseTags (globals : GlobalInfo) (alts : Array (Alt .impure)) : List Nat :=
   match explicitConstructors alts with
   | [] => []
-  | info :: _ => globals.constructorTags info.name
+  | info :: _ => globals.tagsAt alts info.name
 
 /--
 Every explicit alternative names a constructor whose type has the tags `caseTags`, and
@@ -422,11 +446,11 @@ its tag is one of them.
 def TagsLegal (globals : GlobalInfo) (alts : Array (Alt .impure)) : Prop :=
   Every
     (fun info =>
-      globals.constructorTags info.name = caseTags globals alts ∧
+      globals.tagsAt alts info.name = caseTags globals alts ∧
         info.cidx ∈ caseTags globals alts)
     (explicitConstructors alts)
 
-/-- Every tag of the inspected type has an explicit alternative. -/
+/-- Every tag in the scope of the switch has an explicit alternative. -/
 def Tags (globals : GlobalInfo) (alts : Array (Alt .impure)) : Prop :=
   Every (fun tag => tag ∈ explicitTags alts) (caseTags globals alts)
 
@@ -436,7 +460,7 @@ belong to (`caseTags`), not against the representation name `cases.typeName`.
 
 There is at least one alternative, the explicit tags are pairwise different and are tags
 of the inspected type, at most one alternative is a default, and without a default every
-tag of the type occurs explicitly. This covers a single-constructor type and the emitter's
+tag in the scope of the switch occurs explicitly. This covers a single-constructor type and the emitter's
 `ensureHasDefault`, which turns the last explicit alternative of a `cases` without a
 default into C's `default`.
 -/

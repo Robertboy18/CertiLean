@@ -202,8 +202,8 @@ theorem externNameIndexed_eq (input : Input) : externNameIndexed input = input.e
 `reference` is used by `calleeEntryAt`. -/
 def entryChecksAt (input reference : Input) (names : Bool) : Bool :=
   input.isCode &&
-    joinLineCheck input.routeValueCheck (joinLineGlobals input.directContext input.code)
-      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code &&
+    Sparse.check input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) input.code &&
     selfCallsCheck input.directContext.currentFunction
       input.directContext.currentParameters.toList input.code &&
     input.functionCheck && input.calleeEntryAt reference && input.namesIndexed &&

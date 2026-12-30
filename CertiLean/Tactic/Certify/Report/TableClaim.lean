@@ -385,7 +385,7 @@ def claimDomainsUsing (refines : Name) (names : Array Name) (extra : Name → Op
   let domains ← tableDomainsUsing (claimTables env info.type) ordinary extra
   let domains := if process then domains ++ ProcessScope.domains names else domains
   return if names.any fun name => (CertiLean.Runtime.lockAct? name).isSome then
-    domains.push (lockDomain (env.contains (refines.getPrefix ++ `locks))) else domains
+    domains.push (lockDomain (env.contains (refines.modifyBase Name.getPrefix ++ `locks))) else domains
 
 /-- The table and lock conditions in the absence of a supplementary reader. -/
 def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) :=

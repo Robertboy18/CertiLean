@@ -9,7 +9,7 @@ public import CertiLean.Tactic.Certify.Sharing.Graphs
 # Generating a certificate for calls of State.shareCommon
 
 Check the file's actual calls, effect flags, exact host prototype and
-empty storage lists. The emitted proof covers arbitrary caller graphs.
+stored values. Without stored terms the proof builds every caller graph.
 -/
 
 public meta section
@@ -61,8 +61,14 @@ def addSharing (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
       discard <| hooks.addTheorem checked (mkAppN (mkConst ``Sharing.Verified) file) proof
         "The sharing wrapper and its callees use the checked locations and exact external prototype."
       let methods := file.push (mkConst checked)
-      let (_, runs) ← finishChecks (mkAppN (mkConst ``Sharing.Verified.runs) methods)
       let name := ns ++ `refines
+      let reads := p.targets.selected.reads
+      if !reads.statics.isEmpty || !reads.cells.isEmpty then
+        discard <| hooks.addTheorem name (mkAppN (mkConst ``Sharing.ReachedRuns) file)
+          (mkAppN (mkConst ``Sharing.Verified.reached) methods)
+          "Sharing on a represented heap with the recorded globals and the factory callbacks."
+        return mkConst name
+      let (_, runs) ← finishChecks (mkAppN (mkConst ``Sharing.Verified.runs) methods)
       discard <| hooks.addTheorem name (mkAppN (mkConst ``Sharing.Runs) file) runs
         "Sharing graphs under the ordinary callback and memory obligations."
       -- Use the same checked index of all declared ordinary runtime functions.

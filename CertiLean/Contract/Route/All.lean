@@ -75,22 +75,23 @@ theorem FillChain.letIn {d rest x info next mask code}
   | scalar _ _ _ ih | usize _ _ ih => exact .after rfl ih
 
 /-- Every let in the continuation occurs inside a path with unboxes. -/
-theorem FillPath.letIn {d rest loads x info next mask code}
-    (chain : FillPath loads x info next mask code) (h : LetIn d rest next) :
+theorem FillPath.letIn {d rest loads x info next mask code boxes}
+    (chain : FillPath loads x info next mask code boxes) (h : LetIn d rest next) :
     LetIn d rest code := by
   induction chain with
   | done => exact h
   | scalar _ _ _ ih | usize _ _ ih => exact .after rfl ih
   | unbox _ _ _ _ _ drop _ ih =>
-    rcases drop with rfl | rfl
+    rcases drop with rfl | ⟨_, rfl⟩
     · exact .after rfl ih
     · exact .after rfl (.after rfl ih)
 
 /-- A let after the setter prefix also occurs in the original join body. -/
-theorem JoinFill.letIn {d rest decl tail code} (fill : JoinFill decl tail code)
+theorem JoinFill.letIn {d rest decl tail loads boxes code}
+    (fill : JoinFill decl tail loads boxes code)
     (h : LetIn d rest tail) : LetIn d rest decl.value := by
   cases fill with
-  | mk _ _ _ chain => exact chain.letIn h
+  | mk _ _ _ _ chain => exact chain.letIn h
 
 variable
     {moduleName : Name}
@@ -176,8 +177,9 @@ theorem RouteBodyReady.mono
   | filled ctor header includes setters little shape reference chain _ next =>
       exact .filled ctor header includes setters little shape reference chain
         (next (fun d rest h => cover d rest (.after rfl (chain.letIn h))))
-  | unpacked ctor header includes setters little support shape reference chain _ next =>
-      exact .unpacked ctor header includes setters little support shape reference chain
+  | unpacked ctor header includes setters little support helpers shape reference chain _ next =>
+      exact .unpacked ctor header includes setters little support
+        (fun enabled => ⟨le.scalars (helpers enabled).1, (helpers enabled).2⟩) shape reference chain
         (next (fun d rest h => cover d rest (.after rfl (chain.letIn h))))
   | memberCall call found internal notTail params erasedBox declared mask result value _ next =>
       exact .memberCall call found internal notTail params erasedBox declared mask result value
@@ -241,9 +243,10 @@ theorem RouteBodyReady.mono
   | usizeSet includes setters fit _ next => exact .usizeSet includes setters fit (next (cover.next rfl))
   | delete includes header decrement _ next =>
       exact .delete includes header decrement (next (cover.next rfl))
-  | fillJoin allowed free typed route box ctor header includes setters little fill _ _ _
+  | fillJoin allowed free typed route box ctor header includes setters little support helpers fill _ _ _
       body reuse tail =>
-      exact .fillJoin allowed free typed route box ctor header includes setters little fill
+      exact .fillJoin allowed free typed route box ctor header includes setters little support
+        (fun enabled => ⟨le.scalars (helpers enabled).1, (helpers enabled).2⟩) fill
         (body (fun d k h => cover d k (.body h)))
         (reuse (fun d k h => cover d k (.join (.arm List.mem_cons_self h))))
         (tail (fun d k h => cover d k (.body (fill.letIn h))))

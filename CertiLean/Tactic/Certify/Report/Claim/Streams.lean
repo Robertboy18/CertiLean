@@ -57,8 +57,8 @@ def scope : String :=
 
 /-- The file contains the first input and has ordinary tag semantics.
 Require literal switches before reporting which parts of the tie are needed.
-Only cells and optional tag operations absent from this proof may be omitted. -/
-def checkedFile? (env : Environment) (input file : Expr) : Option (Expr × List Expr) := do
+The last flag records whether the theorem needs typed, warm cells. -/
+def checkedFile? (env : Environment) (input file : Expr) : Option (Expr × List Expr × Bool) := do
   guard (input.isConst && (input.constName?.bind env.find?).any (·.type.isConstOf ``Closing.Input))
   let file := unfoldNamed env file
   guard (file.isAppOfArity ``CheckedTable.File.mk 10 ||
@@ -68,7 +68,8 @@ def checkedFile? (env : Environment) (input file : Expr) : Option (Expr × List 
   let (_, members) ← (file.getArg! 1).listLit?
   guard (members.head? == some input)
   let module := unfoldNamed env (file.getArg! 4)
-  guard (module.isAppOfArity ``BodyModule.mk 5 && emptyList env (module.getArg! 4))
+  guard (module.isAppOfArity ``BodyModule.mk 5)
+  let (_, cells) ← (unfoldNamed env (module.getArg! 4)).listLit?
   let (_, statics) ← (unfoldNamed env (module.getArg! 3)).listLit?
   let config := file.getArg! 5
   let literal (e : Expr) := e.isConstOf ``Bool.false || e.isConstOf ``Bool.true
@@ -76,7 +77,7 @@ def checkedFile? (env : Environment) (input file : Expr) : Option (Expr × List 
   let needs := config.getArg! 0
   guard (needs.isAppOfArity ``RouteNeeds.mk 12 && needs.getAppArgs.all literal &&
     (needs.getArg! 1).isConstOf ``Bool.true)
-  return (config, statics)
+  return (config, statics, !cells.isEmpty)
 
 /-- The checked static plan must describe this input's translation unit
 and name exactly the pointers of this file. -/
@@ -110,8 +111,9 @@ def read? (env : Environment) (type : Expr) : Option (Array String × String × 
   guard (bare || stored || methods || body.isAppOfArity ``StdStream.ProgramRuns 3)
   let input := body.getArg! 0
   guard (body.getArg! 2 == input)
-  let (config, statics) ← checkedFile? env input (body.getArg! 1)
+  let (config, statics, cells) ← checkedFile? env input (body.getArg! 1)
   let warm := if statics.isEmpty then #[] else #[placedAtPremise]
+  let warm := if cells then warm ++ #[warmPremise, "TypedCells caller"] else warm
   let premises := warm ++ #["CountsReady entry"] ++ routePremises config ++
     #["CodePointers program context codes", placement, callbacks]
   if !bare && !stored && !methods then
@@ -120,6 +122,7 @@ def read? (env : Environment) (type : Expr) : Option (Array String × String × 
       externs := true
       asked := ["lean_get_stdin, lean_get_stdout and lean_get_stderr"] }
     return (premises, runtime.scope ++ "." ++ scope, .any)
+  guard (!cells)
   -- Both graph theorems must describe the same checked static layout.
   if statics.isEmpty then
     guard (bare || (methods && (body.getArg! 3).isAppOfArity ``Option.none 1))

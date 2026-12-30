@@ -36,7 +36,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool} {ambient : JoinEnv}
+  {fieldReads : CertiLean.Runtime.DeleteReads} {ambient : JoinEnv}
   {profile : RouteProfile program runtime ids runtimeHeader primitives}
   {module : BodyModule program functions} {d : LetDecl .impure} {next : Code .impure}
 
@@ -53,19 +53,29 @@ theorem persistentIncrement {count : Nat} (rest : frame.Runs fieldReads next amb
       fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads ambient state _) =>
         guarded.increment (.persistent (.tagged 0) _ _ state))
 
+/-- Scalar and machine-word projections use the same certified getter layout. -/
+private theorem projectionFacts (ok : RouteWitness.readCheck profile = true) :
+    ids = Program.GeneratedMainInlineHeader.identifiers.projection ∧
+    GeneratedMain.Clight1Execution.EmittedProgram.Certificate program ∧
+    program.composites = GeneratedMain.Clight1Execution.Layout.composites ∧ GetterMembers program := by
+  simp only [RouteWitness.readCheck, Bool.and_eq_true] at ok
+  obtain ⟨⟨⟨projection, emitted⟩, composites⟩, getters⟩ := ok
+  obtain ⟨⟨ids_eq⟩, _⟩ := Option.isSome_iff_exists.mp projection
+  obtain ⟨⟨certificate⟩, _⟩ := Option.isSome_iff_exists.mp emitted
+  obtain ⟨⟨same⟩, _⟩ := Option.isSome_iff_exists.mp composites
+  obtain ⟨⟨members⟩, _⟩ := Option.isSome_iff_exists.mp getters
+  exact ⟨ids_eq, certificate, same, members⟩
+
 /-- Check the scalar type, width, alignment and getter of the projection
 before handing the resulting variable to the continuation. -/
 theorem projection {word offset : Nat} (shape : d.value = .sproj word offset object)
     (valid : RouteWitness.plainCheck profile callee drops scalars closures (.let d next) = true)
     (rest : frame.Runs fieldReads next ambient) :
     frame.Runs fieldReads (.let d next) ambient := by
-  simp only [RouteWitness.plainCheck, shape, RouteWitness.readCheck, Bool.and_eq_true,
+  simp only [RouteWitness.plainCheck, shape, Bool.and_eq_true,
     decide_eq_true_eq] at valid
-  obtain ⟨⟨⟨⟨on, ⟨⟨projection, emitted⟩, composites⟩, getters⟩, order⟩, fit⟩, typed⟩ := valid
-  obtain ⟨⟨projectionIds_eq⟩, _⟩ := Option.isSome_iff_exists.mp projection
-  obtain ⟨⟨certificate⟩, _⟩ := Option.isSome_iff_exists.mp emitted
-  obtain ⟨⟨composites_eq⟩, _⟩ := Option.isSome_iff_exists.mp composites
-  obtain ⟨⟨getters⟩, _⟩ := Option.isSome_iff_exists.mp getters
+  obtain ⟨⟨⟨⟨on, reads⟩, order⟩, fit⟩, typed⟩ := valid
+  obtain ⟨projectionIds_eq, certificate, composites_eq, getters⟩ := projectionFacts reads
   obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp order
   obtain ⟨_, found, aligned⟩ := (Option.any_eq_true _ _).mp typed
   intro _ _ ready _ _ same _
@@ -134,6 +144,139 @@ theorem member {original : CertiLean.Runtime.Primitives} {node : BodyWitness}
         CertiLean.Runtime.InPlaceAtWith.letStep guarded frame.safe evaluation,
           fun _ _ _ _ _ _ _ => trivial⟩
   · cases valid
+
+/-- A sharing test is checked as a single instruction, with a successor
+that may call through the table. The read uses the same header as a suffix. -/
+theorem sharedStep
+    (ready : CalleeBodyReadyWith certified program runtime ids P primitives functions callee
+      true pointers cells tails drops (.let d RouteWitness.stop))
+    (shape : d.value = .isShared object)
+    (rest : frame.Runs fieldReads next ambient) :
+    frame.Runs fieldReads (.let d next) ambient := by
+  obtain ⟨_, projection, ⟨exclusive⟩, layout, typed⟩ := ready.isShared_inv shape
+  intro _ _ returns _ _ same _
+  exact RouteStep.sharedWith (primitives := { primitives with call := frame.R })
+    ⟨frame.run.programInput, frame.run.directContext_eq, callee.functionNames⟩
+    projection exclusive layout frame.run.namesNodup frame.safe frame.keeps shape typed
+    (rest returns.letDecl_next same)
+
+/-- Some word-sized values need the inline header even in a prefix whose
+continuation includes table calls. Reuse the ordinary check on that instruction. -/
+def wordCheck (profile : RouteProfile program runtime ids runtimeHeader primitives)
+    (callee : JoinedCallee program runtime) (drops scalars closures : Bool)
+    (d : LetDecl .impure) (next : Code .impure) : Bool :=
+  match d.value with
+  | .lit (.nat _) | .uproj .. | .box .. =>
+      RouteWitness.plainCheck profile callee drops scalars closures (.let d next)
+  | _ => false
+
+/-- A tagged literal, machine-word projection or scalar box binds
+one word without changing the continuation's table or join environment. -/
+theorem wordStep (valid : wordCheck profile callee drops scalars closures d next = true)
+    (rest : frame.Runs fieldReads next ambient) :
+    frame.Runs fieldReads (.let d next) ambient := by
+  intro _ _ ready _ _ same _
+  unfold wordCheck at valid
+  split at valid
+  · rename_i _ shape
+    simp only [RouteWitness.plainCheck, shape, Bool.and_eq_true, Bool.not_eq_true',
+      decide_eq_false_iff_not, decide_eq_true_eq] at valid
+    obtain ⟨⟨⟨⟨words, literals⟩, notSmall⟩, small⟩, object⟩ := valid
+    obtain ⟨boundary, _⟩ := Option.isSome_iff_exists.mp words
+    obtain ⟨⟨literals⟩, _⟩ := Option.isSome_iff_exists.mp literals
+    have target : callee.directContext.target = LP64ClightContext.context.target := by
+      rw [callee.context_eq, frame.run.baseContext_eq]
+      exact certified.clight.source.envelope.functionSection.directTarget_eq
+    exact RouteStep.wordLiteralWith (primitives := { primitives with call := frame.R })
+      ⟨frame.run.programInput, frame.run.directContext_eq, callee.functionNames⟩ boundary
+      literals target frame.safe frame.keeps shape notSmall small object
+      (rest ready.letDecl_next same)
+  · rename_i _ _ shape
+    simp only [RouteWitness.plainCheck, shape, Bool.and_eq_true,
+      decide_eq_true_eq] at valid
+    obtain ⟨⟨⟨on, reads⟩, bound⟩, typed⟩ := valid
+    obtain ⟨ids_eq, certificate, sameComposites, members⟩ := projectionFacts reads
+    exact RouteStep.usizeProjectionWith (primitives := { primitives with call := frame.R })
+      ids_eq certificate callee.functionNames frame.safe frame.keeps sameComposites members
+      frame.run.compatibility (frame.scalarHeap on) shape (isUSizeType_sound typed) bound
+      (rest ready.letDecl_next same)
+  · rename_i _ _ shape
+    simp only [RouteWitness.plainCheck, shape, Bool.and_eq_true] at valid
+    obtain ⟨⟨⟨layer, header⟩, boxing⟩, order⟩ := valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp layer
+    obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp header
+    obtain ⟨⟨boxing⟩, _⟩ := Option.isSome_iff_exists.mp boxing
+    obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp order
+    exact RouteStep.boxWith (primitives := { primitives with call := frame.R })
+      ⟨frame.run.programInput, frame.run.directContext_eq, callee.functionNames⟩
+      includes (fun type => Classical.choice (header type)) ⟨boxing.box, boxing.unbox⟩
+      little frame.safe frame.keeps (by decide) shape (rest ready.letDecl_next same)
+  · cases valid
+
+/-- A write changes the object in place and binds no new variable. -/
+def storeNext? : Code .impure → Option (Code .impure)
+  | .setTag _ _ k | .sset _ _ _ _ _ k | .uset _ _ _ k => some k
+  | _ => none
+
+/-- Run a tag, scalar or machine-word update before a table call. The ordinary
+route checks the setter, layout and alignment. The continuation uses the same
+table and join environment, with the updated memory. -/
+theorem store {code : Code .impure}
+    (valid : RouteWitness.plainCheck profile callee drops scalars closures code = true)
+    (after : storeNext? code = some next) (rest : frame.Runs fieldReads next ambient) :
+    frame.Runs fieldReads code ambient := by
+  have environment : ErasedLetProgramEnvironment certified program runtime callee.declaration
+      callee.directContext callee.lowered.function :=
+    ⟨frame.run.programInput, frame.run.directContext_eq, callee.functionNames⟩
+  intro _ _ ready _ _ same _
+  cases code with
+  | setTag =>
+    obtain rfl := Option.some.inj after
+    simp only [RouteWitness.plainCheck, Bool.and_eq_true] at valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp valid.1
+    obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp valid.2
+    exact RouteStep.setTagWith (primitives := { primitives with call := frame.R })
+      environment includes frame.keeps header (rest (by cases ready; assumption) same)
+  | sset =>
+    obtain rfl := Option.some.inj after
+    simp only [RouteWitness.plainCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
+    obtain ⟨⟨⟨⟨layer, setters⟩, order⟩, fit⟩, aligned⟩ := valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp layer
+    obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+    obtain ⟨⟨littleEndian⟩, _⟩ := Option.isSome_iff_exists.mp order
+    exact RouteStep.scalarSetWith (primitives := { primitives with call := frame.R })
+      environment includes frame.keeps setters littleEndian fit aligned
+      (rest (by cases ready; assumption) same)
+  | uset =>
+    obtain rfl := Option.some.inj after
+    simp only [RouteWitness.plainCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.1
+    obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp valid.1.2
+    exact RouteStep.usizeSetWith (primitives := { primitives with call := frame.R })
+      environment includes frame.keeps setters valid.2 (rest (by cases ready; assumption) same)
+  | _ => cases after
+
+/-- Keep a fresh constructor private until the whole checked prefix has
+initialized its scalar fields. The ordinary and table routes use the same
+mask and the same test for any intervening heap unboxes. -/
+theorem fill {suffix : Code .impure}
+    (found : RouteWitness.fillNext? profile scalars d next = some suffix)
+    (rest : frame.Runs fieldReads suffix ambient) :
+    frame.Runs fieldReads (.let d next) ambient := by
+  have environment : ErasedLetProgramEnvironment certified program runtime callee.declaration
+      callee.directContext callee.lowered.function :=
+    ⟨frame.run.programInput, frame.run.directContext_eq, callee.functionNames⟩
+  intro _ _ ready _ _ same _
+  refine RouteWitness.fillNext?_elim (other := { primitives with call := frame.R })
+    rfl found fun ctor header layer setters little shape reference path => ?_
+  rcases path with chain | ⟨_, support, helpers, chain⟩
+  · exact RouteStep.filledWith (primitives := { primitives with call := frame.R })
+      environment layer frame.keeps ctor header setters little shape reference chain frame.safe
+      (by decide) (rest (chain.returns ready.letDecl_next) same)
+  · exact RouteStep.beginFillWith (primitives := { primitives with call := frame.R })
+      environment ctor header shape reference frame.safe (by decide)
+      (RouteStep.fillPathWith environment frame.safe (fun _ => support) layer frame.keeps setters
+        little helpers (fun _ => frame.scalarHeap) chain (rest (chain.returns ready.letDecl_next) same))
 
 end BodyFrame
 

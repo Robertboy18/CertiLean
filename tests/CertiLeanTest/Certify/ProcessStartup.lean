@@ -50,7 +50,8 @@ def checkClaims (f : Name) : MetaM Unit := do
   let info ← getConstInfo name
   let some (#[], scope, .reached reached) :=
       ProcessScope.form? env info.type | throwError "unknown process claim {name}"
-  unless reached == .graph "HeapGraph.Extended" #[routeTiePremise] &&
+  let others := #["only the memories constructed for HeapGraph.Extended"]
+  unless reached == .graph "HeapGraph.Extended" others &&
       scope.contains "persistent finished task" && (claimForm? env info.type).isSome &&
       fromFilledCells env name && evaluatedRun info.type && (initializersRun env name).isEmpty &&
       (unlistedBinders env name info.type).isEmpty && !Answers.fixed env info.type &&

@@ -275,7 +275,7 @@ private def ordered? (type : Expr) (template : Template) (run runtime : Nat)
 used by startup. Accept literal reader switches only. -/
 private def reader? (env : Environment) (input program fn decl body names members pointers smallTags
     need : Expr) : Option Name := do
-  let ns := (← input.constName?).getPrefix
+  let ns := (← input.constName?).modifyBase Name.getPrefix
   guard ((env.find? input.constName!).any (·.type.isConstOf ``Closing.Input))
   let field (expr : Expr) (name projection : Name) :=
     expr.isConstOf (ns ++ name) && unfoldNamed env expr == mkApp (mkConst projection) input
@@ -292,7 +292,7 @@ member list and pointer words. The theorem must certify that file. -/
 private def accessFile? (env : Environment) (scheduled : Bool)
     (input program asked file names members pointers : Expr) :
     Option Name := do
-  let ns := (← input.constName?).getPrefix
+  let ns := (← input.constName?).modifyBase Name.getPrefix
   let reader := ns ++ `persistent
   guard (input.isConstOf (ns ++ `input) && program.isConstOf (ns ++ `program) &&
     unfoldNamed env program == mkApp (mkConst ``Closing.Input.program) input &&
@@ -357,7 +357,7 @@ name and symbol. The operation, moduli and number of initializer runs
 come from the checked supplier data. -/
 private def supplier? (env : Environment) (file key : Expr) : Option String := do
   let fileName ← file.constName?
-  let ns := fileName.getPrefix
+  let ns := fileName.modifyBase Name.getPrefix
   guard (fileName == ns ++ `supplier)
   let .defnInfo definition ← env.find? fileName | none
   guard (definition.type.isConstOf ``IOPublication.Supplier &&

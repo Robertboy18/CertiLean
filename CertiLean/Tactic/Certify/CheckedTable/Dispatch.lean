@@ -11,6 +11,7 @@ public meta import CertiLean.Tactic.Certify.Debug.PrintGenerate
 public meta import CertiLean.Tactic.Certify.Directory.Generate
 public meta import CertiLean.Tactic.Certify.FloatData.Route
 public meta import CertiLean.Tactic.Certify.FloatText.Route
+public meta import CertiLean.Tactic.Certify.OpenCalls.Generate
 public meta import CertiLean.Tactic.Certify.PersistentRef.Certify
 public meta import CertiLean.Tactic.Certify.Process.Generate
 public meta import CertiLean.Tactic.Certify.Scalar.PushGenerate
@@ -67,7 +68,8 @@ private def generator? (callee : Name) : Option Generator :=
   else if callee == ``FloatArray.data then some (body addFloatData)
   else if (addressOp? callee).isSome then some (withStartup checkAddress addressStep (some addressAtCodes))
   else if (sharingOp? callee).isSome then some (body addSharing)
-  else if (streamOp? callee).isSome then some (body addStreams)
+  else if (streamOp? callee).isSome then some fun hooks optional ctx ns recording input =>
+    discard <| addStreams hooks ctx ns recording input optional
   else if (debugOp? callee).isSome then some (withStartup checkDebug debugStep)
   else if (traceOp? callee).isSome then some (body addTrace)
   else if (directoryOp? callee).isSome then some (withStartup checkDirectory directoryStep (some directoryAtCodes))
@@ -93,44 +95,77 @@ def untaken? (f : Name) (recording : Recording) (roots : List Name) : Option Str
   CountedRoute.untakenUnless f recording roots fun evaluation members =>
     (select? evaluation members).isSome
 
-/-- Check all members of a selected file in the same environment,
-including the ordinary entry checks and axiom audit. -/
-private def generate (run : Generator) (f ns : Name) (recording : Recording)
-    (evaluation : Evaluation) (members : List Nat) : DecisionM Certified := do
-  -- A table can explain a missing ordinary operation, never a missing
-  -- call to another function. Check all the bodies before constructing
-  -- entry proofs. Overestimate the available operations here, then check
-  -- the exact indices and the selected family in the kernel as usual.
+/-- A missing operation is decisive only if it is absent even from the
+union of ordinary calls, table families and the allowed imports. On
+success the kernel still checks the exact target at each call site. -/
+private def missingTarget? (recording : Recording) (evaluation : Evaluation)
+    (members : List Nat) (imports : List Name) : Option String := Id.run do
   let declarations := CountedRoute.declarationsOf evaluation members
   let reads := CountedRoute.readsOf recording evaluation members
   let possible (name : Name) :=
     if CountedRoute.possibleTarget declarations name || (generator? name).isSome ||
-        familyNames.contains name
+        familyNames.contains name || imports.contains name
     then some 0 else none
   for d in declarations do
     let .code code := d.value | continue
     if let .error reason := CountedRoute.witness (reads.node? possible) d.name
         (CountedRoute.localNames d code) code then
-      reject "G (checked calls)" s!"{d.name}: {reason}"
+      return some s!"{d.name}: {reason}"
+  return none
+
+/-- Rule out an import proof on a linked file before quoting its declarations.
+Use the same selection as `openCaller` with no additional roots. An inconclusive
+check leaves the ordinary attempt intact. -/
+def missingImport? (f : Name) (recording : Recording) : Option String := do
+  let evaluation ← (evaluate Config.lp64InlineClosure recording).toOption
+  let members ← (CountedRoute.selectedMembers f evaluation [] []).toOption
+  let imports := importsOf evaluation members
+  guard (!imports.isEmpty)
+  missingTarget? recording evaluation members (imports.map (·.name))
+
+/-- Check all members of a selected file in the same environment,
+including the ordinary entry checks and axiom audit. -/
+private def generate (run : Generator) (f ns : Name) (recording : Recording)
+    (evaluation : Evaluation) (members : List Nat) (imports : List Name := []) : DecisionM Certified := do
+  if let some reason := missingTarget? recording evaluation members imports then
+    reject "G (checked calls)" reason
+  let declarations := CountedRoute.declarationsOf evaluation members
   let (axioms, kernelHeartbeats, costs) ←
     Forward.checkMembers f ns "G (checked calls)" evaluation members
-      fun hooks optional ctx input => run hooks optional ctx ns recording input
+      (fun hooks optional ctx input => run hooks optional ctx ns recording input)
+      (words := CountedRoute.callsWords (bodiesOf declarations))
   return {
-    fragment := "contract", refines := ns ++ `refines,
+    fragment := if imports.isEmpty then "contract" else "imports", refines := ns ++ `refines,
     returns? := none, total? := none,
     totalReason? := some "The checked call proves agreement for terminating source runs.",
     axioms, kernelHeartbeats, nodes := CountedRoute.rootNodes evaluation members, costs }
+
+/-- Both ordinary and separately linked calls use the very same slice. -/
+private def selected (f : Name) (recording : Recording) (roots : List Name) :
+    DecisionM (Evaluation × List Nat) := do
+  let .ok evaluation := evaluate Config.lp64InlineClosure recording
+    | reject "K (kernel evaluation)" "the counted route: evaluation at the inline-closure header fails"
+  let members ← match CountedRoute.selectedMembers f evaluation roots [] with
+    | .ok members => pure members
+    | .error why => reject "S (selection)" s!"the counted route: {why}"
+  return (evaluation, members)
+
+/-- Check the selected bodies against imports from the actual compiler
+recording. An imported signature can belong to an extern or an ordinary
+function declared by another module. -/
+def openCaller (f : Name) (recording : Recording) (roots : List Name) : DecisionM Certified := do
+  let (evaluation, members) ← selected f recording roots
+  let imports := importsOf evaluation members
+  if imports.isEmpty then reject "S (selection)" "no unresolved external declarations"
+  let ns := certileanNamespace (← getEnv) f
+  generate (body (checkOpen imports)) f ns recording evaluation members (imports.map (·.name))
 
 /-- Keep the ordinary counted proof when it succeeds. A checked operation
 may supply a missing body rule. Restore the entry before generating its
 proof, and never retry a failed axiom audit. -/
 def build (f : Name) (recording : Recording) (roots : List Name) : DecisionM Certified := do
   let ns := certileanNamespace (← getEnv) f
-  let .ok evaluation := evaluate Config.lp64InlineClosure recording
-    | reject "K (kernel evaluation)" "the counted route: evaluation at the inline-closure header fails"
-  let members ← match CountedRoute.selectedMembers f evaluation roots [] with
-    | .ok members => pure members
-    | .error why => reject "S (selection)" s!"the counted route: {why}"
+  let (evaluation, members) ← selected f recording roots
   match CountedRoute.checkModule recording evaluation members with
   | .error why =>
     let some run := select? evaluation members | reject "S (selection)" s!"the counted route: {why}"

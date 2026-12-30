@@ -72,7 +72,7 @@ def emitPartialApplication (context : Context)
     Except Error (List SStatement) := do
   let info ← requireFunction context functionName
   let surfaceArguments ← emitArgs context arguments
-  let function ← functionGlobal info
+  let function ← closureGlobal info
   let functionPointer :=
     Surface.Expr.cast .voidPointer (.parenthesized function)
   let allocation :=

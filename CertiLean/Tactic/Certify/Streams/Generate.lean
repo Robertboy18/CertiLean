@@ -47,14 +47,12 @@ private def streamLinks (program slots : Expr) : MetaM Expr := do
   let proof ← mkLambdaFVars #[slots] (← Counted.reflProof eq)
   return mkApp2 (mkConst ``StdStream.linked_of_check) program proof
 
-/-- All file checks, including the empty list of once cells and the
-program-independent external calls. -/
+/-- Check all bodies at every assignment of well-typed cells and every stream binding. -/
 private def certifyStreams (hooks : Module.Hooks) (ns : Name)
     (p : Prepared) (layout defined links : Expr) : TermElabM Expr := do
   let proof := mkAppN (mkConst ``StdStream.certify)
     #[p.first, p.file, RunCheck.trueRefl, layout, ← p.internal]
-  let cells ← Counted.reflProof (← inferType proof).bindingDomain!
-  let proof := mkAppN proof #[cells, defined, CountedRoute.falseE, RunCheck.trueRefl, links]
+  let proof := mkAppN proof #[defined, CountedRoute.falseE, RunCheck.trueRefl, links]
   let proof := mkApp proof (← p.bodiesWithin (← inferType proof).bindingDomain!)
   let name := ns ++ `bodies
   discard <| hooks.addTheorem name (← inferType proof) proof
@@ -114,10 +112,11 @@ private def publishGraphs (hooks : Module.Hooks) (ctx : Module.Context)
 
 /-- Check the entire stream file. Embedded callers can reuse the certified
 bodies and declaration metadata without publishing a second root. -/
-def checkStreams (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
-    (recording : Recording) (input : Expr) : TermElabM (Expr × Prepared) := do
+def checkStreamsWith (adjust : RouteConfig → RouteConfig) (hooks : Module.Hooks)
+    (ctx : Module.Context) (ns : Name) (recording : Recording) (input : Expr) :
+    TermElabM (Expr × Prepared) := do
   let op := mkConst ``StreamChannel
-  let p ← prepare hooks ctx ns recording input op streamOp? id true
+  let p ← prepare hooks ctx ns recording input op streamOp? adjust true
   let program := mkApp (mkConst ``Closing.Input.program) input
   let defined ← p.addDefined hooks ctx ns
   let rootsType ← mkArrow op (mkConst ``SourceAddress)
@@ -130,12 +129,18 @@ def checkStreams (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
       let certified ← certifyStreams hooks ns p layout defined (← streamLinks program slots)
       return (certified, p)
 
+/-- A standalone stream file needs only its own heap invariants. -/
+def checkStreams (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
+    (recording : Recording) (input : Expr) : TermElabM (Expr × Prepared) :=
+  checkStreamsWith id hooks ctx ns recording input
+
 /-- Generate a counted certificate for the caller and all its helpers.
 The result contains the application and placement conditions of
 `StdStream.ProgramRuns`, with the actual code map and the same runtime bindings
 on every call. -/
 def addStreams (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
-    (recording : Recording) (input : Expr) : TermElabM Expr := do
+    (recording : Recording) (input : Expr)
+    (optional : String → TermElabM Unit → TermElabM Unit := fun _ act => act) : TermElabM Expr := do
   let (certified, p) ← checkStreams hooks ctx ns recording input
   let proof := mkAppN (mkConst ``StdStream.Certified.programRuns)
     #[input, p.file, input, certified, ← p.firstMem, ← mkEqRefl p.file]
@@ -144,7 +149,10 @@ def addStreams (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
   discard <| hooks.addTheorem name type proof
     "The emitted function refines calls in each containing program with fixed streams and the \
       counted premise on code applied by the caller."
-  publishGraphs hooks ctx ns recording p (mkConst name)
+  -- A graph must construct its own initial memory. A caller with once cells
+  -- or globals assigned at startup still gets the proof at the actual placement.
+  if p.targets.selected.reads.cells.isEmpty then
+    optional "stream graphs" <| publishGraphs hooks ctx ns recording p (mkConst name)
   return mkConst name
 
 end CertiLean.Tactic.Certify.TableRoute

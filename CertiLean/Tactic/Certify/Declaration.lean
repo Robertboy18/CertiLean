@@ -23,6 +23,7 @@ public import CertiLean.Tactic.Certify.Fresh
 public import CertiLean.Tactic.Certify.Project
 public import CertiLean.Tactic.Certify.GroundLoad
 public import CertiLean.Tactic.Certify.GroundVerdict
+public import CertiLean.Tactic.Certify.JoinedModule
 public import CertiLean.Tactic.Certify.DirectCall
 public import CertiLean.Tactic.Certify.Callback
 public import CertiLean.Tactic.Certify.Partial
@@ -336,7 +337,8 @@ that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderLinearModuleCallRefines`, `HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
 `HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. For claims
 after initialization, `afterCellsEntry?` checks the continuation and `mapsNonvoid` the argument map.
-The debug claims use `GraphCalls` and `RouteWarmModuleCallRefinesAt`, both with `nonvoidEntries`.
+The debug claims use `GraphCalls`, `RouteWarmModuleCallRefinesAt` or
+`CheckedTable.File.AtGraph`, all with `nonvoidEntries`.
 Claims that relate the argument values of the C function to the arguments of all of the
 parameters are vacuous at a void parameter. The emitter omits that parameter
 (`emitDefinitionParameters`), so no argument values can meet the premise.
@@ -429,13 +431,23 @@ private def mapsNonvoid (head : Name) (arguments : Array Expr) : Bool :=
   ((argumentMaps.lookup head).bind (arguments[·]?)).any fun map =>
     map.getAppFn.isConstOf ``CompCert.V318.Concrete.Runtime.nonvoidEntries
 
+/-- Both trace endpoints use `CheckedTable.File.AtGraph`, whose target
+arguments are the nonvoid entries. Require the entire statement for the
+original member and its own checked file, without any extra premises. -/
+def nonvoidTrace (ns : Name) (type : Expr) : Bool :=
+  let input := mkConst (ns ++ `input)
+  let file := mkConst (ns ++ `checkedFile)
+  [``CompCert.V318.Concrete.Runtime.Debug.Print.ProgramRuns,
+    ``CompCert.V318.Concrete.Runtime.Debug.Print.ReachedRuns].any fun claim =>
+      type.consumeMData == mkApp3 (mkConst claim) input file input
+
 /--
 `certified`, when the declaration `f` of `recording` has no void parameter or `certified` is a
 refinement theorem whose claim (`claimHead`: past its binders, existentials and all conjuncts but
 the last) is one of `nonvoidClaims`, whose call after initialization is recognized by
-`afterCellsEntry?` or whose argument map leaves the void ones out (`mapsNonvoid`), with no other
-certificate; otherwise the rejection in S that names the void parameter and the claim of the route
-(`voidParameter`).
+`afterCellsEntry?`, whose trace omits void arguments (`nonvoidTrace`) or whose argument map
+leaves the void ones out (`mapsNonvoid`), with no other certificate. Otherwise the rejection
+in S names the void parameter and the claim of the route (`voidParameter`).
 -/
 def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified) :
     DecisionM Certified := do
@@ -447,7 +459,8 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
   let claim := body.getAppFn.constName?
   let after := claim.any fun head =>
     (afterCellsEntry? head body.getAppArgs).isSome || mapsNonvoid head body.getAppArgs
-  if certified.kind == .refines && ((claimHead type).any nonvoidClaims.contains || after) &&
+  let trace := nonvoidTrace (certified.refines.modifyBase Name.getPrefix) type
+  if certified.kind == .refines && ((claimHead type).any nonvoidClaims.contains || after || trace) &&
       certified.returns?.isNone &&
       certified.returnsAtCalls?.isNone && certified.returnsValue?.isNone &&
       certified.total?.isNone then
@@ -455,23 +468,30 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
   reject "S (selection)" s!"voidParameter: {f} has a void parameter, and the claim \
     {claim.getD certified.refines} of the {certified.fragment} route relates the argument values of \
     its C function to the arguments of all of its parameters, which that function, with no C \
-    parameter at a void one, does not take; only {nonvoidClaims} and recognized calls after \
-    initialization state the run from the arguments of the parameters that are not void"
+    parameter at a void one, does not take. Only {nonvoidClaims}, checked traces and recognized \
+    calls after initialization state the run from the arguments of the parameters that are not void"
 
 /-- What `certifyRecordedWithMembers` decides: the decision before the last passes and, when it
 rejects the body, the passes (`whole`); that decision alone, marking the passes in `seen` (`old`);
 or the passes alone that `seen` marks (`passes`). With `cells` the decision before the passes adds
 the claim from the filled once cells (`withFilledCells`), as at `whole`. With `keepApplied` the
-applied pass goes first to reproduce its claim alongside the counted one. -/
+applied pass goes first to reproduce its claim alongside the counted one.
+The separate `imports` stage is only requested after all closed proofs fail. -/
 inductive Verdict.Last.Stage where
   | whole
   | old (seen : Verdict.Last.Seen) (cells : Bool := true)
   | passes (seen : Verdict.Last.Seen) (keepApplied : Bool := false)
+  | imports
 
 /-- The claims that start at the initial memory of the program and fill the once cells that the
 function reads. -/
 def filledClaims : List Name :=
   [`refines_initial_cells, `refines_initial_closed, `refines_initial_nested]
+
+register_option certified.openCalls : Bool := {
+  defValue := false
+  descr := "also allow a caller proof conditional on separate external implementations"
+}
 
 register_option certified.deferCached : Bool := {
   defValue := false
@@ -552,6 +572,12 @@ private def shareCounted (ns scope : Name) (claims : List (Name × Name)) :
   | .error why =>
     noteDropped (ns.str "claims of another decision") why.summary
     return none
+
+/-- Size of the declarations retained beside the original decision. -/
+private def additionalSize (original : Environment) : CoreM Nat := do
+  let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
+    if original.contains name then names else name :: names
+  declarationSize added
 
 /-- Keep the principal proof. Check each initializer once alongside it when a
 sequence is available. For an independent reader, only import the selected
@@ -674,12 +700,136 @@ private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name
   let (cost, derivedAxioms) := derived.getD ({}, #[])
   let kernel := (StepCost.total second.costs).kernel
   let axioms := (used ++ derivedAxioms).toList.eraseDups.toArray
-  let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
-    if decided.env.contains name then names else name :: names
-  let size ← declarationSize added
+  let size ← additionalSize decided.env
   Core.checkMaxHeartbeats "additional counted claims"
   return some (axioms, ⟨kernel.heartbeats + cost.heartbeats,
     kernel.milliseconds + cost.milliseconds⟩, size)
+
+/-- Check the counted module at the inline header without scheduling optional
+claims. In particular, skip the derivation of the total from the call route
+that the principal decision has already checked. Use `Forward.checkMembers`
+at the ordinary call input, with the mandatory body and reached-memory checks
+of `CountedRoute.certify`. -/
+private def inlineRefinement (f ns : Name) (recording : Recording) : DecisionM Certified := do
+  let .ok evaluation := evaluate Config.lp64InlineClosure recording
+    | reject "K (kernel evaluation)" "the inline-closure evaluation failed"
+  let members ← match CountedRoute.candidate f recording evaluation with
+    | .ok members => pure members
+    | .error why => reject "S (selection)" why
+  let total ← IO.mkRef (.error "the principal computation is already checked" :
+    Except String TotalScope)
+  let (axioms, kernelHeartbeats, costs) ←
+    Forward.checkMembers f ns "G (counted route)" evaluation members
+      (fun hooks _ context input =>
+        CountedRoute.certify hooks (fun _ _ => pure ()) context recording input total)
+  return {
+    fragment := "contract", refines := ns ++ `refines, returns? := none
+    axioms, kernelHeartbeats, costs }
+
+/-- Prefer the ordinary name unless a checked alternative header already
+uses it. Keep that theorem at its original name, even though the two programs
+may have different global definitions for the same emitted function. -/
+private def directTarget? (env : Environment) (ns : Name) : Option Name := do
+  let prior := [`refines, `refines_counted].filterMap fun suffix => env.find? (ns ++ suffix)
+  if prior.isEmpty then return ns ++ `refines
+  guard (env.contains (ns ++ `again.program))
+  let uses (suffix : Name) := prior.any fun info => info.type.getUsedConstants.contains (ns ++ suffix)
+  guard (uses `again.program && !uses `program)
+  return ns ++ `refines_program
+
+/-- The call route has already checked the evaluation and the inputs of the
+reachable functions. For joined modules reuse these definitions in place.
+Every name already present must be the exact definition requested by the
+module route. Check each new proof and audit the resulting refinement. -/
+private def joinedRefinement? (decided : Before Term.SavedState) (f ns : Name)
+    (recording : Recording) : TermElabM (Option (KernelCost × Array Name × Nat)) := do
+  unless recording.localDeclarations.any fun d => match d.value with
+    | .code body => !CompCert.V318.Concrete.Runtime.CodeJoinFree.check body
+    | .extern _ => false
+  do return none
+  let .ok evaluation := evaluate Config.lp64 recording | return none
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | return none
+  let some members := Module.members? evaluation index | return none
+  unless members.any fun j => evaluation.definitions[j]?.any
+      (hasJoinPoint ·.declaration.name evaluation) do return none
+  let cost ← IO.mkRef ({} : KernelCost)
+  let hooks : Module.Hooks := {
+    addDefinition := fun name type value doc => do
+      match (← getEnv).find? name with
+      | none => addDefinition name type value doc
+      | some (.defnInfo info) =>
+        unless info.type == type && info.value == value do
+          throwError "different definition at {name}"
+      | some _ => throwError "expected a definition at {name}"
+    addTheorem := fun name type value doc => do
+      let k ← addTheorem name type value doc
+      cost.modify fun c => ⟨c.heartbeats + k.heartbeats, c.milliseconds + k.milliseconds⟩
+      return k.heartbeats }
+  withOptions (maxRecDepth.set · recordingRecDepth) do
+    JoinedModule.atCallInput hooks f evaluation index members
+  let name := ns ++ `refines
+  let check : DecisionM Certified := do
+    let axioms ← auditedAxioms [name]
+    voidParameterCheck f recording {
+      fragment := "joinCalls", refines := name, returns? := none, axioms, kernelHeartbeats := #[] }
+  let result ← match ← check.run with
+    | .ok result => pure result
+    | .error why =>
+      noteDropped name why.summary
+      return none
+  let size ← additionalSize decided.env
+  Core.checkMaxHeartbeats "joined module at the call input"
+  return some (← cost.get, result.axioms, size)
+
+/-- A direct proof of the Lean result leaves the impure body unchecked. After the
+ordinary supplemental proofs, try the body checker for the same header, without
+asking the call route for another total. Keep only the refinement and its
+reached-memory corollary, with their dependencies checked again by the kernel.
+The original computation, total, and return statements stay in place. -/
+private def directRefinement? (entry decided : Before Term.SavedState) (f ns target : Name)
+    (recording : Recording) : TermElabM (Option (KernelCost × Array Name × Nat)) := do
+  let name := ns ++ `refines
+  let reached := ns ++ `refines_reached
+  let input := ns ++ `input
+  unless (decided.env.find? input).any (·.type.isConstOf ``Closing.Input) do return none
+  let inline ← Module.inputInline (mkConst input)
+  if !inline && target == name then
+    let joined ← attemptOr (keep := Option.isSome)
+      (joinedRefinement? decided f ns recording)
+      fun error => do stepFails (ns.str "joined module at the call input") error; return none
+    if joined.isSome then return joined
+  entry.restore
+  let check : DecisionM Certified := do
+    let result ← if inline then inlineRefinement f ns recording
+      else
+        certifyRecordedCostingWithMembers (← IO.mkRef (0, #[])) f recording
+          (← constructorCounts f) false none (some "checking the recorded body")
+    voidParameterCheck f recording result
+  let second ← match ← (withStopped ns check).run with
+    | .ok result => pure result
+    | .error why =>
+      noteDropped target why.summary
+      if why.timedOut then noteStopped target why.reason
+      return none
+  let checked ← getEnv
+  decided.restore
+  unless second.kind == .refines && checked.contains name do return none
+  let claims := if target == name && checked.contains reached && !decided.env.contains reached then
+      [name, reached] else [name]
+  let preferred (claim : Name) := if claim == name then target else claim
+  let some (used, names) ← withOptions (maxRecDepth.set · recordingRecDepth) do
+      graftNamed checked entry.env ns claims preferred
+    | return none
+  -- A second header can also give a valid proof about a different generated
+  -- program. Only publish a direct companion for the original input.
+  unless [`input, `program, `function].all fun suffix =>
+      let original := ns ++ suffix
+      names.find? original == some original do
+    noteDropped target "the body check uses another input or program"
+    return none
+  let size ← additionalSize decided.env
+  Core.checkMaxHeartbeats "refinement of the recorded body"
+  return some ((StepCost.total second.costs).kernel, used, size)
 
 /-- Add the counted claims requested by the report or the claim from filled once cells.
 Failure, including exhaustion of `certified.cellsHeartbeats`, leaves the verdict unchanged.
@@ -713,6 +863,14 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
       else if let some proof ← layoutPaths? certified.refines (ns ++ `refines_layout_paths) then
         pure (some proof)
       else selectedSwitch? (ns ++ `refines) (ns ++ `refines_selected)
+    let checked ← if checked.isSome || requestedOnly || certified.kind != .computes then
+        pure checked
+      else do
+        let current ← Before.now
+        let some target := directTarget? current.env ns | pure none
+        attemptOr (keep := Option.isSome)
+          (directRefinement? entry current f ns target recording)
+          fun error => do claimFails target error; return none
     let some (cost, used, proofSize) := checked | return extra
     let (axioms, kernel, size) := extra.getD (#[], {}, 0)
     return some ((axioms ++ used).toList.eraseDups.toArray,
@@ -722,7 +880,8 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
   if requestedOnly && claim?.isNone then return certified
   let (axioms, kernel, size) := claim?.getD (#[], {}, 0)
   let env ← getEnv
-  let stepName := if env.contains (ns ++ `refines_array_image) then "argument graph and additional claims"
+  let stepName := if env.contains (ns ++ `refines_program) then "refines_program"
+    else if env.contains (ns ++ `refines_array_image) then "argument graph and additional claims"
     else if env.contains (ns ++ `refines_numbers) then "reached arithmetic calls and additional claims"
     else if env.contains (ns ++ `refines_layout_paths) then "layout paths and additional claims"
     else if env.contains (ns ++ `refines_selected) || env.contains (ns ++ `refines_tag) then
@@ -731,6 +890,7 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
       [`refines_built, `refines_trees, `refines_direct_built].any (fun suffix =>
         env.contains (ns ++ suffix) && !decided.env.contains (ns ++ suffix)) then
       "counted claims"
+    else if certified.kind == .computes && env.contains (ns ++ `refines) then "refines"
     else "refines_initial_cells"
   return { certified with
     axioms := certified.axioms ++ axioms.filter (!certified.axioms.contains ·)
@@ -801,11 +961,11 @@ A verdict of the decision before the passes can get more claims at `.whole` and 
 `cells`, without requested members or a residual tactic: the claim that starts at the initial memory
 and fills the once cells the function reads, by the counted route, when no claim of the verdict does
 (`withFilledCells`), held claims for missing caller objects and the counted claims requested
-by `retry`. When an earlier pass succeeds before a marked counted pass, only a request from
-the report can trigger the extra step. The verdict keeps its principal claim, limit and costs.
-The step has an
-account of its own (`Certified.cells?`). `certified_decide` and the auxiliaries of `--blockers`, which
-show no claim, ask for none.
+by `retry`. For a computation with no body theorem at its own program, `directRefinement?`
+checks the same input, preserving any theorem for another header. When an earlier pass succeeds
+before a marked counted pass, only a request from the report can trigger the extra step.
+The verdict keeps its principal claim, limit and costs. The step has an account of its own (`Certified.cells?`).
+`certified_decide` and the auxiliaries of `--blockers`, which show no claim, ask for none.
 -/
 def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
@@ -819,7 +979,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     noteDropped ((certileanNamespace original f).str attempt) why.summary
   let start ← IO.getNumHeartbeats
   let seen : Verdict.Last.Seen ← match stage with
-    | .whole => IO.mkRef []
+    | .whole | .imports => IO.mkRef []
     | .old seen _ | .passes seen _ => pure seen
   -- The other routes, at the pass `last?`.
   let routes (last? : Option Verdict.Last) : DecisionM Certified := do
@@ -932,8 +1092,23 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     let certified ← old
     unless memberRoots.isEmpty && closeResidual?.isNone do return certified
     withFilledCells entry f recording certified retry
+  let separated : DecisionM Certified := do
+    entry.restore
+    voidParameterCheck f recording (← TableRoute.openCaller f recording memberRoots)
   let result ← reusingChecks <| withStopped (certileanNamespace original f) <| match stage with
-    | .whole => tryCatchThe Rejection filled passes
+    | .imports => separated
+    | .whole => tryCatchThe Rejection (tryCatchThe Rejection filled passes) fun original => do
+      unless certified.openCalls.get (← getOptions) && original.phase != "A (audit)" &&
+          original.passes.all (·.phase != "A (audit)") do throwThe Rejection original
+      let failed ← Before.now
+      tryCatchThe Rejection (do
+        let caller ← separated
+        dropped "before separately checked imports" original
+        return caller) fun err => do
+          if err.phase == "A (audit)" then throwThe Rejection err
+          failed.restore
+          dropped "separate imports" err
+          throwThe Rejection original
     | .old _ cells => if cells then filled else old
     | .passes _ _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
   -- An explicit member list can change the proof for the root. Only extend a
@@ -991,7 +1166,8 @@ the claims from the reached memories, each named after its source claim `n` as `
 (`Assumed.sources`), only in some cases. Every name of the list is reserved: certify rejects a
 function one of whose names exists already. The call route (`certifyCalls`) also adds
 `callee.g.input` and `callee.g.computes` for each callee `g` of `f`, and the module route
-(`Module.certify`) `callee.g.input`, `callee.g.ready` and `callee.g.body_ready`. The contract module
+(`Module.certify`) `callee.g.input`, `callee.g.ready` and `callee.g.body_ready`. The joined module
+route shares one call table `joined_table` across the member body checks. The contract module
 route adds the claim `released` with releases of owned objects of any kind beside its other claims,
 with its body facts `released_ready` and `callee.g.released_ready` (`ReleasedRoute`). The tables of
 the ground statics and the once cells that a module reads are `module_statics` and `cells`, or
@@ -1020,7 +1196,7 @@ def certificateSuffixes : List Name :=
     `cached_read, `cached_replay, `cached_readback,
     `released, `released_ready, `entries_ready, `bodies_ready, `in_place, `table_functions, `externs_ready, `linked, `member,
     `refines_reached, `refines_reached_complete, `refines_any_memory, `refines_digits,
-    `line_ready, `plain_ready, `shape_ready,
+    `line_ready, `plain_ready, `shape_ready, `joined_table,
     `refines_built, `refines_built_cells,
     `refines_trees, `refines_fresh, `refines_placed,
     `body_ready_direct, `body_ready_direct_built, `refines_direct, `refines_direct_built,
@@ -1039,7 +1215,7 @@ def certificateSuffixes : List Name :=
     `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
     `body_ready_cold, `initializer_plan, `initializer_runs, `initializer_numbers,
     `direct_units, `once_members, `once_statics, `once_units, `once_inits] ++
-      countedNames ++ [`refines_array_image, `refines_array_steps, `refines_forwarded,
+      countedNames ++ [`refines_program, `refines_array_image, `refines_array_steps, `refines_forwarded,
         `refines_header, `refines_numbers, `refines_tag, `refines_tags, `refines_later, `refines_fields] ++
       Assumed.sources.map (·.appendAfter "_assumed")
 
@@ -1078,7 +1254,9 @@ The function `f` when `name`, without a private prefix, is named like a constant
 `certifyDeclaration f`, `certilean_record f`, `certilean_world f`, `certilean_everywhere f` or the
 executable adds: `f.certified.s` for `s` in `certificateSuffixes` or `worldSuffixes`, or a name below
 `f.certified.p` for a part `p` of `certificateParts`, such as `f.certified.callee.g.input`
-(`Module.certify`) and `f.certified.initAt.c.certified.input` (`ContractCells.add`). The names that the
+(`Module.certify`) and `f.certified.initAt.c.certified.input` (`ContractCells.add`). This includes the
+stages of `evaluation_eq` and `groundEvaluation_eq` and the numbered groups of a definitions stage
+or of `entries`. The names that the
 elaborator gives to the auxiliary constants of a declaration (`_proof_1`, `eq_1`) and that of
 `certilean_in_module` (`in_module`), which no report names, are not among them. `f` is never anonymous,
 so a declaration named `certified` or `A.certified` is not named like a certificate. For a name of
@@ -1109,7 +1287,10 @@ where
   /-- Whether the certification of `f` names a constant `f.certified.below`. -/
   isBelow : List Name → Bool
     | [suffix] => certificateSuffixes.contains suffix || worldSuffixes.contains suffix
-    | [`evaluation_eq, phase] => evaluationParts.contains phase
+    | [`evaluation_eq, phase] | [`groundEvaluation_eq, phase] => evaluationParts.contains phase
+    | [`entries, .num .anonymous _]
+    | [`evaluation_eq, `definitions, .num .anonymous _]
+    | [`groundEvaluation_eq, `definitions, .num .anonymous _] => true
     | part :: inner =>
         let last := inner.getLast?.getD .anonymous
         part ∈ certificateParts && !last.isInternalDetail && last != `eq_def && last != `in_module

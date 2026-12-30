@@ -146,6 +146,20 @@ class RunCensus(unittest.TestCase):
         rows = (self.out / "progress.log").read_text().splitlines()
         return [dict(zip(run_census.LOG, row.split("\t"))) for row in rows[1:]]
 
+    def test_module_plans(self):
+        """Only the matching module uses a plan. A changed search order invalidates a resume."""
+        plans = self.temp / "plans"
+        report = plans / "App.Tools.json"
+        self.write({report: b"{}"})
+        modules = {"App.Tools": functions(3), "App.Other": functions(1)}
+        self.assertFalse(self.census(modules, plans=plans).run())
+        self.assertCountEqual([call[2:] for call in self.calls()],
+                              [["--plan", str(report.resolve()), "App.Tools"], ["App.Other"]])
+        self.census(modules, plans=plans)
+        report.write_text('{"functions":[]}')
+        with self.assertRaisesRegex(ValueError, "another build"):
+            self.census(modules, plans=plans)
+
     def test_order_and_parts(self):
         modules = dict(Short=functions(3), Long=functions(7), New=functions(2), Middle=functions(1))
         census = self.census(modules, dict(Short=(5, 0.1, 3), Long=(2000, 0.1, 7), Middle=(700, 0.1, 1)), workers=1)
@@ -191,12 +205,12 @@ class RunCensus(unittest.TestCase):
     @unittest.skipUnless(Path("/proc/self/status").exists(), "reads /proc")
     def test_size_of_an_ended_process(self):
         """It has no size any more. What was read before must stay, not become 0, also for the shared files."""
-        process = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
-        self.assertEqual(list(run_census.used_memory([process.pid])), [process.pid])
-        process.stdin.close()
-        os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)
-        self.assertEqual(run_census.used_memory([process.pid]), {})
-        process.wait()
+        with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE) as process:
+            self.assertEqual(list(run_census.used_memory([process.pid])), [process.pid])
+            process.stdin.close()
+            os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)
+            self.assertEqual(run_census.used_memory([process.pid]), {})
+            self.assertEqual(process.wait(), 0)
 
     def test_crash(self):
         modules = dict(M=functions(20, f03=dict(crash=1), f11=dict(crash=1, limits=1)))

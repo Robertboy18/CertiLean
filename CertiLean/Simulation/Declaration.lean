@@ -802,7 +802,8 @@ placement. The resulting memory is therefore available before choosing the
 recursive body simulation.
 -/
 theorem
-    EmittedFunctionStartPlacement.existsBoxedExecutionResourcesWithCompCertMemoryLaws
+    EmittedFunctionStartPlacement.existsWordResources
+    (words : RuntimeRefinement.ArgumentWords)
     {model : ClightSemantics.Model}
     {directContext : Direct.Context}
     {code : Code .impure}
@@ -825,7 +826,7 @@ theorem
     {clightType : Clight.CType}
     {arrayBlock : model.Block}
     {arrayOffset : model.Offset}
-    {values : Nat → model.Block × model.Offset}
+    {values : Nat → words.Element model clightContext}
     (sourceIdentifiersInjective :
       clightContext.SourceIdentifiersInjective)
     (compCertLaws :
@@ -842,7 +843,7 @@ theorem
     (arrayBlockValid :
       model.validBlock callMemory arrayBlock)
     (initialized :
-      RuntimeRefinement.InitializedBoxedArgumentArray model clightContext
+      words.Initialized model clightContext
         declaration.params.size arrayBlock arrayOffset values entryMemory) :
     let generatedLocal :=
       CertiLean.EmitC.DeclarationSimulation.EmittedFunctionStartPlacement.boxedParameterLocalBindingCertificate
@@ -959,8 +960,8 @@ theorem
         placement.entryLabel
         (Clight.Statement.sourceSeq placement.bodyStatements)
   exact
-    RuntimeRefinement.GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingletonFunctionEntry
-      sourceIdentifiersInjective generatedArgumentIdentifier
+    RuntimeRefinement.GeneratedBoxedArgumentDestinationLocals.existsWordResources
+      words sourceIdentifiersInjective generatedArgumentIdentifier
       compCertLaws.pointerMemory
       compCertLaws.entryLocalBlocksInjective
       compCertLaws.entryPointerLocalStoresAvailable
@@ -969,6 +970,11 @@ theorem
       arrayBlockValid initialized
       (fun _entry member => by simpa using List.snd_lt_of_mem_zipIdx member)
       suffixNonempty
+
+@[inherit_doc EmittedFunctionStartPlacement.existsWordResources]
+theorem EmittedFunctionStartPlacement.existsBoxedExecutionResourcesWithCompCertMemoryLaws :
+    type_of% (@EmittedFunctionStartPlacement.existsWordResources .pointers) :=
+  @EmittedFunctionStartPlacement.existsWordResources .pointers
 
 /--
 Determinism of `emitCode` and checked singleton-statement lowering identifies

@@ -76,17 +76,20 @@ private def runtimeResults (env : Environment) (f : Name) (added : Array Name) :
 
 /-- Keep the theorem links live in Infoview. A computation theorem need not involve LCNF. -/
 private def report (env : Environment) (f : Name) (c : Certified) (used : Array Name)
-    (readback? : Option Name) (direct : Array (String × Name)) (captures : Array Name)
+    (readback? companion? : Option Name) (direct : Array (String × Name)) (captures : Array Name)
     (runtime? : Option RuntimeClaims) :
     MetaM MessageData := do
   let mut lines := #[m!"{f}"]
   let claim := fun (n : Name) => MessageData.ofConst (mkConst n)
   let ir := m!"Level 1 · Optimized Lean → C"
   let source := m!"Level 2 · Lean source → C"
-  lines := lines.push (if c.kind == .refines then m!"{ir}   proved by {claim c.refines}"
-    else m!"{ir}   no separate refinement theorem")
-  if c.kind == .refines then
-    lines := lines ++ (← conditions f c.refines)
+  if let some proof := if c.kind == .refines then some c.refines else companion? then
+    lines := lines.push (if c.fragment == "imports" then
+        m!"{ir}   conditional on imports · {claim proof}"
+      else m!"{ir}   proved by {claim proof}")
+    lines := lines ++ (← conditions f proof)
+  else
+    lines := lines.push m!"{ir}   no separate refinement theorem"
   for (title, name) in direct do
     lines := lines.push m!"  {title}   {claim name}"
     lines := lines ++ (← conditions f name)
@@ -171,7 +174,8 @@ private def supplement {α : Type} (label : Name) (used : Array Name) (empty : �
   let f ← liftCoreM (resolveConst id)
   let saved ← getEnv
   try
-    let (cert, used) ← certifyAudited (← `(certilean $id))
+    let (cert, used) ← Command.withScope (fun s => {s with opts := certified.openCalls.set s.opts true}) <|
+      certifyAudited (← `(certilean $id))
     let env ← getEnv
     let readback? := if cert.fragment == groundConstantFragment then
         staticReadback? env f
@@ -179,19 +183,24 @@ private def supplement {α : Type} (label : Name) (used : Array Name) (empty : �
     let added := addedTheorems saved env
     -- A claim from initialized cells can be principal. The direct claims
     -- are companions of the general refinement in the same namespace.
-    let scope := cert.refines.getPrefix
+    let scope := cert.refines.modifyBase Name.getPrefix
+    -- The computation remains a separate claim. Only a body refinement added
+    -- by this decision can supply its Level 1 theorem.
+    let companion? := if cert.kind == .computes then
+        bodyRefinement? env scope added
+      else none
     let direct := #[
       ("Direct closure applications", scope ++ `refines_direct),
       ("Nested direct closure applications", scope ++ `refines_direct_built)]
     let direct := direct.filter fun (_, name) => added.contains name
-    let used ← includeAxioms used (direct.map Prod.snd)
+    let used ← includeAxioms used (companion?.toArray ++ direct.map Prod.snd)
     let (captures, used) ← supplement (f ++ `certified.closure) used #[] do
       let names ← Capture.generate f cert
       return (names, names)
     let (runtime?, used) ← supplement (f ++ `certified.runs_in) used none do
       let some runs ← runtimeResults env f added | return (none, #[])
       return (some runs, #[runs.caller, runs.worlds])
-    logInfo (← liftTermElabM <| report env f cert used readback? direct captures runtime?)
+    logInfo (← liftTermElabM <| report env f cert used readback? companion? direct captures runtime?)
   catch e =>
     let .error _ reason := e | throw e
     setEnv saved

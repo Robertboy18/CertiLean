@@ -99,4 +99,33 @@ example : distinctNames [.one] [(.bit0 .one, slot), (.bit1 .one, external)] = tr
     distinctNames [] [(.bit1 .one, slot)] = false ∧ distinctNames [.bit1 .one] [] = false := by
   decide +kernel
 
+section
+
+open Lean Compiler.LCNF
+
+/-- The constructor component precedes any hygiene suffix. A generated
+auxiliary constructor shares its key with its ordinary counterpart. -/
+private def generated (base : Name) (scope : MacroScope) : Name :=
+  addMacroScope `Fixture base scope
+
+private def siblings (right : Name) : Bool :=
+  let x : FVarId := ⟨`slot⟩
+  let c : Cases .impure := .mk (generated `Choice 1) ImpureType.object x #[
+    .ctorAlt ⟨generated `Choice.left 1, 0, 1, 0, 0⟩ (.return x),
+    .ctorAlt ⟨right, 1, 1, 0, 0⟩ (.return x)]
+  casesCheck (bodyGlobals (.cases c)) c
+
+example : siblings (generated `Choice.right 1) = true ∧
+    siblings (generated `Choice.right._impl 1) = true ∧
+    constructorTypeKey `Choice.right._impl = `Choice := by
+  decide +kernel
+
+-- Neither the same spelling in a separate expansion nor a different
+-- family in the same expansion shares the table of tags.
+example : siblings (generated `Choice.right 2) = false ∧
+    siblings (generated `Other.right 1) = false := by
+  decide +kernel
+
+end
+
 end CertiLeanTest.Certify.SharedChecks

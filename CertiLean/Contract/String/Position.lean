@@ -78,7 +78,7 @@ theorem stringPositionRead_of_position {op : String → String.Pos.Raw → Strin
     (position : (⟨n⟩ : String.Pos.Raw).IsValid text ∨ text.utf8ByteSize ≤ n)
     (fits : (op text ⟨n⟩).byteIdx < Source.Model.bound) :
     stringPositionRead op text n = some (.long (taggedWord (op text ⟨n⟩).byteIdx)) :=
-  if_pos ⟨position, fits⟩
+  ite_eq_left ⟨position, fits⟩
 
 namespace StringPosition
 

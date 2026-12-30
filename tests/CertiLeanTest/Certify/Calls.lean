@@ -68,6 +68,12 @@ certilean same
 #guard_msgs (drop warning, all) in
 certilean callSame
 
+-- The body checker links the same callee in the same program as the source theorem below.
+example := (callSame.certified.refines : ModuleCallRefines callSame.certified.program
+  ([callSame.certified.input, callSame.certified.callee.CertiLeanTest.Certify.Calls.same.input].map
+    Closing.Input.declaration)
+  callSame.certified.function callSame.certified.declaration callSame.certified.code)
+
 /-- Lean source → C correctness for `same`, by the call-free route. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem same.certified.program runtime same.certified.function)
@@ -260,6 +266,10 @@ def addOne (x : UInt32) : UInt32 := x + 1
 #guard_msgs (drop warning, all) in
 certilean addOne
 
+-- Check the generated call separately from the equation for its source result.
+example := (addOne.certified.refines : CallRefines addOne.certified.program
+  addOne.certified.function addOne.certified.declaration addOne.certified.code)
+
 /-- Lean source → C correctness for `addOne`: the call route takes its call of `lean_uint32_add` by the
 header row `Tactic.Header.UInt32.computes_add`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -280,7 +290,7 @@ def xorBranches (x : UInt32) : UInt32 := x ^^^ (if x == 1 then (if x == 7 then x
 #guard_msgs (drop warning, all) in
 certilean xorBranches
 
-/-- The `refines` certificate of `xorBranches` on the call route: its Clight function computes
+/-- The `computes` certificate of `xorBranches` on the call route: its Clight function computes
 the word of `xorBranches a` from the word of `a`, for every runtime interface, though the C file
 computes `a ^^^ a`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : UInt32) :
@@ -344,7 +354,8 @@ def increment (x : UInt32) : UInt32 := x + 2
 
 /--
 info: Info.increment
-Level 1 · Optimized Lean → C   no separate refinement theorem
+Level 1 · Optimized Lean → C   proved by increment.certified.refines
+  Runtime and scope   EndToEnd.dispatcher
 Level 2 · Lean source → C   proved by increment.certified.total
   Runtime   every runtime interface
   Inputs   scalar

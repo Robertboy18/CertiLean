@@ -558,6 +558,63 @@ theorem boxedArgumentBindingType
     boxedArgumentsBindingType
   simpa [elementTypeEq] using bindingTypeEq
 
+/-- The destination of the generated assignment is the identifier resolved
+from the binder of the parameter, at its corresponding argument index. -/
+theorem boxedArgumentEntry_destinationIdentifier
+    {directContext : Direct.Context}
+    {clightContext : ToClight.Context}
+    {bindingLoweringState initialState finalState : ToClight.State}
+    {generatedLocal :
+      SemanticBridge.GeneratedLocalBindingCertificate clightContext
+        bindingLoweringState (.pointer .leanObjectPointer) "_args"}
+    {entry : Lean.Compiler.LCNF.Param .impure × Nat}
+    {surfaceStatement : Surface.Statement}
+    {destinationIdentifier : Clight.Ident}
+    {indexExpression : Clight.Expr}
+    {elementType : Clight.CType}
+    (lowering :
+      SemanticBridge.BoxedArgumentEntryLowering directContext clightContext
+        entry surfaceStatement initialState finalState
+        (.sequence .skip
+          (.assign
+            (.variable destinationIdentifier elementType)
+            (.dereference
+              (.binary .add
+                (ToClight.decayArray
+                  (ToClight.localExpr generatedLocal.binding))
+                indexExpression
+                (ToClight.pointerType elementType))
+              elementType)))) :
+    clightContext.identifier (Direct.binderName entry.1.binderName) =
+      some destinationIdentifier := by
+  obtain
+    ⟨_parameter, _index, _literalType, _clightLeft, _clightRight,
+      _entryEq, _surfaceEq, emission, statementLowering, _statementEq⟩ :=
+    lowering
+  obtain
+    ⟨parameter, _index, _literalType, loweredDestinationIdentifier,
+      _identifierState, _addedState, _argumentBinding,
+      _loweredIndexExpression, _loweredElementType,
+      entryEq, _surfaceEq, identifierResolution,
+      _destinationInsertion, _argumentResolution, _indexLowering,
+      _elementLowering, _finalStateEq, statementShape⟩ :=
+    SemanticBridge.lower_emitBoxedArgumentEntry_storeShape
+      emission statementLowering
+  have destinationIdentifier_eq :
+      destinationIdentifier = loweredDestinationIdentifier := by
+    have extracted :=
+      congrArg
+        (fun statement =>
+          match statement with
+          | .sequence .skip
+              (.assign (.variable identifier _) _) =>
+              some identifier
+          | _ => none)
+        statementShape
+    exact Option.some.inj extracted
+  rw [destinationIdentifier_eq, entryEq]
+  exact (ToClight.resolveIdentifier_success identifierResolution).1
+
 /--
 The destination of a generated boxed-argument declaration cannot be the
 shared `_args` parameter. The proof recovers the destination's source name
@@ -594,38 +651,9 @@ theorem boxedArgumentEntry_destinationIdentifier_ne
                 (ToClight.pointerType elementType))
               elementType)))) :
     destinationIdentifier ≠ generatedLocal.binding.identifier := by
-  obtain
-    ⟨_parameter, _index, _literalType, _clightLeft, _clightRight,
-      _entryEq, _surfaceEq, emission, statementLowering, _statementEq⟩ :=
-    lowering
-  obtain
-    ⟨parameter, _index, _literalType, loweredDestinationIdentifier,
-      _identifierState, _addedState, _argumentBinding,
-      _loweredIndexExpression, _loweredElementType,
-      _entryEq, _surfaceEq, identifierResolution,
-      _destinationInsertion, _argumentResolution, _indexLowering,
-      _elementLowering, _finalStateEq, statementShape⟩ :=
-    SemanticBridge.lower_emitBoxedArgumentEntry_storeShape
-      emission statementLowering
-  have destinationIdentifier_eq :
-      destinationIdentifier = loweredDestinationIdentifier := by
-    have extracted :=
-      congrArg
-        (fun statement =>
-          match statement with
-          | .sequence .skip
-              (.assign (.variable identifier _) _) =>
-              some identifier
-          | _ => none)
-        statementShape
-    exact Option.some.inj extracted
-  rw [destinationIdentifier_eq]
-  exact
-    ToClight.Context.SourceIdentifiersInjective.identifiers_ne
-      sourceIdentifiersInjective
-      (Direct.binderName_ne_boxedArguments parameter.binderName)
-      (ToClight.resolveIdentifier_success identifierResolution).1
-      argumentIdentifier
+  exact ToClight.Context.SourceIdentifiersInjective.identifiers_ne
+    sourceIdentifiersInjective (Direct.binderName_ne_boxedArguments entry.1.binderName)
+    (boxedArgumentEntry_destinationIdentifier lowering) argumentIdentifier
 
 /--
 The generated index in a lowered boxed-argument declaration evaluates without

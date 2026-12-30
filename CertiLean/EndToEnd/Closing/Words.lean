@@ -67,11 +67,35 @@ noncomputable def wordsCheck (evaluation : Evaluation) : Bool :=
     wordEntries.all fun other =>
       !(entry.1.number == other.1.number) || decide (entry.2 = other.2)
 
-/-- The check at an evaluation with the same definitions, whose identifiers the kernel evaluates
-faster. -/
-theorem wordsCheck_of_evaluation_eq {evaluation other : Evaluation} (same : evaluation = other)
-    (checked : wordsCheck other = true) : wordsCheck evaluation = true :=
-  same ▸ checked
+/-- Only a definition at one of the two reserved numbers needs a body comparison.
+The parallel list provides the previously checked literal form of each identifier. -/
+noncomputable def wordNumbers (numbers : List Nat)
+    (entries : List (Clight.Ident × Clight.GlobDef)) : Bool :=
+  (numbers.zip entries).all fun (n, e) =>
+    wordEntries.all fun other => !(n == other.1.number) || decide (e.2 = other.2)
+
+/-- Projecting the names from the same entries prevents truncation or reordering. -/
+private theorem wordNumbers_eq (entries : List (Clight.Ident × Clight.GlobDef)) :
+    wordNumbers ((entries.map Prod.fst).map Clight.Positive.number) entries =
+      (entries.all fun entry => wordEntries.all fun other =>
+        !(entry.1.number == other.1.number) || decide (entry.2 = other.2)) := by
+  induction entries with
+  | nil => rfl
+  | cons entry rest ih =>
+    unfold wordNumbers at ih ⊢
+    simp only [List.map_cons, List.zip_cons_cons, List.all_cons, ih]
+
+/-- Use the same proved identifier numbers as the global collision check.
+A hit still requires equality of the entire global definition. -/
+theorem wordsCheck_of_numbers (e : Evaluation) (strings definitions : List Nat)
+    (stringNames : (e.lowered.stringGlobals.map Prod.fst).map Clight.Positive.number = strings)
+    (names : (e.lowered.definitions.map Prod.fst).map Clight.Positive.number = definitions)
+    (checked : wordNumbers strings e.lowered.stringGlobals &&
+      wordNumbers definitions e.lowered.definitions) :
+    wordsCheck e = true := by
+  subst strings definitions
+  rw [wordNumbers_eq, wordNumbers_eq] at checked
+  rwa [wordsCheck, List.all_append]
 
 /-- The helpers of CompCert and the inline-closure header have no such name. -/
 private theorem prelude_lacks_words :

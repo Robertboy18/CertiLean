@@ -1178,7 +1178,7 @@ theorem LocatedEntryRelation.countedHeldReuseJoinCountedRecursiveWith
     (fun _ _ => trivial) (fun _ _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
     (fun _ counted => by
       intro address read object lookup
-      rw [CertiLean.Runtime.State.read_write, if_pos rfl] at read
+      rw [CertiLean.Runtime.State.read_write, ite_eq_left rfl] at read
       cases read
       exact counted object lookup)
     extraPreserve @extraSetTag @extraObjectSet extraConstructor extraStore extraJump

@@ -25,9 +25,10 @@ open Lean Elab Command
 The claim still ranges only over reached memories. -/
 elab "certilean_assumed " claim:ident : command => do
   let source ← liftCoreM <| resolveConst claim
-  let ns := source.getPrefix
+  let base := source.eraseMacroScopes
+  let ns := base.getPrefix
   unless ns == ns.getPrefix ++ `certified &&
-      [`refines_reached, `typed_reached].contains (source.replacePrefix ns .anonymous) do
+      [`refines_reached, `typed_reached].contains (base.replacePrefix ns .anonymous) do
     throwErrorAt claim "expected f.certified.refines_reached or f.certified.typed_reached"
   match ← liftTermElabM (Assumed.add? (source.appendAfter "_assumed") source) with
   | .ok (some _) => pure ()

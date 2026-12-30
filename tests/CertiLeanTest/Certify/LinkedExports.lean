@@ -244,8 +244,11 @@ certilean callsNone with_imports
 
 /-! ## What the linker links, and what it leaves behind -/
 
+/-- A forward declaration can name an abbreviation for its function type. -/
+abbrev Transform := Nat → Nat
+
 /-- An extern that a function of its own module implements. -/
-@[extern "test_exports_local"] opaque declaredLocal (n : Nat) : Nat
+@[extern "test_exports_local"] opaque declaredLocal : Transform
 /-- The implementation of `declaredLocal`. -/
 @[export test_exports_local] def implementsLocal (n : Nat) : Nat := n + 3
 /-- Calls `declaredLocal`. -/

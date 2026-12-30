@@ -460,7 +460,7 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
   let heartbeats ← hooks.addTheorem reachedName reachedType value doc
   let claims := #[(reachedName, heartbeats)]
   unless type.getAppFn.constName?.any reachedHeads.contains do return claims
-  let inputE := mkConst (refinesName.getPrefix ++ `input)
+  let inputE := mkConst (refinesName.modifyBase Name.getPrefix ++ `input)
   let foundE := mkApp (mkConst ``Closing.Input.emptyInitialWorld) inputE
   return claims ++ (← Counted.addTrees hooks reachedName foundE ``CountedReachedRuns.allTreeRuns)
 
@@ -486,7 +486,7 @@ def add (hooks : Module.Hooks) (refinesName : Name) (reachedName? : Option Name)
         return #[(refinesName, refines)] ++ (← addReached hooks refinesName reachedName type)
   let some atPrims ← unfoldedArguments? ``CountedDropsModuleCallRefinesAtPrims 9 type
     | throwError "drops: unexpected claim {type}"
-  let countedName := refinesName.getPrefix ++ `counted
+  let countedName := refinesName.modifyBase Name.getPrefix ++ `counted
   let counted ← hooks.addTheorem countedName type proof doc
   let initialType := mkAppN (mkConst initialHead) type.getAppArgs
   let initialValue := mkAppN (mkConst ``CountedDropsModuleCallRefinesAtPrims.initialRuns)

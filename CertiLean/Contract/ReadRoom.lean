@@ -42,7 +42,7 @@ theorem ReleaseReady.keepIncrement {s : State} {xs : List Value} {a : Address}
     by_cases room : r + n < 2^31
     · rw [RefCount.increment_singleThreaded_of_lt room]
       exact .inr (.inr ⟨r+n, rfl, cascades, Nat.le_trans bound (Nat.le_add_right _ _)⟩)
-    · exact .inr (.inl (if_neg room))
+    · exact .inr (.inl (ite_eq_right room))
   · exact ⟨old, by simpa [State.replaceObject, Heap.insert, eq] using found, info⟩
 
 end CertiLean.Runtime

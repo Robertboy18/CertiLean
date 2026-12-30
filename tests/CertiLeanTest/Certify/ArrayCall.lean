@@ -82,9 +82,9 @@ example : CertiLean.EndToEnd.ArrayCallRefines single.certified.program single.ce
   single.certified.refines
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.count.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? count
@@ -95,6 +95,37 @@ ghost. -/
 example : CertiLean.EndToEnd.ArrayCallRefines count.certified.program count.certified.function
     count.certified.declaration count.certified.code :=
   count.certified.refines
+
+open CertiLean.EmitC in
+example (xs : Array Nat) :
+    ObjectMeasure.Returned.Computes count.certified.input ⟨1, [0], rfl, by decide, rfl⟩
+      ((ObjectMeasure.Returned.inspect count.certified.function 0 []).get (by decide +kernel))
+      .array xs.size id Function.injective_id (count xs) :=
+  count.certified.total xs
+
+-- The element count itself fits a tagged word in both cases. At the
+-- second size the pointer array with its header no longer fits LP64.
+example : CertiLean.EmitC.ObjectMeasure.Kind.array.Fits (2 ^ 61 - 4) := by
+  change 24 + 8 * (2 ^ 61 - 4) < 2 ^ 64
+  decide +kernel
+example : ¬ CertiLean.EmitC.ObjectMeasure.Kind.array.Fits (2 ^ 61 - 3) := by
+  change ¬ 24 + 8 * (2 ^ 61 - 3) < 2 ^ 64
+  decide +kernel
+
+-- Two successive getters in an arity-reduced worker.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Lean.Compiler.LCNF.Decl.getArity
+
+example {pu} (d : Lean.Compiler.LCNF.Decl pu) := Lean.Compiler.LCNF.Decl.getArity.certified.total d
+
+-- Only the node constructor can supply the field. The predicate on the
+-- source subtype rules out all the other constructors.
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Lean.SyntaxNode.getNumArgs
+
+example (n : Lean.SyntaxNode) := Lean.SyntaxNode.getNumArgs.certified.total n
 
 -- The claims of the counted route come from a second decision, under `Config.lp64InlineClosure`. The kernel
 -- evaluated the pipeline once for both: the second equation uses the check of the first.

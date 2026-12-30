@@ -45,6 +45,19 @@ theorem Linked.withoutStatics (units : List CellUnit) (fuel : Nat) (r : input.Ob
   obtain ⟨_, _, _, _, ready, _⟩ := init value final nofun runs
   exact (ready noCode).1.sourceWellFormed.heapBelowNext
 
+/-- Direct assignments followed by once cells preserve the bound from the empty heap. -/
+theorem Replay.Bounded.assigned (constants cells : List CellUnit) (fuel : Nat)
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (executed : EvaluatedConstantRuns base program ids decls strings members [] constants cells
+      inits ownMembers ownPointers own after) :
+    (Replay.withoutStatics (constants ++ cells) fuel).Bounded := by
+  intro value final _ runs
+  obtain ⟨mid, first, second⟩ := CellReplay.split (constants := constants) (cells := cells) runs
+  obtain ⟨_, _, _, _, _, _, world, _, init⟩ := executed.2 .witness
+  rw [world.sourceNext_eq_zero] at init
+  obtain ⟨_, _, _, _, _, _, ready, _⟩ := init value mid final nofun first second
+  exact (ready noCode).1.sourceWellFormed.heapBelowNext
+
 /-- Direct assignments may supply values to later once initializers.
 Both executions use the same checked table of source values. -/
 theorem Linked.assigned (constants cells : List CellUnit) (fuel : Nat) (r : input.ObjectColdRead)
@@ -55,11 +68,6 @@ theorem Linked.assigned (constants cells : List CellUnit) (fuel : Nat) (r : inpu
   · change _ ∈ (constants ++ cells).map CellUnit.cell
     rw [List.map_append]
     exact List.mem_append_right _ (executed.1.2.2 List.mem_cons_self)
-  intro value final _ runs
-  obtain ⟨mid, first, second⟩ := CellReplay.split (constants := constants) (cells := cells) runs
-  obtain ⟨_, _, _, _, _, _, world, _, init⟩ := executed.2 .witness
-  rw [world.sourceNext_eq_zero] at init
-  obtain ⟨_, _, _, _, _, _, ready, _⟩ := init value mid final nofun first second
-  exact (ready noCode).1.sourceWellFormed.heapBelowNext
+  exact Replay.Bounded.assigned constants cells fuel executed
 
 end CertiLean.EndToEnd.Cached

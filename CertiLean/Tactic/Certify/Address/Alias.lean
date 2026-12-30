@@ -174,7 +174,7 @@ No termination hypothesis or equality of separately allocated objects is used. -
 theorem Verified.alias {ordinary : List Contract.Entry} {codes : Name → Value}
     {reserved : Block → Prop} {m : Memory.State} {i j : FVarId} {bound : State}
     {rt : MpzGhost → Runtime.Interface}
-    {answer : SourceValue} (v : Verified file member ordinary)
+    {answer : SourceValue} {stores : Bool} (v : Verified file member ordinary stores)
     (shape : Compare member.code i j (decide (a = b)) answer)
     (row : file.stored value ``USize.decEq = none)
     (typed : file.TypedCells value) (closed : file.need.closures = false)

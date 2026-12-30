@@ -95,7 +95,15 @@ this lets a single invocation proof cover every captured environment.
 
 ### How can a caller use a callee’s certificate?
 
-Suppose a Lake action reads file metadata and then extracts the modification
+At Level 1, a checked caller can use a separate contract for each import.
+For instance, a proof of a command-line driver can leave its main action
+as an import. [The provider rule](../CertiLean/Tactic/Certify/OpenCalls/Provided.lean)
+lets you supply one implementation at a time. It discharges the agreement
+obligation for precisely that operation and preserves the other obligations.
+A separately checked function must meet the signature, state and result
+requirements at that call site.
+
+At Level 2, suppose a Lake action reads file metadata and then extracts the modification
 time. An error skips the extraction. The [composition rules](../CertiLean/Source/Claim/Cut.lean)
 split the execution at the first selected state or an earlier return.
 The prefix must terminate on every path. For each reachable outcome, prove

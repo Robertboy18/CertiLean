@@ -111,6 +111,12 @@ example (digits : Runtime.DigitTable) (rt : Concrete.Runtime.Interface) :
 #assert_axioms total total_warm cached_readback total_after_cells stored.cached_ready
 end
 
+-- Successful decoding uniquely identifies the payload at either platform width.
+example (read : Path → Decoder Nat) (p : Path) (v : View) (a : USize) :
+    (usize read p).run v = some a ↔
+      (read p).run v = some a.toNat ∧ USize.ofNat a.toNat = a := by
+  rw [usize_run, convert_eq]
+
 section
 open Array.back._auto_1.certified
 
@@ -121,7 +127,7 @@ example (gives : Source.Model.ForeignAnswers) :
 
 -- Construct a warm caller without assuming a successful C initializer.
 example (gives : Source.Model.ForeignAnswers) : ∃ m, Warm (cached_replay gives) cached_read m :=
-  (cached_readback gives).inhabited
+  Readback.inhabited (cached_readback gives)
 
 #assert_axioms total total_warm cached_readback total_after_cells stored.cached_ready
 end
@@ -180,6 +186,74 @@ example (rt : Runtime.Interface) : TotalCorrect
       System.Uri.UriEscape.rfc3986ReservedChars.certified.input.program rt)
     (fun _ => System.Uri.UriEscape.rfc3986ReservedChars) :=
   System.Uri.UriEscape.rfc3986ReservedChars.certified.total rt
+
+section
+-- A direct assignment can point to an object which itself holds a scalar array.
+run_cmd do
+  let c ← certifyCommand (← `(certilean ByteArray.instInhabitedIterator)) (some Once.maxDeclarations)
+  unless c.total? == some (``ByteArray.instInhabitedIterator ++ `certified.total) do
+    throwError "missing getter proof"
+
+open ByteArray.instInhabitedIterator.certified renaming input → getterInput
+open ByteArray.instInhabitedIterator.certified (total cached_replay)
+
+example (gives : Source.Model.ForeignAnswers) (rt : Concrete.Runtime.Interface)
+    (placed : ∃ m, Assigned.Warm getterInput `ByteArray.instInhabitedIterator.default
+      "l_ByteArray_instInhabitedIterator_default" (cached_replay gives) m) :
+    TotalCorrect (clightMemorySystem getterInput.program rt getterInput.function)
+      (Assigned.inputs getterInput rt `ByteArray.instInhabitedIterator.default
+        "l_ByteArray_instInhabitedIterator_default" (cached_replay gives) placed)
+      (((wrap Inhabited.mk (onTag 0 false
+        (withField (withField (build ByteArray.Iterator.mk) 0 byteArray) 1 nat)
+        (noTag ByteArray.Iterator)) []).result dispatcherIds).outputs getterInput.program rt)
+      (fun _ => ByteArray.instInhabitedIterator) := total gives rt
+
+-- The same bytes have distinct readings at the two element widths. A width
+-- mismatch fails even when the length is a multiple of both widths.
+private def scalars (h : CertiLean.Runtime.Header) (width : Nat) (bs : List UInt8) : View :=
+  arrayView { CertiLean.Runtime.State.empty with
+    heap := fun _ => some ⟨h, .scalarArray width (bs.length / width) (bs.length / width) bs⟩
+    next := 1 } (.heap 0)
+
+example (h : CertiLean.Runtime.Header) (bs : List UInt8) :
+    (byteArray []).run (scalars h 1 bs) = some ⟨bs.toArray⟩ := rfl
+
+example (h : CertiLean.Runtime.Header) :
+    (floatArray []).run (scalars h 8 [66, 0, 0, 0, 0, 0, 248, 127]) =
+      some ⟨#[Float.ofBits 0x7ff8000000000042]⟩ := rfl
+
+example (h : CertiLean.Runtime.Header) (bs : List UInt8) :
+    (byteArray []).run (scalars h 8 bs) = none ∧
+    (floatArray []).run (scalars h 1 bs) = none := ⟨rfl, rfl⟩
+
+open CertiLean.Source.Model in
+example (v : View) (p : Path) (i : Int) (small : IntSmall i) :
+    (immediate intOfPayload intPayload p).run v = some i ↔
+      (nat p).run v = some (intPayload i) := by
+  rw [immediate, convert_eq, and_iff_left (intOfPayload_intPayload small)]
+
+-- A packed field may straddle word boundaries. Truncation must not
+-- supply zeroes for missing bytes.
+example : (packed 0 7 2 []).run (groundView (.constructor 0 [] [2 ^ 56, 3])) =
+    some 769 := rfl
+example : (packed 0 7 2 []).run (groundView (.constructor 0 [] [2 ^ 56])) = none := rfl
+
+-- A temporary can be freed before publication. A live root can have
+-- spare capacity. Neither the gap nor an undersized buffer can be read.
+private def sparseText (cap : Nat) : CertiLean.Runtime.State :=
+  { CertiLean.Runtime.State.empty with
+    heap := fun i => if i = 1 then
+        some ((Source.Model.stringObject "x" cap).withReferences .uncounted)
+      else none
+    next := 2 }
+
+example : Graph.rooted true (sparseText 8) 1 = true ∧
+    Graph.rooted true (sparseText 8) 0 = false ∧
+    Graph.rooted true (sparseText 1) 1 = false ∧
+    Graph.check (sparseText 8) = false := by decide
+
+#assert_axioms total
+end
 
 #assert_axioms prefix CertiLean.EndToEnd.Cached
 

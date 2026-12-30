@@ -59,6 +59,9 @@ inductive ForeignParam where
   | sent (shape : Shape)
   /-- A borrowed task. The function reads whether the task has its value. -/
   | task
+  /-- A borrowed recursive value. Each constructor has an object count and a byte count.
+  A read supplies the finite shape of the actual tree, at arbitrary depth. -/
+  | borrowedData (layouts : List (Nat × Nat))
 
 namespace ForeignParam
 
@@ -109,6 +112,16 @@ def readsTask : ForeignParam → Bool
 /-- Some part of the shape that the function reads at the parameter has the property `p`. -/
 def any (p : Shape → Bool) : ForeignParam → Bool
   | .borrowed shape | .owned shape | .sent shape => shape.any p
+  | .borrowedData _ => true
+  | _ => false
+
+/-- Check a recursive root against its compiled layout. A constructor with no
+fields is an immediate, even in an inductive type with other constructors.
+The answer relation can restrict the trees accepted beneath this root. -/
+def hasLayout (layouts : List (Nat × Nat)) : Answer → Bool
+  | .tagged tag => layouts[tag]? == some (0, 0)
+  | .node tag children area => (!children.isEmpty || !area.isEmpty) &&
+      layouts[tag]? == some (children.length, area.length)
   | _ => false
 
 /-- The answer may share the argument, a string. -/
@@ -138,6 +151,8 @@ def Reads (s : State) : ForeignParam → Value → Answer → Prop
   | .erased, _, _ => False
   | .scalar kind count, v, x => ∃ n < count, v = .scalar (kind.of n) ∧ x = .scalar (kind.of n)
   | .borrowed shape, v, x | .owned shape, v, x => shape.Has [] x ∧ x.At s v
+  | .borrowedData layouts, v, x => hasLayout layouts x = true ∧
+      (∃ shape : Shape, shape.Has [] x) ∧ x.At s v
   | .handle shared, v, x => ∃ a o cls data, v = .heap a ∧ s.heap a = some o ∧
       o.header.tag = SpecialTag.external.encode ∧ o.payload = .external cls data ∧
       x = .external cls shared

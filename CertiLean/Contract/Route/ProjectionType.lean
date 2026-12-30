@@ -24,12 +24,13 @@ open Lean Elab Term
 predicates. This keeps every other binder and its dependencies unchanged. -/
 scoped elab "in_place_type% " rule:ident : term => do
   let decl ← getConstInfo (← realizeGlobalConstNoOverloadWithInfo rule)
-  let .forallE _ (.const ``Bool _) body _ := decl.type
+  let .forallE _ (.const ``DeleteReads _) body _ := decl.type
     | throwError "{rule} must start with the field-read switch"
-  return (body.instantiate1 (mkConst ``false)).replace fun e =>
+  let mode := mkApp (mkConst ``DeleteReads.fields) (mkConst ``false)
+  return (body.instantiate1 mode).replace fun e =>
     match e with
-    | .app (.const ``InPlaceAtWith _) (.const ``false _) => some (mkConst ``InPlaceAt)
-    | .app (.const ``declsInPlaceWith _) (.const ``false _) => some (mkConst ``declsInPlace)
+    | .app (.const ``InPlaceAtWith _) arg => if arg == mode then some (mkConst ``InPlaceAt) else none
+    | .app (.const ``declsInPlaceWith _) arg => if arg == mode then some (mkConst ``declsInPlace) else none
     | _ => none
 
 end CertiLean.Runtime.InPlaceAt

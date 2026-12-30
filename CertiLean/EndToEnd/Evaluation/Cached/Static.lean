@@ -26,14 +26,20 @@ def groundFollow (root : GroundValue) : Path → Option GroundValue
     | .element i, .array entries => entries[i]?
     | _, _ => none
 
-/-- Ground constructor scalars are little-endian words. The flag reader
-uses only the low byte of the first word after all object fields. -/
+/-- Ground constructors store native-size fields and packed bytes in a
+single little-endian word vector immediately following the object slots. -/
 def groundView (root : GroundValue) : View := fun path read => do
   match read, ← groundFollow root path with
   | .head, .boxed i => if i < 2 ^ 63 then some (.tagged i) else none
   | .head, .constructor tag .. => some (.ctor tag)
   | .text, .string s => some (.text s)
   | .size, .array xs => some (.size xs.length)
+  | .word n i, .constructor _ fields ws =>
+    if n = fields.length then ws[i]?.map .scalar else none
+  | .byte n i, .constructor _ fields ws =>
+    if fields.length > n then return ← none
+    let word ← ws[n - fields.length + i / 8]?
+    some (.scalar (word / (256 ^ (i % 8)) % 256))
   | .flag n, .constructor _ fields (w :: _) =>
     if n == fields.length then boolean (w % 256) else none
   | _, _ => none
@@ -45,6 +51,12 @@ def readArray {A : Type} (read : Path → Decoder A) (p : Path) : Decoder (Array
 
 /-- A constructor before its fields have been read. -/
 def build {A : Type} (value : A) (_ : Path) : Decoder A := pure value
+
+/-- Feed a scalar reader the address of the enclosing constructor. Its
+layout gives the byte offset within that constructor. -/
+def withScalar {A B : Type} (ctor : Path → Decoder (A → B))
+    (read : Path → Decoder A) (p : Path) : Decoder B := do
+  pure ((← ctor p) (← read p))
 
 /-- Feed one field to the constructor, observing it at its object slot. -/
 def withField {A B : Type} (ctor : Path → Decoder (A → B)) (slot : Nat)

@@ -20,7 +20,7 @@ public import CertiLean.Tactic.Certify.Streams.Programs
 public import CertiLean.Tactic.Certify.Directory.Codes
 public import CertiLean.Tactic.Certify.Debug.Endpoint
 public import CertiLean.Tactic.Certify.Sharing.Graphs
-public import CertiLean.Tactic.Certify.Debug.PrintMerge
+public import CertiLean.Tactic.Certify.Debug.PrintReached
 public import CertiLean.Tactic.Certify.Report.Template
 
 /-!
@@ -75,11 +75,15 @@ def closureRunForms : List (Name × RunsCovered) := [
   (``Debug.ProgramRuns, .all),
   -- The factory and wrapper calls share a callback map.
   (``Sharing.Runs, .all),
+  (``Sharing.ReachedRuns, .all),
   (``Sharing.Methods, .all),
   (``Sharing.ExtendedRuns, .all),
   (``Debug.Print.LinkedAt, .all),
   (``Debug.Print.ProgramRuns, .all),
   (``Debug.Print.MergedRuns, .all),
+  (``Debug.Print.ReachedAt, .all),
+  (``Debug.Print.ReachedRuns, .all),
+  (``Debug.Print.MergedReached, .all),
   (``StdStream.GraphCalls, .all),
   (``StdStream.ProgramRuns, .all),
   (``StdStream.ProgramGraphs, .all),
@@ -520,7 +524,9 @@ def ClosureRuns.limit (runs : ClosureRuns) : String :=
     "at each finite nesting depth, preserving the contents and write permissions required by \
       PersistentRef.Slots at every full persistent reference in the resulting state"
   else if runs.hypotheses.any fun name =>
-      [``Debug.Print.LinkedAt, ``Debug.Print.ProgramRuns, ``Debug.Print.MergedRuns].contains name then
+      [``Debug.Print.LinkedAt, ``Debug.Print.ProgramRuns, ``Debug.Print.MergedRuns,
+       ``Debug.Print.ReachedAt, ``Debug.Print.ReachedRuns, ``Debug.Print.MergedReached].contains
+       name then
     "for conversions and continuations " ++ closureRunLimit ++
       ". The stderr method uses the chosen finite depth, decreasing at each nested application"
   else if !runs.hypotheses.isEmpty && runs.hypotheses.all fun name =>

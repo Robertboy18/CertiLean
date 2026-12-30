@@ -19,6 +19,7 @@ import lzma
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 from model import FIELDS, WORLDS, DETAILS
@@ -65,10 +66,51 @@ def sentence(text):
     return text if len(text) <= 320 else text[:319] + "…"
 
 
-def describe(module, function, where, callbacks, retry):
+def companion(function):
+    """Keep the independent body theorem and its own obligations, never a name heuristic."""
+    name = function.get("bodyRefinement")
+    if not name:
+        return {}
+    if function.get("status") != "certified" or function.get("certificate") != "computes":
+        raise ValueError(f"{name}: unexpected companion proof")
+    claims = [c for c in function.get("listedClaims", []) if c["theorem"] == name]
+    if len(claims) != 1:
+        raise ValueError(f"{name}: missing or ambiguous companion statement")
+    return claims[0]
+
+
+# Standard math functions in the C backend. Look up exact symbol names.
+MATH = {base + suffix for suffix in ("", "f") for base in (
+    "acos", "acosh", "asin", "asinh", "atan", "atan2", "atanh", "cbrt", "ceil", "cos", "cosh", "exp",
+    "exp2", "fabs", "floor", "fma", "log", "log10", "log2", "pow", "round", "sin", "sinh", "sqrt", "tan", "tanh")}
+
+
+def providers():
+    """Use the certificate linker's actual type and ownership checks in this toolchain."""
+    script = Path(__file__).with_name("Providers.lean")
+    rows = json.loads(subprocess.check_output(["lean", str(script)], cwd=ROOT))
+    index = {(r["module"], r["name"], r["symbol"]): r for r in rows}
+    if len(rows) != len(index):
+        raise ValueError("Ambiguous export inventory")
+    return index
+
+
+def boundary(symbol, match):
+    """Describe where to look for a body. Never transfer a proof from another declaration."""
+    if match is None:
+        return {"boundary": "math" if symbol in MATH else "foreign"}
+    if "rejected" in match:
+        return {"boundary": "mismatch", "providerError": " ".join(match["rejected"].split())}
+    return {"boundary": "forwarder" if match["forwarded"] else "export",
+            "provider": match["provider"], "providerModule": match["providerModule"]}
+
+
+def describe(module, function, where, callbacks, retry, exports=None):
     """Include the selected statement, proof levels and input restrictions independently."""
     name = function["name"]
     grade = classify(function)
+    body = companion(function)
+    header = function.get("headerRow") or {}
     certified = function["status"] == "certified"
     source = function.get("total") or ""
     scope = function.get("level3Scope") or {}
@@ -85,8 +127,10 @@ def describe(module, function, where, callbacks, retry):
     world = function.get("worlds") or {}
     callback = callbacks.kind_of(callbacks.entries[module, name])[0] if not retry else ""
     calls = sorted({where[c] for c in (function.get("otherModuleCalls") or []) if where.get(c, module) != module})
+    symbol = function.get("externSymbol") or header.get("symbol", "")
+    target = boundary(symbol, (exports or {}).get((module, name, symbol))) if symbol and grade == "red" else {}
     return {
-        "module": module, "name": name, "proof": proof, "now": grade, "source": "1" if source else "",
+        **target, "module": module, "name": name, "proof": proof, "now": grade, "source": "1" if source else "",
         "equation": "", "memory": "1" if function.get("otherMemoryPremises") else "",
         "assumptions": pack(function.get("assumptions")), "premises": pack(function.get("premises")),
         "blockers": pack(sorted({b["class"] for b in (function.get("blockers") or [])})),
@@ -97,7 +141,12 @@ def describe(module, function, where, callbacks, retry):
         "output": scope.get("output", ""), "domains": pack(function.get("domains")),
         "fragment": function.get("fragment", ""), "theorem": function.get("reported", ""),
         "sourceTheorem": source, "totalReason": sentence(function.get("totalReason")),
-        "retry": "1" if retry else "", "header": "1" if function.get("headerRow") else "",
+        "retry": "1" if retry else "", "header": "1" if header else "",
+        "externSymbol": symbol,
+        "bodyRefinement": body.get("theorem", ""), "bodyScope": body.get("scope", ""),
+        "bodyPremises": pack(body.get("premises", []) + body.get("assumptions", [])
+                             + body.get("initializersRun", []) + ([body["claim"]] if body.get("claim") else [])),
+        "bodyDomains": pack(body.get("domains")),
     }
 
 
@@ -128,7 +177,7 @@ def archive(directory, module, data):
     return hashlib.sha256(data).hexdigest()
 
 
-def export(directory, out, installed, version, workers=1, retries=None, members=()):
+def export(directory, out, installed, version, workers=1, retries=None, members=(), exports=None):
     """Fail closed if any installed module is missing. Publish a manifest last."""
     modules = sorted(set(installed))
     files = {p.stem: p for p in directory.glob("*.json")}
@@ -166,7 +215,8 @@ def export(directory, out, installed, version, workers=1, retries=None, members=
                 if row["status"] == "certified" and base[name]["status"] != "certified":
                     upgrades[name] = row
             meta["retry"] = archive(out / "retries", module, raw)
-        entries = [describe(module, upgrades.get(r["name"], r), where, callbacks, r["name"] in upgrades) for r in rows]
+        entries = [describe(module, upgrades.get(r["name"], r), where, callbacks, r["name"] in upgrades, exports)
+                   for r in rows]
         return module, meta, entries
 
     table = out / "census.tsv"
@@ -180,9 +230,10 @@ def export(directory, out, installed, version, workers=1, retries=None, members=
         for module, meta, entries in pool.map(collect, modules):
             inventory[module] = meta
             for row in entries:
-                if row["domains"]:
-                    entries = json.loads(row["domains"])
-                    row["domains"] = pack([domains.setdefault(v, f"d{len(domains)}") for v in entries])
+                for field in ("domains", "bodyDomains"):
+                    if row[field]:
+                        constraints = json.loads(row[field])
+                        row[field] = pack([domains.setdefault(v, f"d{len(domains)}") for v in constraints])
                 writer.writerow(row)
     manifest = {"commit": commit, "lean": version, "modules": inventory, "domains": {v: k for k, v in domains.items()},
                 "sha256": hashlib.sha256(table.read_bytes()).hexdigest()}
@@ -200,7 +251,7 @@ def main():
     args = parser.parse_args()
     version = (ROOT / "lean-toolchain").read_text().strip().split(":v")[-1]
     manifest = export(args.reports, args.out, toolchain_modules(os.environ, None), version,
-                      args.workers, args.retries, args.members)
+                      args.workers, args.retries, args.members, providers())
     print(f"{len(manifest['modules'])} modules, {sum(f['names'] for f in manifest['modules'].values())} names")
 
 

@@ -1,41 +1,33 @@
 # Lean toolchain coverage
 
-<!-- census -->
+[Coverage by library](https://robertboy18.github.io/CertiLean/progress.html) · [Full table](https://github.com/Robertboy18/CertiLean/blob/gh-pages/coverage/report.md) · [External calls](https://robertboy18.github.io/CertiLean/externals.html) · [Search](https://robertboy18.github.io/CertiLean/search.html)
 
-**[Lean 4.37.0 toolchain coverage](https://robertboy18.github.io/CertiLean/progress.html)**
+[![Coverage of optimized Lean bodies, Lean source proofs and external calls](https://robertboy18.github.io/CertiLean/assets/levels.svg)](https://robertboy18.github.io/CertiLean/progress.html)
 
-| Proof | What Lean checks | Where to look |
-| --- | --- | --- |
-| Level 1 · Optimized Lean → C | The C model can match each terminating optimized run. | The `refines` result or a theorem about a static value. |
-| Level 2 · Lean source → C | Every execution on a represented input terminates and returns the Lean result. | [Source proofs](https://robertboy18.github.io/CertiLean/source.html) |
-| Level 3 · Lean source → assembly | The assembly model returns the Lean result for the compiled entry. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
+## What the counts mean
 
-Across all installed modules, **76.95%** of compilation targets have a proof. **55.98%** are green. Green allows explicit conditions on memory, inputs, callbacks and runtime behavior. The proof levels overlap. [See the counts and conditions](https://robertboy18.github.io/CertiLean/progress.html).
+We check the installed modules of Init, Std, Lean, Lake and the standalone tools.
+A Lean body has optimized code for the compiler to translate. An external declaration
+names an implementation supplied elsewhere. The overall count includes both.
+Declarations without separate code remain searchable.
 
-| Library | Modules | Entries | With a proof | Level 1 | Level 2 | Green | Blocked |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Init | 678 | 7,927 | 7,668 | 7,354 | 1,467 | 7,668 | 259 |
-| Std | 504 | 7,411 | 7,309 | 7,154 | 1,277 | 7,300 | 102 |
-| Lean | 1,302 | 34,050 | 22,514 | 22,355 | 1,786 | 12,907 | 11,536 |
-| Lake | 166 | 4,121 | 3,709 | 3,685 | 405 | 2,093 | 412 |
-| Tools | 7 | 86 | 41 | 41 | 4 | 33 | 45 |
-| All | 2,657 | 53,595 | 41,241 | 40,589 | 4,939 | 30,001 | 12,354 |
+| Proof | What Lean checks |
+| --- | --- |
+| Level 1 · Optimized Lean → C | The C model can match each terminating optimized run, or the theorem establishes the compiled value of a constant. |
+| Level 2 · Lean source → C | On represented inputs, the modeled C terminates and every result agrees with the definition. |
+| Level 3 · Lean source → assembly | The assembly model returns the Lean result for the compiled entry. |
 
-Each module comes from the installed toolchain. Tools includes the standalone drivers and exporters. Each entry has a compilation target. The two proof columns overlap. 652 source proofs go directly to C. Of the 4,939 source proofs, 2,187 apply at every runtime interface. The others name a runtime in their statements.
+The levels overlap. A function can have both a refinement and a source theorem.
+The table gives their counts separately. It also lists how many source proofs work at
+every runtime interface and how many name a particular runtime.
 
-The reports also list 16,622 names with no separate code to check. They are searchable and excluded from the entry counts.
+A caller proof can require each imported operation to match its contract. Such a
+proof covers the caller. The external implementation needs separate evidence.
+The [full table](https://github.com/Robertboy18/CertiLean/blob/gh-pages/coverage/report.md) distinguishes these conditional proofs from
+green results and reports the memory and callback conditions on green results.
 
-| Verdict | Entries | What it requires |
-| --- | ---: | --- |
-| Green | 30,001 | The conditions of the reported theorem |
-| Initializers | 33 | Initialization must finish |
-| Assumed | 9 | One or more registered assumptions |
-| Conditional | 11,198 | Additional premises or an unclassified claim |
-| Blocked | 12,354 | A proof is missing |
+![Green claims, with Lean source proofs shown separately within each area](https://robertboy18.github.io/CertiLean/assets/coverage.svg)
 
-Among green results, 19,038 have extra memory conditions and 8,057 require caller-supplied callbacks to run correctly. Both apply to 7,960. Neither flag appears on 10,866. Check input domains and runtime requirements separately.
-
-<!-- /census -->
 
 ### Level 3 coverage
 
@@ -49,8 +41,6 @@ For each checked call, `computes` gives the assembly result for those arguments.
 The accompanying `every` theorem covers other represented arguments if compilation
 of their entry program succeeds. The [bubble sort comparison](../packages/Asm/CertiLeanAsm/Witness/Comparison.lean)
 also proves that compilation succeeds for every pair of inputs.
-
-![Green claims, with Lean source proofs shown separately within each area](figures/coverage.svg)
 
 [Browse Lean source → C proofs](https://robertboy18.github.io/CertiLean/source.html) · [Look up any name](https://robertboy18.github.io/CertiLean/names/A.html) · [Recount the table](#recount-the-results)
 
@@ -83,9 +73,12 @@ a caller's allocation. Use the reached-memory theorem when you need that case.
 
 The [module inventory](https://robertboy18.github.io/CertiLean/inventory.json)
 comes from the installed Lean libraries. A module with no reported functions
-still counts as a module. A declaration with no impure LCNF body and no
-supported header entry has no separate code to certify in its module. Look up
-[these names](https://robertboy18.github.io/CertiLean/never.html) separately.
+still counts as a module. Lean can emit a self-contained body, call an external
+symbol or erase a declaration. We count bodies and external operations separately.
+[Declarations with no compilation target](https://robertboy18.github.io/CertiLean/never.html)
+include erased declarations. [External calls awaiting proofs](https://robertboy18.github.io/CertiLean/externals.html)
+remain in the totals. A matching Lean export has its own entry. Sharing a C name
+alone cannot transfer that proof to the external declaration.
 
 When the compiler replaces a function, a theorem about the replacement
 checks the code that runs. Relating it to the public definition still needs
@@ -104,10 +97,16 @@ The principal theorem determines the verdict. The JSON field `reported` names it
 `assumptions` and `level1Scope` are about it. The JSON field `listedClaims` gives
 other theorems and their own premises. For instance, a counted function may have
 a second claim about a [held heap](TRUST.md#what-a-held-heap-guarantees).
-A second theorem adds no row to the census. The role `unlinked` marks a claim about the C code
+A second theorem adds no row to the table. An entry with a direct computation
+proof can also have a Level 1 proof under `bodyRefinement`. Read the companion
+theorem’s own scope and premises in `listedClaims`. The role `unlinked` marks a claim about the C code
 of the function without the bodies of the functions of other modules. It stays beside the claims
 with these bodies when those need more of the caller.
 
+- When `fragment` is `imports`, CertiLean checked the caller against the exact
+  C symbols and signatures of the operations it uses. The theorem holds for
+  every choice of implementations satisfying [the import contracts](TRUST.md#proofs-of-callers).
+  It leaves a proof obligation for each outstanding operation.
 - Check `level1Scope` for the runtime and `premises` for what the caller must supply.
   A theorem about a run from a reached heap can have a different scope from one
   about an arbitrary heap.
@@ -238,9 +237,13 @@ checks the name digest and partition before it joins parts of a module.
 
 ```sh
 lake build CertiLean CertiLeanCertify certify
-lake env python3 scripts/run_census.py --toolchain reports
+lake env python3 scripts/run_census.py --toolchain reports -- --timings
 lake env python3 scripts/site/reports.py reports --out coverage
 ```
+
+For a repeat run, give the [driver the saved reports](GUIDE.md#reuse-a-search-order).
+The checker repeats the kernel checks. Use the same partitions and limits when
+comparing two revisions.
 
 The [table builder](../scripts/site/reports.py) requires every module and a
 single revision. It rejects unjoined shards and filtered reports. A successful

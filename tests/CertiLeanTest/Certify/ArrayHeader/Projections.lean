@@ -45,9 +45,9 @@ info: array: the array route at the inline-closure header states no total; Certi
 certilean? Cursor.curr
 
 /--
-info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
 ---
-info: array: the array route at the inline-closure header states no total; CertiLeanTest.Certify.ArrayHeader.Table.width.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.HeaderArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+info: array: a total over generated runtime with selected MPZ contract outcomes
 -/
 #guard_msgs (drop warning, all) in
 certilean? Table.width
@@ -58,5 +58,13 @@ header. -/
 example : CertiLean.EndToEnd.HeaderArrayCallRefines Table.width.certified.program
     Table.width.certified.function Table.width.certified.declaration Table.width.certified.code :=
   Table.width.certified.refines
+
+open CertiLean.EmitC in
+/-- The result measures the slots, independently of the first field. -/
+example (t : Table) :
+    ObjectMeasure.Returned.Computes Table.width.certified.input ⟨1, [0], rfl, by decide, rfl⟩
+      ((ObjectMeasure.Returned.inspect Table.width.certified.function 0 [1]).get (by decide +kernel))
+      .array t.slots.size id Function.injective_id t.width :=
+  Table.width.certified.total t
 
 end CertiLeanTest.Certify.ArrayHeader

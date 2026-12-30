@@ -128,7 +128,7 @@ variable {input : Input}
 calls of certified functions use this same result at strictly smaller depth.
 The proof of each application covers all intermediate returned closures
 and every allocation, without decreasing the nesting depth. -/
-theorem routeDirectModuleCallRefines
+theorem routeDirectModuleCallRefinesStores (stores : Bool)
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
@@ -136,7 +136,7 @@ theorem routeDirectModuleCallRefines
     {need : RouteConfig} (tied : (need.drops || need.closures) = true)
     {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
+    (tables : externs.on = true → StoreTables stores externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -221,15 +221,12 @@ theorem routeDirectModuleCallRefines
       directDepthRuntime_of_lift (program := input.program) (holds := IsScalarRuntimeLayer.Includes)
         (fun added h => h.lift added) (isScalar ghost) bound (below + 1)
     have externsReady := fun (on : externs.on = true) =>
-      ExternsUnit.mk (need := need)
-        (fun ghost => directDepthRuntime_of_lift (program := input.program)
-          (holds := fun rt => ContractLayer.IncludesOf (routeTableEntries externs.gives) rt ghost)
-          (fun added h => h.lift added) ((tables on).contracts ghost) bound (below + 1))
-        (fun ghost => directDepthRuntime_of_lift (program := input.program)
-          (holds := fun rt => ContractLayer.IncludesOf tableRunEntries rt ghost)
-          (fun added h => h.lift added) ((tables on).arrays ghost) bound (below + 1))
-        (tables on).defined (tables on).outside
-    exact routeWarmModuleCallRefinesAt (codes := codes) scalars
+      StoreTables.lift (extended := directRouteBase input.program base bound (below + 1))
+        (tables on) fun entries includes ghost =>
+          directDepthRuntime_of_lift (program := input.program)
+            (holds := fun rt => ContractLayer.IncludesOf entries rt ghost)
+            (fun added h => h.lift added) (includes ghost) bound (below + 1)
+    exact routeWarmModuleCallRefinesAtStores stores (codes := codes) scalars
       (projectionIds := projectionIds) (need := need) externsReady notExtern nodups recorded
       entries inPlace (map.direct bound (below + 1))
       value (fun _ found => tablesStored_of_static found)
@@ -266,6 +263,16 @@ theorem routeDirectModuleCallRefines
           (directCalls_results (foreign below le).objects) pointersAt
           (.directContext callee (same ▸ symbols)) bound)
       declared isBody (function := fn) found
+
+@[inherit_doc routeDirectModuleCallRefinesStores]
+theorem routeDirectModuleCallRefines :
+    type_of% (@routeDirectModuleCallRefinesStores input false) :=
+  @routeDirectModuleCallRefinesStores input false
+
+/-- The direct application theorem with the checked store contract. -/
+theorem routeCheckedDirectModuleCallRefines :
+    type_of% (@routeDirectModuleCallRefinesStores input true) :=
+  @routeDirectModuleCallRefinesStores input true
 
 end Closing.Input
 

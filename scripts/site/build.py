@@ -28,7 +28,7 @@ import layout
 import snapshot
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
-from model import (LIBRARIES, inventory, CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, EQUATIONS, SHORT, WHY, Census,
+from model import (BOUNDARIES, LIBRARIES, inventory, CATEGORIES, COLUMNS, COLUMN_TITLES, LONG, NEVER, EQUATIONS, SHORT, WHY, Census,
                    area, document, lean_version, premise_name, read_rows, source_facts)
 
 
@@ -89,6 +89,7 @@ class Build:
         counts = Counter(r.name for r in rows)
         self.ambiguous = {n for n in counts if counts[n] > 1}
         self.names = {r.name: r for r in rows if r.name not in self.ambiguous}
+        self.targets = {(r.module, r.name): r for r in rows}
         self.known = {}
         self.pages = {}
 
@@ -219,7 +220,12 @@ class Build:
                 f'tabindex="0">{svg}</div></figure>')
 
     def index(self):
-        blocks = {}
+        facts = self.census.facts
+        bodies = facts["lib:All:bodies"]
+        covered = (bodies and bodies == facts["lib:All:optimized"] and not facts["unmeasured"])
+        scope = "every Lean body" if covered else (
+            f'{self.site.num("lib:All:optimized")} of {self.site.num("lib:All:bodies")} Lean bodies')
+        blocks = {"bodies": scope}
         for name in ("goals", "replacement", "timing", "paired"):
             svg = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
             blocks[name] = self.plot(name, svg)
@@ -252,10 +258,14 @@ class Build:
                 f'<p class="page-sub">Which compiler passes does each proof cover? Follow the arrows from source to target in each diagram.</p>\n{html}')
         self.add("compare.html", "Comparison", body)
 
-    def libraries(self):
-        """A single denominator per library. Proof columns can overlap."""
-        labels = ("Library", "Modules", "Entries", "Certified", "Level 1 · optimized", "Level 2 · source", "Green", "Blocked")
-        keys = ("modules", "names", "certificates", "refines", "source", "green", "red")
+    def libraries(self, *, entries=False):
+        """Display levels over all entries or separate Lean bodies from external calls."""
+        if entries:
+            labels = ("Library", "Lean bodies", "Level 1 proofs", "Require imports", "External symbols", "With proofs")
+            keys = ("bodies", "optimized", "imports", "externals", "implemented")
+        else:
+            labels = ("Library", "Modules", "Entries", "Certified", "Level 1 · optimized", "Level 2 · source", "Green", "Blocked")
+            keys = ("modules", "names", "certificates", "refines", "source", "green", "red")
         rows = []
         for name in (*LIBRARIES, "All"):
             cells = "".join(f'<td class="num">{self.site.num(f"lib:{name}:{k}")}</td>' for k in keys)
@@ -281,6 +291,15 @@ class Build:
                  '<p>Each entry has a compilation target. Certified counts entries with a checked theorem, '
                  'including proofs with open premises. Green allows documented input, memory, runtime and '
                  'callback conditions. Blocked means the checker could not produce a certificate.</p>',
+                 '<h2 id="targets">What did the compiler emit?</h2>',
+                 f'<p>Level 1 covers {n("lib:All:optimized")} of {n("lib:All:bodies")} Lean bodies. '
+                 f'For {n("lib:All:imports")} of those proofs, the caller is checked separately. '
+                 'Each imported operation still needs a proof that it implements the stated contract. '
+                 'These results count as conditional.</p>', self.libraries(entries=True),
+                 '<p>The compiler can also call an external symbol directly. Its implementation lives '
+                 'in a C header or a linked library. We track proofs about those operations separately '
+                 'and keep unresolved symbols in the overall count. '
+                 '<a href="externals.html">See each unresolved call and its implementation</a>.</p>',
                  '<p>The proof columns overlap. A function can have both proofs, or a source proof that '
                  'goes directly to C. A certificate about compilation does not establish that a tactic '
                  'solves every goal or that Lake chose the right files to rebuild.</p>',
@@ -333,7 +352,7 @@ class Build:
     def source_section(self):
         n = self.site.num
         rows = ['<h2 id="source-c">Level 2 · Lean source → C</h2>',
-                f'<p>Of the {n("source")} source proofs, {n("direct")} go directly to C. '
+                f'<p>Of the {n("source")} source proofs, {n("direct")} have no separate Level 1 theorem. '
                 f'{n("every")} hold at every runtime interface. The others use the runtime named in the '
                 'statement, such as a dispatcher for particular primitive operations. Each result lists '
                 'its argument representations and its result representation.</p>',
@@ -448,7 +467,7 @@ class Build:
             said.append("assumes that closures passed in as arguments run correctly"
                         + (", with a second claim for closures of certified functions" + SECOND_CLAIM.get(r.callbacks, "")
                            if r.worlds == "1" else ""))
-        if r.proof == "refines":
+        if r.level1:
             if r.fragment == "groundConstant":
                 said.append("Level 1 · static C value")
             elif r.header:
@@ -466,21 +485,30 @@ class Build:
     def evidence(self, row):
         """Show constraints without making a reader unpack the report."""
         fields = [
-            ("Reported theorem", row.theorem), ("Level 2 theorem", row.sourceTheorem),
+            ("External symbol", row.externSymbol), ("Reported theorem", row.theorem),
+            ("Level 1 theorem", row.bodyRefinement), ("Level 1 scope", row.bodyScope),
+            ("Level 1 premises", " · ".join(row.bodyPremises)), ("Level 2 theorem", row.sourceTheorem),
             ("Runtime", row.runtime), ("Arguments", ", ".join(row.inputs)),
             ("Result", row.output),
             ("Premises", " · ".join(row.premises)), ("Assumptions", " · ".join(row.assumptions)),
             ("Reason", row.reason), ("Level 2", "" if row.source else row.totalReason),
         ]
         details = "".join(f'<dt>{k}</dt><dd><code>{esc(v)}</code></dd>' for k, v in fields if v)
-        if row.domains:
+        if row.boundary:
+            heading = esc(BOUNDARIES[row.boundary][0])
+            details += f'<dt>Implementation</dt><dd><a href="externals.html#{row.boundary}">{heading}</a>'
+            provider = self.implementation(row)
+            details += (f" · {provider}" if provider else "") + "</dd>"
+        for heading, constraints in (("Input conditions", row.domains), ("Level 1 inputs", row.bodyDomains)):
+            if not constraints:
+                continue
             domains = self.census.inventory["domains"]
             refs = []
-            for key in row.domains:
+            for key in constraints:
                 title = domains[key].partition(":")[0]
                 label = title if len(title) <= 64 else title[:63] + "…"
                 refs.append(f'<a href="conditions.html#{esc(key)}">{esc(label)}</a>')
-            details += '<dt>Input conditions</dt><dd>' + " · ".join(refs) + "</dd>"
+            details += f'<dt>{heading}</dt><dd>' + " · ".join(refs) + "</dd>"
         if row.retry:
             details += f'<dt>Follow-up proof</dt><dd>{self.report_link(row.module, "retries")}</dd>'
         if not details:
@@ -530,6 +558,39 @@ class Build:
                              f'{self.site.bar(f"m:{m}:")}<span class="cnt">{self.site.num(f"m:{m}:names")} names'
                              f'</span></h2>{self.report(m)}<ul class="fns">{"".join(self.entry(r) for r in rows)}</ul></section>')
             self.add(self.group_page(g), g, "\n".join(parts), wide=True)
+
+    def implementation(self, row):
+        """Link the provider separately from a declaration using its C name."""
+        if not row.provider:
+            return esc(row.providerError)
+        label = f"<code>{esc(row.provider)}</code>"
+        target = self.targets.get((row.providerModule, row.provider))
+        return f'<a href="{self.name_link(target)}">{label}</a>' if target else label
+
+    def externals(self):
+        n = self.site.num
+        parts = ['<p class="crumb"><a href="progress.html#targets">Coverage</a></p>',
+                 '<h1 class="page-title">External calls awaiting proofs</h1>',
+                 f'<p>{n("unprovedexterns")} declarations call an external symbol for which CertiLean '
+                 'has no certificate. Lean emits a call instead of a function body. A caller can still '
+                 'have a proof under a contract for the call.</p>']
+        for kind, (label, detail) in BOUNDARIES.items():
+            rows = [r for r in self.census.rows if r.boundary == kind]
+            if not rows:
+                continue
+            third = "Reason" if kind == "mismatch" else "Lean implementation"
+            linked = kind in ("export", "forwarder", "mismatch")
+            heading = f"<th>{third}</th>" if linked else ""
+            parts += [f'<h2 id="{kind}">{esc(label)} <span class="cnt">{n("boundary:" + kind)}</span></h2>',
+                      f"<p>{esc(detail)}</p>",
+                      '<div class="scroll"><table class="t"><thead><tr><th>Declaration</th>'
+                      f'<th>C symbol</th>{heading}</tr></thead><tbody>']
+            for row in sorted(rows, key=lambda r: (r.name, r.module)):
+                extra = f"<td>{self.implementation(row)}</td>" if linked else ""
+                parts.append(f'<tr><td><a href="{self.name_link(row)}"><code>{esc(row.name)}</code></a></td>'
+                             f'<td><code>{esc(row.externSymbol)}</code></td>{extra}</tr>')
+            parts.append("</tbody></table></div>")
+        self.add("externals.html", "External calls awaiting proofs", "\n".join(parts), wide=True)
 
     def never(self):
         c, n = self.census, self.site.num
@@ -621,6 +682,7 @@ class Build:
                      f'<ul class="fns">{"".join(terms)}</ul>', wide=True)
         self.groups()
         self.never()
+        self.externals()
         self.index_of_names()
         extra = {}
         if self.reference:
@@ -638,6 +700,10 @@ class Build:
         shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True,
                         ignore=None if self.site.interactive else shutil.ignore_patterns("*.js"))
         self.copy_fonts(out / "assets" / "fonts")
+        snapshots = snapshot.outputs(self.census.facts, self.census.area_modules, self.census_commit, self.lean)
+        for path, data in snapshots.items():
+            (out / path).parent.mkdir(parents=True, exist_ok=True)
+            (out / path).write_text(data, encoding="utf-8")
         shutil.copyfile(self.tsv, out / "census.tsv")
         if self.census.inventory:
             shutil.copyfile(self.tsv.with_name("inventory.json"), out / "inventory.json")

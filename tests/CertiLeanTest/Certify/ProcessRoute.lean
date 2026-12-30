@@ -33,8 +33,16 @@ def checkClaims (f : Name) : MetaM Unit := do
   let ns := f ++ `certified
   for name in [ns ++ `refines, ns ++ `refines_graph] do
     let some info := env.find? name | throwError "missing claim {name}"
-    let some (premises, _, .reached _) := ProcessScope.form? env info.type
+    let some (premises, scope, .reached reached) := ProcessScope.form? env info.type
       | throwError "unknown process claim {name}"
+    if name == ns ++ `refines then
+      unless reached.others == #["only memories satisfying ClosureStaticReached"] &&
+          scope.contains "only memories satisfying ClosureStaticReached" do
+        throwError "unexpected memory scope for {name}"
+    else
+      let others := #["only the memories constructed for HeapGraph.Extended"]
+      unless reached == .graph "HeapGraph.Extended" others do
+        throwError "unexpected graph scope for {name}"
     unless premises.contains warmPremise && premises.contains ProcessScope.placement &&
         premises.contains "CodePointers program context codes" &&
         (unlistedBinders env name info.type).isEmpty && !Answers.fixed env info.type &&

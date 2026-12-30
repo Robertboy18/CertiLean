@@ -31,7 +31,7 @@ private def checkedLoop (xs common : Array Expr) : MetaM (Array Expr) := do
     throwError "expected a checked closure loop"
   let member := common[1]!
   let some memberName := member.constName? | throwError "expected the loop input"
-  let inner := memberName.getPrefix
+  let inner := memberName.modifyBase Name.getPrefix
   let memberReady := common[3]!
   let on := mkConst ``Bool.true
   let noFunctions := mkLambda `_ .default (mkConst ``Name)
@@ -119,7 +119,7 @@ def countedPaths? (original name : Name) : TermElabM (Option (KernelCost × Arra
     let .ok axioms ← (auditedAxioms [name]).run | return none
     let size ← declarationSize [name]
     Core.checkMaxHeartbeats "forwarding claim"
-    let next := name.getPrefix ++ `refines_forwarded
+    let next := name.modifyBase Name.getPrefix ++ `refines_forwarded
     let some extra ← attemptOr (keep := Option.isSome) (do
       let run ← lambdaTelescope val fun xs raw => execution name xs raw
       let checked ← addTheorem next (← inferType run) run

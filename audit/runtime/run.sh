@@ -17,11 +17,12 @@ cc -O1 -fwrapv -std=gnu11 -I"$prefix/include" -I"$work" "$here/headers.c" -o "$w
 if [[ ${1:-} == --headers ]]; then exit 0; fi
 # Lean writes its errors to standard output too.
 "${lean[@]}" "$here/Rows.lean" > "$work/rows.h" || { cat "$work/rows.h" >&2; exit 1; }
-for program in calls references tasks; do
+for program in calls references tasks values; do
   cc -fPIC -O1 -std=gnu11 -Wno-incompatible-pointer-types -I"$prefix/include" -I"$work" -I"$here" \
     -c "$here/$program.c" -o "$work/$program.o"
   "$prefix/bin/leanc" -o "$work/$program" "$work/$program.o"
 done
+{ "${lean[@]}" --version; "$work/values"; } > "$here/results/values.txt"
 # Run a program in a directory of its own. Status 1 says that it found a mismatch, any other that it stopped.
 run() {
   local status=0
@@ -48,6 +49,7 @@ for part in "${parts[@]}"; do wait "$part"; done
   # Without the declarations of the C functions: only a use counts as a call.
   awk '/^extern/ {declares = 1} !declares; declares && /;$/ {declares = 0}' "$here/tasks.c" > "$work/uses.c"
   sed -n 's/^\/\/ \([^|]*\)|\([^|]*\)|.*/\1 \2/p' "$work/rows.h" | while read -r symbol name; do
+    case "$name" in Lean.*|UInt64.*) grep -qw "$symbol" "$here/values.c"; continue;; esac
     grep -q "(void\*)$symbol," "$work/rows.h" || { grep -qw "$symbol" "$work/uses.c" && echo "$name" || echo "$name, without a call"; }
   done
   echo "mismatches:"

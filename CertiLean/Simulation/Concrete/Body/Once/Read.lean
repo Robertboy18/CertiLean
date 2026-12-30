@@ -115,7 +115,7 @@ theorem Primitives.withWarmCells_mono {primitives wider : Primitives} (cells : N
     (call : (primitives.withWarmCells cells).call name arguments state later result) :
     (wider.withWarmCells cells).call name arguments state later result := by
   cases read : cells name with
-  | some => rwa [withWarmCells_call_stored read] at call ⊢
+  | some => rw [withWarmCells_call_stored read] at call ⊢ <;> assumption
   | none => rw [withWarmCells_call_other read] at call ⊢; exact le call
 
 end CertiLean.Runtime

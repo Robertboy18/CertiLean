@@ -9,7 +9,7 @@ module
 public import CertiLeanCertify.Preparation
 
 /-!
-# C sections for functions that build closures
+# Checking the C section of a caller
 
 Taking a function's address needs its prototype. Following all those addresses as calls can
 put hundreds of unrelated bodies in a proof. Follow direct references and initializers first.
@@ -17,6 +17,11 @@ A closure passed directly to the sleep primitive runs before the primitive retur
 that entry as a call. For an address used only to build a closure, retain its signature and
 check the prototype against the one Lean emitted. Keep the original variable numbers, even
 when they have gaps.
+
+An application through `lean_apply_m` uses an array of arguments. The fixed-arity
+runtime proof does not cover this interface. A caller may be checked separately
+from a helper that makes such a call. Its signature stays in the checked C and
+the caller theorem quantifies over implementations satisfying the import contract.
 
 The ordinary bridge still checks the entire input recording, including any adaptation for once
 cells. A separate check below compares each retained C item against that recording. This is
@@ -42,7 +47,8 @@ private def follow (localFns : NameMap (Decl .impure)) (f : Name) : StateM Work 
     bodies := w.bodies.insert f
     pending := if localFns.contains f then f :: w.pending else w.pending }
 
-private def reachable (env : Environment) (root : Name) (decls : Array (Decl .impure)) : Work :=
+private def reachable (env : Environment) (root : Name) (decls : Array (Decl .impure))
+    (separate : NameSet := {}) : Work :=
   let localFns := decls.foldl (init := ({} : NameMap (Decl .impure)))
     fun t d => t.insert d.name d
   let visit : StateM Work Unit := do
@@ -55,7 +61,10 @@ private def reachable (env : Environment) (root : Name) (decls : Array (Decl .im
       d.value.forCodeM fun c => c.forM fun node => do
         let .let l rest := node | return ()
         match l.value with
-        | .const g .. | .fap g .. => follow localFns g
+        | .const g .. => follow localFns g
+        | .fap g .. =>
+          if separate.contains g then modify fun w => { w with addresses := w.addresses.insert g }
+          else follow localFns g
         | .pap g .. =>
           -- The checked sleep wrapper calls this closure synchronously.
           -- Keep its body so the callback proof can check the actual code.
@@ -123,13 +132,13 @@ private def agrees (full part : Recording) (moved : NameSet) : Bool := Id.run do
       return false
   return true
 
-/-- Select the bodies needed by a reader, within its size limit. A local proof keeps
-its initializers. A linked proof may keep a cut already made by the linker.
+/-- Select the bodies needed by a reader, within its size limit. A caller or a linked
+proof may keep a cut already made by the enclosing recording.
 No section can introduce a cut by hiding a read of a closed term. -/
-def select? (env : Environment) (root : Name) (r : Recording)
-    (limit := Once.maxDeclarations) (linked := false) : Option Recording := do
+private def sectionOf? (env : Environment) (root : Name) (r : Recording)
+    (limit : Nat) (linked : Bool) (separate : NameSet) : Option Recording := do
   guard (r.declarationNames[0]? == some root)
-  let w := reachable env root r.localDeclarations
+  let w := reachable env root r.localDeclarations separate
   guard w.pending.isEmpty
   let names := r.declarationNames.filter w.bodies.contains
   let locals := r.localDeclarations.filter fun d => w.bodies.contains d.name
@@ -150,16 +159,59 @@ def select? (env : Environment) (root : Name) (r : Recording)
     internalized := restrictLocals r w.bodies
     otherModuleDeclarations := sigs
     closureMaxArgs := r.closureMaxArgs }
-  guard (!part.isCut || (linked && r.isCut))
+  if part.isCut then
+    guard ((linked || !separate.isEmpty) && r.isCut)
+    guard (sigs.all fun s =>
+      !part.environment.isClosedTermName.get s.name || r.otherModuleDeclarations.contains s)
   guard (agrees r part (addresses.foldl (init := {}) fun set d => set.insert d.name))
   return part
+
+/-- A closure section keeps every directly called function. -/
+def select? (env : Environment) (root : Name) (r : Recording)
+    (limit := Once.maxDeclarations) (linked := false) : Option Recording :=
+  sectionOf? env root r limit linked {}
+
+/-- A call through a function pointer with an array of arguments uses
+a different runtime interface from a fixed-arity application. -/
+private def arrayCall (max : Nat) (d : Decl .impure) : Bool :=
+  let scan : StateM Bool Unit := do
+    d.value.forCodeM fun code => code.forM fun node => do
+      let .let l _ := node | return
+      let .fvar _ args := l.value | return
+      if args.size > max then set true
+  (scan.run false).2
+
+/-- Separate an independently callable helper using the array ABI.
+Its caller must check the exact prototype and require a provider in its
+import table. Never cut a call back into the root's recursive component.
+References to constants and module initializers still require their bodies. -/
+def caller? (env : Environment) (root : Name) (r : Recording) (limit := Once.maxDeclarations) :
+    Option (Recording × Array Name) := do
+  let mut separate : NameSet := {}
+  for d in r.localDeclarations do
+    if d.name == root || d.params.isEmpty || !arrayCall r.closureMaxArgs d then continue
+    let called := reachable env d.name r.localDeclarations
+    unless called.bodies.contains root || !called.pending.isEmpty do
+      separate := separate.insert d.name
+  guard (!separate.isEmpty)
+  let part ← sectionOf? env root r limit false separate
+  -- Address-only references have no call obligation. Compute the names again
+  -- from the retained bodies, this time following the edges to their prototypes.
+  let used ← direct root env part.localDeclarations
+  let callees := part.otherModuleDeclarations.filterMap fun s =>
+    if separate.contains s.name && used.contains s.name then some s.name else none
+  guard (!callees.isEmpty)
+  return (part, callees)
 
 /-- Check the full bridge, then check that the constant on which the kernel works has precisely
 the fields of the verified section. Failure to quote either value rejects the comparison. -/
 def check (name root : Name) (full evaluated : Recording)
-    (limit := Once.maxDeclarations) (linked := false) : DecisionM Unit := do
+    (limit := Once.maxDeclarations) (linked := false) (caller := false) : DecisionM Unit := do
   bridgeRecorded name full
-  let some part := select? (← getEnv) root full limit linked
+  let env ← getEnv
+  let selected := if caller then (caller? env root full limit).map Prod.fst
+    else select? env root full limit linked
+  let some part := selected
     | reject "B (bridge)" s!"the emitted C for {root} has no matching closure section"
   if let (.ok a, .ok b) := (quoteRecording part, quoteRecording evaluated) then
     if a == b then return

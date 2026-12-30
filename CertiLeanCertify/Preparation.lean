@@ -49,6 +49,8 @@ structure Arguments where
   members : Bool := false
   /-- Full-module report whose existing certificates the new run should preserve. -/
   against? : Option String := none
+  /-- Use a report to try a successful import proof or closure section first. -/
+  plan? : Option String := none
   json : Bool := false
   statements : Bool := false
   strict : Bool := false
@@ -144,6 +146,9 @@ def parseArguments : List String → Arguments → Option Arguments
   | [], parsed => if parsed.module.isAnonymous then none else some parsed
   | "--world" :: rest, parsed => parseArguments rest { parsed with world := true }
   | "--members" :: rest, parsed => parseArguments rest { parsed with members := true }
+  | "--plan" :: path :: rest, parsed =>
+      if parsed.plan?.isSome || path.startsWith "--" then none
+      else parseArguments rest { parsed with plan? := some path }
   | "--against" :: path :: rest, parsed =>
       if parsed.against?.isSome || path.startsWith "--" then none
       else parseArguments rest { parsed with against? := some path }
@@ -502,7 +507,9 @@ which is not the constant of that name of `env` or depends on a constant `c` tha
 the comparison `constantDisagreement` makes too), such as a constant the module defines under a
 name of the certifying machinery: a copy in `env` would name the constant of `env`
 instead (`Uncopied.disagreement`). The other errors of `Uncopied` when one of them is an axiom or
-unsafe, an inductive type of a mutual block, or when there are more than `limit`.
+unsafe, a mutual block without `blocks`, or when there are more than `limit`.
+A block occupies one slot per type in the schedule. Visit all constructor types
+before installing any member, then visit the generated constructor indices.
 
 The constants `originDisagreement` has compared are kept apart from those scheduled for the copy:
 the comparison of a constant of `env` can visit constants of the module that `env` lacks under
@@ -510,7 +517,7 @@ their names (a matcher of the module that `env` names otherwise), which a consta
 may use too and which must then be copied.
 -/
 partial def missingDependencies (moduleEnv env : Environment) (roots : List Name)
-    (inCertificates : Name → Bool := fun _ => false) (limit : Nat := 4096) :
+    (inCertificates : Name → Bool := fun _ => false) (limit : Nat := 4096) (blocks := false) :
     Except Uncopied (Array ConstantInfo) := do
   let state ← roots.foldlM (fun state root => visit root state) ({}, {}, #[])
   let equations := state.2.2.filterMap fun info =>
@@ -548,15 +555,26 @@ where
     | .recInfo recursor =>
       recursor.all.foldlM (fun state m => visit m state) (scheduled, compared, order)
     | .inductInfo type =>
-      unless type.all.length == 1 do throw (.mutual n)
-      let scheduled := type.ctors.foldl (·.insert ·) scheduled
-      let mut state := (scheduled, compared, order)
-      for m in info.type.getUsedConstants do state ← visit m state
-      for c in type.ctors do
-        let some ctor := moduleEnv.find? c | throw (.constructor n c)
-        for m in ctor.type.getUsedConstants do state ← visit m state
-      state := (state.1, state.2.1, state.2.2.push info)
-      visit (n ++ `ctorIdx) state
+      unless (blocks || type.all.length == 1) && type.all.contains n do throw (.mutual n)
+      -- Schedule the whole block before following fields that mention a sibling.
+      -- Only the kernel may supply the constructors of the copied types.
+      let mut names := scheduled
+      let mut block := #[]
+      for member in type.all do
+        let some (.inductInfo ind) := moduleEnv.find? member | throw (.mutual n)
+        unless ind.all == type.all && !env.contains member do throw (.mutual n)
+        if ind.isUnsafe then throw (.unsafe member)
+        names := ind.ctors.foldl (·.insert ·) (names.insert member)
+        block := block.push ind
+      let mut state := (names, compared, order)
+      for ind in block do
+        for m in ind.type.getUsedConstants do state ← visit m state
+        for c in ind.ctors do
+          let some ctor := moduleEnv.find? c | throw (.constructor ind.name c)
+          for m in ctor.type.getUsedConstants do state ← visit m state
+      if state.2.2.size + block.size > limit then throw (.limit limit)
+      state := (state.1, state.2.1, state.2.2 ++ block.map ConstantInfo.inductInfo)
+      type.all.foldlM (fun state member => visit (member ++ `ctorIdx) state) state
     | _ =>
       let mut state := (scheduled, compared, order)
       for m in info.getUsedConstantsAsSet do state ← visit m state
@@ -589,11 +607,24 @@ def addDependencies (moduleEnv compiled : Environment) (infos : Array ConstantIn
     | .thmInfo value => addDeclSync (.thmDecl value)
     | .opaqueInfo value => addDeclSync (.opaqueDecl value)
     | .inductInfo value =>
-      let ctors ← value.ctors.mapM fun c => do
-        let some ctor := moduleEnv.find? c | throwError "{c} is not a constructor"
-        return { name := c, type := ctor.type : Constructor }
-      addDeclSync (.inductDecl value.levelParams value.numParams
-        [{ name := value.name, type := value.type, ctors }] false)
+      -- The schedule keeps the source order. One kernel declaration creates
+      -- the entire block and its recursors, then each type gets its layout.
+      if value.all.head? == some value.name then
+        let types ← value.all.mapM fun name => do
+          let some (.inductInfo ind) := moduleEnv.find? name | throwError "missing inductive {name}"
+          let ctors ← ind.ctors.mapM fun c => do
+            let some (.ctorInfo ctor) := moduleEnv.find? c | throwError "missing constructor {c}"
+            return { name := c, type := ctor.type : Constructor }
+          return { name, type := ind.type, ctors : InductiveType }
+        addDeclSync (.inductDecl value.levelParams value.numParams types false)
+      let env ← getEnv
+      if value.all.length > 1 then
+        -- Compare generated declarations as well. A caller cannot supply a
+        -- sibling or constructor under the right name with another type.
+        for name in value.name :: value.ctors do
+          let some expected := moduleEnv.find? name | throwError "missing original {name}"
+          let some actual := env.find? name | throwError "incomplete mutual block at {name}"
+          unless sameCopy expected actual do throwError "mismatched declaration {name}"
       modifyEnv (withCtorLayouts compiled · value)
     | _ => throwError "{info.name} is not added"
 

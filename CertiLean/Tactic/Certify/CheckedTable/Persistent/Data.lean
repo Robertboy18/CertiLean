@@ -22,14 +22,14 @@ open CertiLean.Tactic.Certify
 
 variable {gives : ForeignAnswers} {need : RouteConfig} {program : CheckedProgram}
   {runtime : Runtime.Interface} {ghost : MpzGhost} {initial : BlockAllocation}
-  {code : Name → Value}
+  {code : Name → Value} {strings : Prop}
   {held : BlockAllocation → CertiLean.Runtime.HeapObject → Memory.State → Block → Prop}
 
 /-- Read the payload of each supplied byte array without touching
 any other object. -/
 theorem bytes :
     RouteTable.CallsAt (.fixed .bytes) need program runtime ghost gives
-      (Tie held need code (RouteStrings program) ghost initial) := by
+      (Tie held need code strings ghost initial) strings := by
   intro unit active ids P primitives ctx caller R closed
   cases on : need.bytes with
   | false =>
@@ -46,7 +46,7 @@ theorem bytes :
 and fresh allocation can also be used without a writable buffer. -/
 theorem writes (facts : Preserved held) (framed : ghost.Framed) :
     RouteTable.CallsAt (.fixed .writes) need program runtime ghost gives
-      (Tie held need code (RouteStrings program) ghost initial) := by
+      (Tie held need code strings ghost initial) strings := by
   intro unit active ids P primitives ctx caller R closed
   cases on : need.bytes && need.byteWrites with
   | true =>
@@ -66,9 +66,9 @@ theorem writes (facts : Preserved held) (framed : ghost.Framed) :
 /-- Operations on numbers retain the ordinary arithmetic and release laws. -/
 theorem numbers (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.Route initial] :
     RouteTable.CallsAt (.fixed .numbers) need program runtime ghost.headed gives
-      (Tie held need code (RouteStrings program) ghost.headed initial) := by
+      (Tie held need code strings ghost.headed initial) strings := by
   intro unit active ids P primitives ctx caller R closed
-  have keep := facts.step (need := need) (code := code) (strings := RouteStrings program)
+  have keep := facts.step (need := need) (code := code) (strings := strings)
     (initial := initial) (held := held) (ids := ids) framed.headed
   exact (facts.tableKeeps framed).numberCallsRefineAt keep.decrement keep.erase active.contains
     active.nodup active.defined active.scalar active.layer active.contracts closed
@@ -76,7 +76,7 @@ theorem numbers (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.R
 /-- String edits release and replace their inputs at the stronger tie. -/
 theorem stringWrites (facts : Preserved held) (framed : ghost.Framed) :
     RouteTable.CallsAt (.fixed .stringWrites) need program runtime ghost gives
-      (Tie held need code (RouteStrings program) ghost initial) := by
+      (Tie held need code strings ghost initial) strings := by
   intro unit active ids P primitives ctx caller R closed
   cases on : need.drops && need.arrays && need.stringWrites with
   | false =>
@@ -96,10 +96,10 @@ fresh objects while preserving all persistent blocks. -/
 theorem conversions (facts : Preserved held) (framed : ghost.Framed) [ghost.headed.Route initial]
     (drops : need.drops = true) :
     RouteTable.CallsAt (.fixed .freshBytes) need program runtime ghost.headed gives
-      (Tie held need code (RouteStrings program) ghost.headed initial) := by
+      (Tie held need code strings ghost.headed initial) strings := by
   intro unit active ids P primitives ctx caller R closed
   have law := facts.toOnPersistent.laws
-    (ForeignCalls.laws (need := need) (code := code) (strings := RouteStrings program)
+    (ForeignCalls.laws (need := need) (code := code) (strings := strings)
       (base := initial) framed)
   refine FreshBytes.callsRefineAt (law.insert.keepsAllocation law.table.jump)
     (fun _ _ => law.accepts _) active.contracts ?_ closed

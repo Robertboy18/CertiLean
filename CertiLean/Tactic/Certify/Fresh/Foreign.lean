@@ -671,6 +671,9 @@ theorem readsParam (rel : AllocationStateRelation ids reserved w s m)
     obtain ⟨n, below, rfl, rfl⟩ := read
     exact ⟨n, below,
       related.representation.target_unique (EndToEnd.valueRelation_scalarValue _ _), rfl⟩
+  | borrowedData =>
+    obtain ⟨layout, ⟨shape, has⟩, held⟩ := read
+    exact ⟨layout, ⟨shape, has⟩, spells rel numbers shape (holds.mono fun _ _ => rfl) has held related⟩
   | borrowed shape | owned shape =>
     exact ⟨read.1, spells rel numbers shape holds read.1 read.2 related⟩
   | sent shape =>

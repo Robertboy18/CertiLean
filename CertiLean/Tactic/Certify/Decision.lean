@@ -182,8 +182,8 @@ inductive CertificateKind where
   /-- `f.certified.computes` of the call route (`certifyCalls`), of the closure route
   (`ClosureRoute.certifyClosure`) or of the header route at a header row (`headerRoute?`): the
   Clight function computes the word of the Lean value `f parts` from the words of the arguments
-  (`Runtime.Header.Inline.Computes`), from which the route states `f.certified.total`. It is not a
-  refinement of the recorded LCNF body, and the reports do not count it by compiler IR → C refinement. -/
+  (`Runtime.Header.Inline.Computes`), from which the route states `f.certified.total`. Refinement
+  of the recorded LCNF body requires a separate proof, which may accompany this certificate. -/
   | computes
   /-- `f.certified.total` alone, of the header route at a total correctness header row
   (`Tactic.Certify.totalRowRoute`): `Source.Claim.TotalCorrect` at Clight for the arguments and
@@ -208,11 +208,11 @@ structure Certified where
   the call route (`certifyCalls`), or `groundConstant` for the ground route on a simple ground
   declaration (`groundVerdict?`). -/
   fragment : String
-  /-- The name of the route's principal certificate: the refinement theorem `f.certified.refines`,
-  except on the call route (`certifyCalls`), the closure route (`ClosureRoute.certifyClosure`) and
-  the header route (`headerRoute?`), which have no `f.certified.refines` and name their `Computes`
-  theorem `f.certified.computes` here, at a total correctness header row (`totalRowRoute`), which names
-  `f.certified.total` (`kind`), and on a simple ground declaration (`groundVerdict?`), which names
+  /-- The name of the route's principal certificate, usually `f.certified.refines`.
+  The call, closure and header routes with a `Computes` theorem name
+  `f.certified.computes` here even when the decision also proves a refinement
+  of the recorded body. A total correctness header row (`totalRowRoute`) names
+  `f.certified.total`. A simple ground declaration (`groundVerdict?`) names
   `f.certified.groundRefines` (`ToClight.GroundRefines`). -/
   refines : Name
   /-- A missing callee of an erased forwarding initializer. The CLI may
@@ -337,16 +337,17 @@ structure Certified where
   /-- The cost of each step, in order; the steps `record` and `bridge` when the caller
   ran them. -/
   costs : Array StepCost := #[]
-  /-- Cost of searching for additional counted claims, including claims from filled cells
-  (`withFilledCells`). The step has its own account outside `costs` and the decision limit.
+  /-- Cost of searching for additional claims, including refinements beside a
+  computation and counted claims from filled cells (`withFilledCells`).
+  The step has its own account outside `costs` and the decision limit.
   When no claims are added, `kernel` and `size` are zero. -/
   cells? : Option StepCost := none
   /-- Further total-correctness theorems with their own runtime and representation
   scopes. They supplement the primary total, whose name and scope stay unchanged. -/
   extraTotals : Array (Name × TotalScope) := #[]
 
-/-- The costs as the reports print them (`StepCost.report`), and after them the cost of the step for
-the additional counted claims, which their total does not include (`Certified.cells?`). -/
+/-- The costs as the reports print them (`StepCost.report`), followed by the separate
+cost of checking additional claims (`Certified.cells?`). -/
 def Certified.costText (certified : Certified) : String :=
   StepCost.report certified.nodes certified.costs ++
     certified.cells?.elim "" fun cost => s!"; apart from the total {cost.text}"
@@ -828,9 +829,9 @@ the name `joinSteps` and no `lexicalRejection`; when that check rejects it too, 
 with call `let`s (`Closing.joinCallsBodyCheck`, the closing theorem
 `Closing.Input.CalleeEntryReady.joinCallsRefine_profile`) takes it when `joinCalls` holds, its
 parameters are those of the callee route and the test accepts it, with the name `joinCalls` and no
-`lexicalRejection` (`certifyRecorded` passes `joinCalls` false while the call route, whose claim is
-the stronger total, may take the body, and runs S again with it after the call route rejects a body
-with a join point, `hasJoinPoint`). With `joinData` (a candidate of the join route with projections
+`lexicalRejection`. For the principal decision `certifyRecorded` passes `joinCalls` false while
+the call route can prove a total, then retries S with `joinCalls` after the call route rejects
+a body with a join point (`hasJoinPoint`). With `joinData` (a candidate of the join route with projections
 at the inline-closure header, `JoinData.candidate`), that route's test also accepts projection and
 unbox `let`s (`Closing.joinCallsBodyCheck` at `data`), and it takes such a body of the callee route
 too, before the line route, and so a body of the callee route whose spine starts with join

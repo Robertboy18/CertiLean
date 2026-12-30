@@ -123,7 +123,7 @@ theorem externalFunction_contractSymbols {symbol : String} (listed : symbol ∈ 
   simp only [Bool.and_eq_true, decide_eq_true_eq] at checked
   obtain ⟨⟨malloc, free⟩, builtin⟩ := checked
   unfold ToClight.externalFunction
-  simp only [malloc, free, builtin, if_false, decide_false, Bool.false_and, Bool.false_eq_true]
+  simp only [malloc, free, builtin, ite_false, decide_false, Bool.false_and, Bool.false_eq_true]
 
 /-- The declaration of an external function of `contractSymbols` is kept. -/
 theorem Kept.contract {identifier : Clight.Ident} {symbol : String} {signature : Clight.Signature}

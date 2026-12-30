@@ -300,10 +300,12 @@ def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List
       deferred.modify (·.push (step, action))
     let ctx ← if words then do
         let check (evaluation : Expr) := mkApp (mkConst ``Closing.wordsCheck) evaluation
+        let (strings, stringNames) := Quote.numbersProof (evaluation.lowered.stringGlobals.map Prod.fst)
+        let (numbers, names) := Quote.numbersProof (evaluation.lowered.definitions.map Prod.fst)
         discard <| hooks.addTheorem (ns ++ `words)
           (← mkEq (check ctx.evaluationE) (mkConst ``Bool.true))
-          (mkApp4 (mkConst ``Closing.wordsCheck_of_evaluation_eq) ctx.evaluationE bits bitsEq
-            RunCheck.trueRefl)
+          (mkAppN (mkConst ``Closing.wordsCheck_of_numbers)
+            #[ctx.evaluationE, strings, numbers, stringNames, names, RunCheck.trueRefl])
           s!"The C file of the recording of `{f}` has nothing else at the names of \
             `lean_uint64_to_nat` and `lean_big_uint64_to_nat` of `lean.h` (`Closing.wordEntries`)."
         pure { ctx with words? := some (mkConst (ns ++ `words)) }
@@ -420,7 +422,7 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
     let member := loop.inputE
     let params := ((ctx.evaluation.definitions.find? (·.declaration.name == f)).map
       (·.declaration.params)).getD #[]
-    let inner := loop.refinesName.getPrefix
+    let inner := loop.refinesName.modifyBase Name.getPrefix
     discard <| Module.addLineReady hooks ctx g loop.readyName member
     discard <| Counted.certifyTails hooks loop (Counted.takesTails g body)
     let proof := mkConst loop.refinesName

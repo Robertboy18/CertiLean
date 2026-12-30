@@ -26,6 +26,7 @@ public import CertiLean.Simulation.Ground.Refines
 public import CertiLean.Tactic.Certify.EntryTarget
 public import CertiLean.Tactic.Certify.GroundReader
 public import CertiLean.Tactic.Certify.Record
+public import CertiLean.Tactic.Certify.Reuse
 public import CertiLean.ToClight.Identifier
 
 /-!
@@ -196,8 +197,9 @@ declarations of a rejected declaration, these included. `certify_ground` keeps t
 
 ## Cost
 
-The kernel time of `certify_ground` goes to `groundEvaluation_eq`, the kernel evaluation of the
-pipeline on the recording, which all names of one `certify_ground` share; to `groundChecks`
+All names in a single `certify_ground` command share the proof `groundEvaluation_eq`.
+It uses the same kernel evaluation as function bodies, with separate phase equations
+for large recordings. The remaining kernel time goes to `groundChecks`
 (the rendering of the sections, and `Evaluation.globalsCheck`, which compares the numbers of the
 identifiers on the evaluation with its identifiers given by their digits); and to each
 `x.certified.groundRead`. Lean 4.37's `List.utf8Encode` already builds the byte array directly from
@@ -544,18 +546,32 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
       throwError "certify_ground: ToClight.groundOf? reads from the body of {x} no value that \
         ToClight.groundTable gives it and agrees with the value read from the C: the route adds \
         no {x}.certified.groundSource"
-    pure (x, cName, value, indices, indexed, ← groundLayoutEquation? x value)
+    -- The verdict also applies to a recording whose source constant could
+    -- not be copied (for example an unsafe declaration). Such a proof
+    -- compares the optimized body with the static graph only. If the source
+    -- is present, a failed layout equation must still reject the claim.
+    let layout ← if !verdict || (← getEnv).contains x then groundLayoutEquation? x value
+      else pure none
+    pure (x, cName, value, indices, indexed, layout)
   let ns := recordName.modifyBase Name.getPrefix
   let evaluationName := ns ++ `groundEvaluation
   let config := Lean.mkConst ``Config.lp64InlineClosure
-  discard <| addValueReusing none evaluationName (evaluationName.appendAfter "_eq")
-    (Lean.mkConst ``Evaluation)
-    (mkApp2 (Lean.mkConst ``evaluate) config (Lean.mkConst recordName))
-    (some s!"The evaluation of the pipeline under `Config.lp64InlineClosure` on \
-      `{recordName}`, checked by the kernel in `{evaluationName.appendAfter "_eq"}`.") false
-  let validName := ns ++ `groundValid
-  let evaluationE := Lean.mkConst evaluationName
+  -- The pipeline was already evaluated for the reader. Quote that result and
+  -- have the kernel check the same phases as for a function with a body.
+  let equation := evaluationName.appendAfter "_eq"
+  let checked := equation ++ `_proof_1
   let recordE := Lean.mkConst recordName
+  let evaluationE := Lean.mkConst evaluationName
+  discard <| checkOnceUsing (fun _ => return .ok (toExpr evaluation))
+    evaluationName checked (Lean.mkConst ``Evaluation)
+    (mkApp2 (Lean.mkConst ``evaluateInKernel) config recordE)
+    s!"The evaluation of the pipeline under `Config.lp64InlineClosure` on \
+      `{recordName}`, checked by the kernel in `{equation}`." (reported := equation)
+  let proof := mkApp4 (Lean.mkConst ``evaluate_of_inKernel) config recordE evaluationE
+    (Lean.mkConst checked)
+  addDeclSync <| .thmDecl {
+    name := equation, levelParams := [], type := ← inferType proof, value := proof }
+  let validName := ns ++ `groundValid
   addDeclSync <| .thmDecl {
     name := validName, levelParams := []
     type := mkApp3 (Lean.mkConst ``Evaluation.Valid) config recordE evaluationE
@@ -959,7 +975,7 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
     -- Decoding is optional. A deep graph may exhaust recursion during
     -- elaboration even when its refinement has a short proof. Roll back
     -- only this extra work, including an auxiliary representation theorem.
-    if verdict then
+    if verdict && (← getEnv).contains x then
       let decoded := x ++ `certified.groundDecoded
       attemptOr (do
         if let .closure symbol arity [] := value then

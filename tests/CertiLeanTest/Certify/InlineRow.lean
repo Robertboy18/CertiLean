@@ -46,6 +46,20 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
+certilean ST.Internal.Void.mk
+
+/-- A void result has the object ABI even though void parameters disappear. -/
+example : Refines (Source.Model.RefOp.table.Step .token) Untied Token.code :=
+  ST.Internal.Void.mk.certified.refines
+
+/-- The rule for tagged arguments cannot justify a call consuming a heap reference. -/
+example (ty : CertiLean.Runtime.Value) (p : CertiLean.Runtime.Address) (s t r) :
+    ¬ Source.Model.RefOp.table.Step .token [ty, .heap p] s t r := by
+  rintro ⟨_, _, same, _⟩
+  cases same
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 certilean System.Platform.getTarget
 
 /-- The wrapper reads the target from its own literal, even with unrelated globals. -/

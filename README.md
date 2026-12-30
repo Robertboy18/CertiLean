@@ -7,6 +7,7 @@ CertiLean checks the code Lean’s compiler actually produces, one function at a
 Lean’s kernel checks the proofs. Our goal is verified compilation, build decisions
 and machine code generation for any Lean project, including Lean itself.
 
+- **Check optimized Lean against C.** [Explore the toolchain](docs/COVERAGE.md) from `Init` through Lean’s elaborator, tactics, compiler and Lake. A caller proof lists the contracts its imports must satisfy.
 - **Check your own code.** Write `#certilean f` to see what Lean proved, the conditions on the result and the axioms used.
 - **Carry proofs from source to C.** For example, our [compiled bubble sort](#what-does-certilean-add-to-bubble-sort) returns a sorted permutation for lists of any length in its modeled runtime. See how to check [constructors and nested fields](docs/GUIDE.md#what-does-a-source-proof-cover) in your own data types.
 - **Verify Lean with Lean.** Check the [compiler, elaborator and tactics](docs/TOOLCHAIN.md#lean-itself). We proved how the compiler recognizes external declarations, carried that decision through to C and checked when removing unused bindings preserves observable results.
@@ -52,8 +53,6 @@ module and CertiLean in a new file and write `#certilean MyNamespace.f`.
 and ask “Certify my function in this project. Show me the checked theorems, their
 conditions and the axioms used. Keep my implementation unchanged.”
 
-<!-- census -->
-
 **[Lean 4.37.0 toolchain coverage](https://robertboy18.github.io/CertiLean/progress.html)**
 
 | Proof | What Lean checks | Where to look |
@@ -62,9 +61,12 @@ conditions and the axioms used. Keep my implementation unchanged.”
 | Level 2 · Lean source → C | Every execution on a represented input terminates and returns the Lean result. | [Source proofs](https://robertboy18.github.io/CertiLean/source.html) |
 | Level 3 · Lean source → assembly | The assembly model returns the Lean result for the compiled entry. | [Selected calls](https://robertboy18.github.io/CertiLean/assembly.html) |
 
-Across all installed modules, **76.95%** of compilation targets have a proof. **55.98%** are green. Green allows explicit conditions on memory, inputs, callbacks and runtime behavior. The proof levels overlap. [See the counts and conditions](https://robertboy18.github.io/CertiLean/progress.html).
+[![Coverage of optimized Lean bodies, Lean source proofs and external calls](https://robertboy18.github.io/CertiLean/assets/levels.svg)](https://robertboy18.github.io/CertiLean/progress.html)
 
-<!-- /census -->
+The chart covers the installed toolchain. Some Level 1 proofs check a caller under
+contracts for imported functions. A proof can also require particular inputs, memory,
+callbacks or runtime behavior. [See the conditions by function](https://robertboy18.github.io/CertiLean/progress.html)
+and [which external calls still need proofs](https://robertboy18.github.io/CertiLean/externals.html).
 
 ## Use CertiLean in your project
 
@@ -218,8 +220,9 @@ check the exported theorem and its dependencies.
 
 ## Library coverage
 
-The [toolchain report](docs/COVERAGE.md) covers every installed module. Each
-entry links to the proof or the reason the checker stopped. You can
+The [toolchain report](docs/COVERAGE.md) covers every installed module. It separates
+Lean bodies from [external calls](https://robertboy18.github.io/CertiLean/externals.html).
+Each entry lists the proof and its conditions or the reason the checker stopped. You can
 [search by function](https://robertboy18.github.io/CertiLean/search.html) or
 [explore the call graph](https://robertboy18.github.io/CertiLean/graph.html).
 

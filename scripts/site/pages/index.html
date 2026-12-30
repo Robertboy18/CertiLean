@@ -11,8 +11,9 @@
 </div>
 <aside class="coverage-lead" aria-label="Coverage of the Lean toolchain">
 <p>Init · Std · Lean · Lake · Tools</p>
-<div class="share">{{pct:certificates/names}} with a proof</div>
-<p>We checked every module. This share includes proofs with outstanding conditions. Search for a function to see what Lean proved and what the caller must guarantee.</p>
+<div class="share">Optimized Lean → C</div>
+<p>Level 1 covers <strong>{{block:bodies}}</strong> in the toolchain report. Under each theorem’s conditions, the generated C can match the optimized program’s behavior. Some proofs require contracts for imported calls.</p>
+<p>Including <a href="externals.html">external declarations</a>, {{pct:certificates/names}} of compilation targets have a proof. Search for a function to see the exact conditions.</p>
 <ul class="features">
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
 <li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proved most sampled goals without trusting the native result.</li>

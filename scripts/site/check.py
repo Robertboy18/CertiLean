@@ -189,7 +189,18 @@ class Recount:
         if what == "certificates":
             return sum(r["now"] in {"green", "conditional", "assumed", "initializers"} for r in rows)
         if what == "refines":
-            return sum(r["proof"] == "refines" for r in rows)
+            return sum(r["proof"] == "refines" or bool(r.get("bodyRefinement")) for r in rows)
+        if what == "bodies":
+            return sum(not r.get("externSymbol") for r in rows)
+        if what == "optimized":
+            return sum(not r.get("externSymbol") and
+                       (r["proof"] == "refines" or bool(r.get("bodyRefinement"))) for r in rows)
+        if what == "imports":
+            return sum(not r.get("externSymbol") and r.get("fragment") == "imports" for r in rows)
+        if what == "externals":
+            return sum(bool(r.get("externSymbol")) for r in rows)
+        if what == "implemented":
+            return sum(bool(r.get("externSymbol") and r["proof"]) for r in rows)
         if what == "source":
             return sum(r["source"] == "1" for r in rows)
         if what == "green_source":
@@ -204,8 +215,13 @@ class Recount:
             self.cache[key] = self._count(key)
         return self.cache[key]
 
+    __getitem__ = __call__
+
     def _count(self, key):
         rows = self.rows
+        if key == "unprovedexterns" or key.startswith("boundary:"):
+            return sum(bool(r.get("externSymbol")) and not r["proof"] and
+                       (key == "unprovedexterns" or r.get("boundary") == key.split(":")[1]) for r in rows)
         if key.startswith("lib:"):
             _, root, metric = key.split(":")
             def selected(module):
@@ -263,7 +279,9 @@ class Recount:
             "memory": lambda: sum(r["memory"] == "1" and r["now"] == "green" for r in rows),
             "both": lambda: sum(r["now"] == "green" and r["memory"] == r.get("given") == "1" for r in rows),
             "neither": lambda: sum(r["now"] == "green" and not r["memory"] and r.get("given") == "0" for r in rows),
-            "direct": lambda: sum(bool(r["source"]) and r["proof"] != "refines" for r in rows),
+            "direct": lambda: sum(bool(r["source"]) and r["proof"] != "refines"
+                                  and not r.get("bodyRefinement") for r in rows),
+            "companions": lambda: sum(bool(r.get("bodyRefinement")) for r in rows),
             "every": lambda: sum(bool(r["source"]) and r.get("runtime") == "every runtime interface" for r in rows),
             "red:oneclass": lambda: sum(len(r["blockers"]) == 1 for r in red),
             "red:noclass": lambda: sum(not r["blockers"] for r in red),
@@ -458,7 +476,12 @@ class Checker:
     def figures(self, count):
         """Check the full plot, including its labels, bar widths and accessible description."""
         areas = {key for kind, key in count.parts if kind == "a"}
-        charts = {"coverage": snapshot.figure(count, areas, self.manifest["census"])}
+        snapshots = snapshot.outputs(count, areas, self.manifest["census"], self.manifest["lean"])
+        for name, expected in snapshots.items():
+            path = self.site / name
+            if not path.is_file() or path.read_text(encoding="utf-8") != expected:
+                self.problem(name, "published coverage differs from the module reports")
+        charts = {"coverage": snapshots["assets/coverage.svg"]}
         for name in ("goals", "replacement", "timing", "paired"):
             charts[name] = model.document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
         for name, svg in charts.items():

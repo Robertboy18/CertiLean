@@ -8,6 +8,8 @@ module
 
 public import CertiLean.Simulation.Concrete.HeapImage
 public import CertiLean.Tactic.Certify.Built.Objects
+public import CertiLean.Tactic.Certify.Built.ScalarArrays
+public import CertiLean.Tactic.Certify.Route.StringWrites
 public import CertiLean.Tactic.Closing.ArrayArguments
 
 /-! # Placing argument graphs in an arbitrary caller memory
@@ -25,7 +27,7 @@ open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
-open CertiLean.Source.Model (CapacityFits arrayObject intObject)
+open CertiLean.Source.Model (CapacityFits arrayObject intObject stringObject stringObject_valid)
 
 namespace ArgumentGraph
 
@@ -98,46 +100,95 @@ inductive ArgumentGraph (pointers : Name → Value) : CertiLean.Runtime.State �
       ArgumentGraph pointers (s.replaceObject i (o.withReferences
         (if n = 0 then .uncounted else .singleThreaded n)))
 
-/-- Allocate each object with the existing runtime placement proofs. Keep
-every older block of the initial memory, even across count stores. This works for each table of
-digits, so a held heap can have big numbers whatever the table of the runtime is. -/
-theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s) (digits : DigitTable)
-    (initial : Memory.State) :
-    ∃ a m, a.digits = digits ∧ initial.PreservesExistingBlocks m ∧
-      HeapHeld .all pointers True initial.validBlock a s m := by
-  induction graph with
-  | empty =>
+/-- A closed class of source graphs. Arguments can use the ordinary objects.
+A replay can also leave freed slots, reserve space in strings and allocate packed arrays. -/
+structure GraphBuilder (extended : Bool) (P : CertiLean.Runtime.State → Prop) : Prop where
+  empty : P .empty
+  skip (enabled : extended = true) {s} (prev : P s) : P { s with next := s.next + 1 }
+  array {s cap vs} (prev : P s) (fit : CapacityFits cap)
+      (room : vs.length ≤ cap) (ok : ArgumentGraph.Fields s vs) :
+      P (s.allocate (arrayObject cap vs)).1
+  scalarArray (enabled : extended = true) {s width size cap data} (prev : P s)
+      (small : width < 128) (length : List.length data = width * size)
+      (room : size ≤ cap) (fits : 24 + width * cap < 2 ^ 64) :
+      P (s.allocate ⟨⟨.singleThreaded 1, 248, width⟩,
+        .scalarArray width size cap data⟩).1
+  string {s} (prev : P s) (text : String) (cap : Nat)
+      (room : text.utf8ByteSize + 1 ≤ cap) (fit : 32 + cap < UInt64.size)
+      (literal : extended = false → cap = text.utf8ByteSize + 1) :
+      P (s.allocate (stringObject text cap)).1
+  ctor {s info vs words bytes} (prev : P s)
+      (ready : CtorReady RuntimeLimits.lean64 info) (ok : ArgumentGraph.Fields s vs)
+      (arity : vs.length = info.size) (nw : words.length = info.usize)
+      (nb : bytes.length = info.ssize) :
+      P (s.allocate (constructorWith info vs words bytes)).1
+  count {s i o before} (prev : P s) (found : s.heap i = some o)
+      (single : o.header.references = .singleThreaded before) (n : Nat) (fit : n < 2 ^ 31) :
+      P (s.replaceObject i (o.withReferences
+        (if n = 0 then .uncounted else .singleThreaded n)))
+
+/-- Placement starts in the caller's actual memory and preserves its blocks. -/
+def PlacedGraph (pointers : Name → Value) (digits : DigitTable) (initial : Memory.State)
+    (s : CertiLean.Runtime.State) : Prop :=
+  ∃ a m, a.digits = digits ∧ initial.PreservesExistingBlocks m ∧
+    HeapHeld .all pointers True initial.validBlock a s m
+
+/-- The same allocation proofs realize both kinds of graphs. Packed arrays
+use the exact width, size, capacity and stored bytes of their source image. -/
+theorem PlacedGraph.builder (pointers : Name → Value) (digits : DigitTable)
+    (initial : Memory.State) (extended : Bool) :
+    GraphBuilder extended (PlacedGraph pointers digits initial) where
+  empty := by
     exact ⟨BlockAllocation.entry initial.nextBlock digits, initial, rfl, .refl _,
       rfl, rfl, ⟨nofun, nofun⟩, fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => h, nofun⟩
-  | array _ fit room ok ih =>
+  skip := by
+    -- A freed slot has no source object. Reserve its address in the
+    -- embedding using a fresh block, without adding an object to the heap.
+    intro _ s ih
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨out, step, later⟩ := held.exists_array (capacity := 0) (elements := [])
+      (by unfold CapacityFits; decide) (Nat.le_refl _) (by intro v h; cases h) .nil
+    refine ⟨a.extend, out, same, kept.trans step, later.sourceNext_eq, later.targetNext_eq,
+      ⟨?_, held.wellFormed.validObjects⟩, later.avoidsReserved, later.reservedValid, ?_⟩
+    · intro i o found
+      exact Nat.lt_succ_of_lt (held.wellFormed.heapBelowNext i o found)
+    · intro i o found
+      have lt := held.wellFormed.heapBelowNext i o found
+      exact later.objects i o (by
+        simp only [CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert,
+          ite_eq_right (Nat.ne_of_lt lt)]
+        exact found)
+  array := by
+    intro s cap vs ih fit room ok
     obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
     obtain ⟨_, step, good⟩ := held.exists_array fit room ok.objects rel
     exact ⟨a.extend, _, same, kept.trans step, good⟩
-  | string _ text fit ih =>
+  scalarArray := by
+    intro _ s width size cap data ih small length room fits
     obtain ⟨a, m, same, kept, held⟩ := ih
-    obtain ⟨_, _, _, table, step, good⟩ := held.exists_string text fit
-    exact ⟨_, _, table.trans same, kept.trans step, good⟩
-  | ctor _ ready ok arity nw nb ih =>
+    obtain ⟨_, step, good⟩ := held.exists_scalarArray small length room fits
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
+  string := by
+    intro s ih text cap room fit _
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨out, storage, made⟩ := Contract.StringStorage.exists m text.length
+      (cells := Memory.injectBytes (CertiLean.Runtime.stringRuntimeBytes text))
+      (by simpa [Memory.injectBytes] using room) fit
+    have block := StringBlock.of_storage storage room fit
+    exact ⟨a.extend, out, same, kept.trans made.1,
+      (held.place (stringObject_valid room) (fun _ _ _ => nofun) made
+        (.one rfl block.one (block.validAccess (by decide)
+          (by simp [Memory.chunkSize]; omega) (by decide)))
+        (.writtenString block)).2⟩
+  ctor := by
+    intro s info vs words bytes ih ready ok arity nw nb
     obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
     obtain ⟨_, step, good⟩ := held.exists_constructor ready arity rel ok.objects nw nb
     exact ⟨a.extend, _, same, kept.trans step, good⟩
-  | closure _ fit ok few pointer ih =>
-    obtain ⟨a, m, same, kept, held⟩ := ih
-    obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
-    obtain ⟨_, step, good⟩ := held.exists_closure fit few pointer rel ok.objects
-    exact ⟨a.extend, _, same, kept.trans step, good⟩
-  | cell _ valid single contents ok ih =>
-    obtain ⟨a, m, same, kept, held⟩ := ih
-    obtain ⟨_, step, good⟩ :=
-      held.exists_cell valid single contents ok.objects (ok.word held.sourceNext_eq)
-    exact ⟨a.extend, _, same, kept.trans step, good⟩
-  | big _ n ih =>
-    obtain ⟨a, m, same, kept, held⟩ := ih
-    obtain ⟨_, step, good⟩ := held.exists_bigNumber n
-    exact ⟨a.extend, _, same, kept.trans step, good⟩
-  | @count s i o before _ found single n fit ih =>
+  count := by
+    intro s i o before ih found single n fit
     obtain ⟨a, m, same, kept, held⟩ := ih
     obtain ⟨m', store⟩ := m.store_exists_of_validAccess .int32 (a.embedding i) 0
       (.int (Int32.ofNat n).toUInt32)
@@ -153,6 +204,35 @@ theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s) (dig
     · split
       · trivial
       · exact (show n + 0 < 2 ^ 31 from fit)
+
+/-- Allocate each object with the existing runtime placement proofs. Keep
+every older block of the initial memory, even across count stores. This works for each table of
+digits, so a held heap can have big numbers whatever the table of the runtime is. -/
+theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s) (digits : DigitTable)
+    (initial : Memory.State) :
+    ∃ a m, a.digits = digits ∧ initial.PreservesExistingBlocks m ∧
+      HeapHeld .all pointers True initial.validBlock a s m := by
+  have b := PlacedGraph.builder pointers digits initial false
+  induction graph with
+  | empty => exact b.empty
+  | array _ fit room ok ih => exact b.array ih fit room ok
+  | string _ text fit ih => exact b.string ih text _ (Nat.le_refl _) fit (fun _ => rfl)
+  | ctor _ ready ok arity nw nb ih => exact b.ctor ih ready ok arity nw nb
+  | closure _ fit ok few pointer ih =>
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨ws, rel⟩ := ok.words held.sourceNext_eq
+    obtain ⟨_, step, good⟩ := held.exists_closure fit few pointer rel ok.objects
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
+  | cell _ valid single contents ok ih =>
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨_, step, good⟩ :=
+      held.exists_cell valid single contents ok.objects (ok.word held.sourceNext_eq)
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
+  | big _ n ih =>
+    obtain ⟨a, m, same, kept, held⟩ := ih
+    obtain ⟨_, step, good⟩ := held.exists_bigNumber n
+    exact ⟨a.extend, _, same, kept.trans step, good⟩
+  | count _ found single n fit ih => exact b.count ih found single n fit
 
 /-- All the objects of the allocated graph have their representation,
 including the recorded count and the data of each array, string or forced thunk. -/

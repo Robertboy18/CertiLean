@@ -441,6 +441,76 @@ def RouteTable.stringTests : RouteTable (.fixed .stringTests) where
     · exact (others op h i f named member).elim
     · exact fun held => ((held.2.reads h).2 (used op rfl i f named member)).1
 
+section
+
+variable {unit program : CheckedProgram} {runtime : Runtime.Interface}
+  {ids : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+  {P : List (Decl .impure)} {primitives : CertiLean.Runtime.Primitives}
+  {ctx : Direct.Context} {caller : Clight.Function}
+  {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+
+/-- Use the allocation rule at the caller's actual invariant. Every
+present declaration must have the checked signature and runtime contract. -/
+theorem RouteTable.allocationCalls (nodup : (unit.input.definitions.map Prod.fst).Nodup)
+    (defined : AllocationCall.Externals unit)
+    (contracts : ContractLayer.IncludesOf (Source.Model.FreshCall.all.map AllocationCall.entry)
+      runtime ghost)
+    (run : ∀ {op : Source.Model.FreshCall} {vs s t r}, op.Step vs s t r →
+      EntryRefines good ids (AllocationCall.entry op) ghost (presentBy op.dropped vs) s t r)
+    (closed : ∀ n vs s t r, R n vs s t r →
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+        (primitives.withTable Source.Model.FreshCall.table).call Source.Model.enter Source.Model.leave
+        n vs s t r) :
+    TableCallsRefineAt Source.Model.FreshCall.table good program runtime ids P primitives ctx caller R
+      (definitions := unit.input.definitions) := by
+  refine TableCallsRefineAt.of_runs (q := primitives) AllocationCall.callee
+    (fun op => (AllocationCall.entry op).spec.arguments) (fun op => by
+      change Source.Model.FreshCall at op
+      cases op <;> exact ⟨_, _, rfl⟩) ?_
+    (fun _ _ _ _ _ => id)
+    (EndToEnd.tableDefines .allocations AllocationCall.callee nodup defined) closed ?_
+  · rintro _ _ _ _ _ ⟨_, -, -, rfl, -⟩ _
+    rfl
+  intro op _ _ _ _ _ _ _ _ _ step typed
+  exact ((run (op := op) step).externalCallRunAt contracts
+    (List.mem_map_of_mem (Source.Model.FreshCall.mem_all op)) typed).fundefCallRunAt _ _
+
+/-- The clear-array proof admits arbitrary caller invariants that
+supply the read tie. Marking itself remains outside this route. -/
+theorem RouteTable.propagationCalls {strings : Prop}
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup)
+    (defined : ArrayLinearCall.Externals unit)
+    (contracts : ContractLayer.IncludesOf [Contract.ArrayMark.entry] runtime ghost)
+    (absent : ∀ id fd,
+      LP64ClightContext.context.identifier Source.Model.ArrayHeaderOp.linear.symbol = some id →
+      (id, .function fd) ∉ unit.input.definitions)
+    (reads : ∀ id fd,
+      LP64ClightContext.context.identifier Source.Model.ArrayHeaderOp.propagate.symbol = some id →
+      (id, .function fd) ∈ unit.input.definitions →
+      ∀ {w s m}, good w s m → @ArrayCall.ReadTie .constant strings w s m)
+    (closed : ∀ n vs s t r, R n vs s t r →
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+        (primitives.withTable Source.Model.ArrayHeaderOp.table).call Source.Model.enter Source.Model.leave
+        n vs s t r) :
+    TableCallsRefineAt Source.Model.ArrayHeaderOp.table good program runtime ids P primitives ctx caller R
+      (definitions := unit.input.definitions) := by
+  refine TableCallsRefineAt.of_runs (T := Source.Model.ArrayHeaderOp.table) (q := primitives)
+    ArrayLinearCall.callee ArrayLinearCall.parameters
+    (fun op => by cases op <;> exact ⟨_, _, rfl⟩) ?_
+    (fun _ _ _ _ _ => id)
+    (EndToEnd.tableDefines .arrayMarks ArrayLinearCall.callee nodup defined) closed ?_
+  · intro op _ _ _ _ step _
+    rw [(Source.Model.ArrayHeaderOp.Step.result (op := op) step).1]
+  intro op identifier fundef named member _ _ _ _ _ step typed
+  cases op with
+  | propagate =>
+    exact ((ArrayMarkCall.refinesAt (op := .propagate) (reads identifier fundef named member)
+      step).externalCallRunAt contracts (.head _) typed).fundefCallRunAt _ _
+  | linear => exact (absent identifier fundef named member).elim
+
+end
+
 /-- Calls that read one tagged argument and insert a fresh scalar array or string. -/
 def RouteTable.allocations : RouteTable (.fixed .allocations) where
   has _ _ := true
@@ -449,17 +519,8 @@ def RouteTable.allocations : RouteTable (.fixed .allocations) where
   refines := by
     intro _ _ _ _ _ _ framed _ _ _ _ nodup defined _ _ _ _ _ contracts _ _ primitives _ _ _
       closed
-    refine TableCallsRefineAt.of_runs (q := primitives) AllocationCall.callee
-      (fun op => (AllocationCall.entry op).spec.arguments) (fun op => by
-        change Source.Model.FreshCall at op
-        cases op <;> exact ⟨_, _, rfl⟩) ?_
-      (fun _ _ _ _ _ => id)
-      (EndToEnd.tableDefines .allocations AllocationCall.callee nodup defined) closed ?_
-    · rintro _ _ _ _ _ ⟨_, -, -, rfl, -⟩ _
-      rfl
-    intro op _ _ _ _ _ _ _ _ _ step typed
-    exact ((AllocationCall.refines (op := op) framed step).externalCallRunAt contracts
-      (List.mem_map_of_mem (Source.Model.FreshCall.mem_all op)) typed).fundefCallRunAt _ _
+    exact RouteTable.allocationCalls nodup defined contracts
+      (fun step => AllocationCall.refines framed step) closed
 
 /-- The ordinary array route permits propagation on its clear layout.
 Marking needs writable headers and is handled by the separate module rule. -/
@@ -470,23 +531,13 @@ def RouteTable.arrayMarks : RouteTable (.fixed .arrayMarks) where
   entries _ := [Contract.ArrayMark.entry]
   Defined := ArrayLinearCall.Externals
   refines := by
-    intro _ need _ _ _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _
+    intro _ need _ strings _ _ _ _ _ _ _ nodup defined others _ _ _ _ contracts _ _ primitives _ _ _
       closed
-    refine TableCallsRefineAt.of_runs (T := Source.Model.ArrayHeaderOp.table) (q := primitives)
-      ArrayLinearCall.callee ArrayLinearCall.parameters
-      (fun op => by cases op <;> exact ⟨_, _, rfl⟩) ?_
-      (fun _ _ _ _ _ => id)
-      (EndToEnd.tableDefines .arrayMarks ArrayLinearCall.callee nodup defined) closed ?_
-    · intro op _ _ _ _ step _
-      rw [(Source.Model.ArrayHeaderOp.Step.result (op := op) step).1]
-    intro op identifier fundef named member _ _ _ _ _ step typed
-    cases op with
-    | propagate =>
-      have on : need.arrays = true := Bool.of_not_eq_false fun off =>
-        others Source.Model.ArrayHeaderOp.propagate off identifier fundef named member
-      exact ((ArrayMarkCall.refines (op := .propagate) on step).externalCallRunAt contracts
-        (.head _) typed).fundefCallRunAt _ _
-    | linear => exact (others Source.Model.ArrayHeaderOp.linear rfl identifier fundef named member).elim
+    refine RouteTable.propagationCalls (strings := strings) nodup defined contracts
+      (others Source.Model.ArrayHeaderOp.linear rfl) ?_ closed
+    intro id fd named member w s m tie
+    exact tie.2.reads (Bool.of_not_eq_false fun off =>
+      others Source.Model.ArrayHeaderOp.propagate off id fd named member)
 
 /-- Ownership tests use the existing count invariant. The checked array store
 has an extra contract, so the ordinary runtime does not enable it. -/

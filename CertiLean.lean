@@ -4,12 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-/-
-Copyright (c) 2026 Robert Joel.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Robert Joel
--/
-
 module
 
 public import CertiLean.Assumption
@@ -211,6 +205,7 @@ public import CertiLean.Simulation.Concrete.Call.OrdinaryWarm
 public import CertiLean.Simulation.Concrete.Cases.ObjTagHeader
 public import CertiLean.Simulation.Concrete.Cases.ObjTagNat
 public import CertiLean.Simulation.Concrete.Closure.ApplyNode
+public import CertiLean.Simulation.Concrete.Closure.ArrayEntry
 public import CertiLean.Simulation.Concrete.Closure.Counts
 public import CertiLean.Simulation.Concrete.Closure.DirectWith
 public import CertiLean.Simulation.Concrete.Closure.KindedEntry
@@ -324,6 +319,9 @@ public import CertiLean.Tactic.Certify.Fresh.ForeignRuns
 public import CertiLean.Tactic.Certify.Held.Statics
 public import CertiLean.Tactic.Certify.Linked
 public import CertiLean.Tactic.Certify.Nat.Closing
+public import CertiLean.Tactic.Certify.OpenCalls.Address
+public import CertiLean.Tactic.Certify.OpenCalls.Scalars
+public import CertiLean.Tactic.Certify.OpenCalls.Tags
 public import CertiLean.Tactic.Certify.Paths.Big
 public import CertiLean.Tactic.Certify.LiveRoot.Retains
 public import CertiLean.Tactic.Certify.PersistentRef.Inclusion

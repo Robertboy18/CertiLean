@@ -504,7 +504,7 @@ the release may reach closures, whose blocks `good` relates to the source closur
 their headers in that case only. With `containers` (default `false`) it may reach counted arrays,
 thunks and references, and `DecrementFreesAt` asks their words at their blocks.
 -/
-def CountedDropFrees (projectionIds : ProjectionHeaderClight.Identifiers)
+def CountedDropFrees (_projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (invariant : Option (CertiLean.Runtime.State → Prop)) (objectId : FVarId)
     (bigs : Bool := false) (after : Option (CertiLean.Runtime.State → Prop) := invariant)

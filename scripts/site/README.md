@@ -30,20 +30,23 @@ names and diagnostics. For example, read `reports/Lake/Build/Trace.json.xz` with
 
 ## Refresh the figures
 
-The README, coverage guide and site use the same measurements.
+The site build writes `assets/levels.svg`, `assets/coverage.svg` and
+`coverage/report.md` next to the measured table. The guides link to those files.
+Check the output after building the site.
 
 ```sh
-python3 scripts/site/snapshot.py --tsv "$TABLE" --census-commit "$CENSUS_COMMIT" --write
-python3 scripts/site/snapshot.py --tsv "$TABLE" --census-commit "$CENSUS_COMMIT"
+python3 scripts/site/snapshot.py --tsv "$TABLE" --census-commit "$CENSUS_COMMIT" --out ../site
 python3 audit/decide/native/run.py report
 python3 -B -m unittest discover -s audit/decide/native -p 'test_report.py'
 ```
 
-`snapshot.py` changes only the marked sections of the two guides and
-`docs/figures/coverage.svg`. Without `--write` it checks those files. Its chart orders areas
-by compilation targets, displays the six largest, then pools the rest. The source count is the
-intersection of green and Lean source → C. Other conditions remain visible in the table.
-The site builds the same chart directly from its input TSV, including for small test fixtures.
+The area chart shows the six largest areas and pools the rest. Dark green counts
+source proofs among green results. The level chart counts proofs independently
+of the verdict. `check.py` checks both charts against a separate count of the rows.
+
+To embed a short summary in another guide, put `<!-- census -->` and
+`<!-- /census -->` on separate lines. Add `--embed GUIDE.md --write` to the
+snapshot command. Without `--write` the command only checks the files.
 
 `run.py report` regenerates `goals.svg`, `replacement.svg`, `timing.svg` and `results.md`
 from saved results. It also reads the paired timings in `goals.csv` to draw `paired.svg`.
@@ -88,9 +91,11 @@ python3 scripts/site/test_site.py
 
 - `module` and `name` identify the entry. `now` gives its verdict. A declaration without
   its own code has the value `never` and a reason. Every blocked target remains in the denominator.
-- `proof` gives the principal certificate kind. `refines` marks Level 1. A nonempty
-  `source` marks Level 2, including direct proofs. These counts overlap.
-  `theorem` and `sourceTheorem` identify the statements.
+- `proof` gives the principal certificate kind. Level 1 counts `refines` or
+  a separate `bodyRefinement` for the same function. The latter has its own
+  `bodyScope`, `bodyPremises` and `bodyDomains`. A nonempty `source` marks Level 2,
+  including direct proofs. These levels overlap. `theorem` and `sourceTheorem`
+  identify the selected statements.
 - `runtime`, `inputs`, `output` and `domains` describe their scope. Look up the domain
   keys in the inventory. `memory` and `given` flag extra memory and callback requirements.
   `assumptions` and `premises` give separate obligations.
@@ -98,7 +103,12 @@ python3 scripts/site/test_site.py
   is missing when the route provides a reason. `blockers` and `reason` explain rejections.
 - `calls` links related modules. `worlds`, `member`, `needs`, `stored` and `callbacks`
   describe closure certificates. `retry` links a function to its selected rerun.
-  `header` identifies a runtime header proof.
+  `header` identifies a runtime header proof. `externSymbol` is the symbol
+  of a separately supplied implementation. For unresolved symbols, `boundary`
+  distinguishes Lean exports, runtime wrappers, rejected matches, math library
+  functions and other linked code. [Providers.lean](Providers.lean) uses the
+  linker's checks to find `providerModule` and `provider` or report `providerError`.
+  These links never change a verdict.
 - `model.py` reads the table. `check.py` recounts the rows independently and verifies
   the rendered pages. The reference follows the module hierarchy, for example
   `api/CertiLean/Tactic/Axioms.html`.

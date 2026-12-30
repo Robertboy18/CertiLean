@@ -10,28 +10,53 @@ import all CertiLean.Tactic.Certify.Reduction
 
 public import CertiLean.Base.Names
 public import CertiLean.Contract.Registry
+public import CertiLean.Contract.Rows.BinderInfo
 public import CertiLean.Contract.Rows.Inline.Address
 public import CertiLean.Contract.Rows.Inline.ArrayUpdates
+public import CertiLean.Contract.Rows.Inline.BuildQuery
 public import CertiLean.Contract.Rows.Inline.BuildString
+public import CertiLean.Contract.Rows.Inline.ByteHash.Bytes
+public import CertiLean.Contract.Rows.Inline.ByteHash.Text
+public import CertiLean.Contract.Rows.Inline.ByteOrder.Claim
+public import CertiLean.Contract.Rows.Inline.ByteOrder.SliceClaim
 public import CertiLean.Contract.Rows.Inline.ColdTests
 public import CertiLean.Contract.Rows.Inline.Compare
 public import CertiLean.Contract.Rows.Inline.Constants
 public import CertiLean.Contract.Rows.Inline.ExactDivision
 public import CertiLean.Contract.Rows.Inline.Exclusive
+public import CertiLean.Contract.Rows.Inline.ExprCache.Claim
+public import CertiLean.Contract.Rows.Inline.FloatExports
+public import CertiLean.Contract.Rows.Inline.FloatMinMax
 public import CertiLean.Contract.Rows.Inline.Floats
+public import CertiLean.Contract.Rows.Inline.Kernel.AppRun
+public import CertiLean.Contract.Rows.Inline.Kernel.Expression
+public import CertiLean.Contract.Rows.Inline.Kernel.Level
+public import CertiLean.Contract.Rows.Inline.NatWord.Log
+public import CertiLean.Contract.Rows.Inline.NatWord.Shift
 public import CertiLean.Contract.Rows.Inline.Marks
+public import CertiLean.Contract.Rows.Inline.MulMod
 public import CertiLean.Contract.Rows.Inline.NatArith
 public import CertiLean.Contract.Rows.Inline.NumberCalls
+public import CertiLean.Contract.Rows.Inline.ObjectTag
 public import CertiLean.Contract.Rows.Inline.OfNat
 public import CertiLean.Contract.Rows.Inline.Owned
+public import CertiLean.Contract.Rows.Inline.RuntimeBound
 public import CertiLean.Contract.Rows.Inline.ScalarReserve
 public import CertiLean.Contract.Rows.Inline.ScalarUpdates
 public import CertiLean.Contract.Rows.Inline.Strings
-public import CertiLean.Tactic.Certify.Task.Start
 public import CertiLean.Contract.Rows.Inline.ToInt
+public import CertiLean.Contract.Rows.Inline.Token
 public import CertiLean.Contract.Rows.Inline.TrailingZeros
 public import CertiLean.Contract.Rows.Inline.Utf8
+public import CertiLean.Contract.Rows.Inline.Utf8Get.Claim
+public import CertiLean.Contract.Rows.Inline.Utf8Position.Next
+public import CertiLean.Contract.Rows.Inline.Utf8Position.Prev
+public import CertiLean.Contract.Rows.Inline.Utf8Validate.Claim
 public import CertiLean.Tactic.Certify.Built.Task
+public import CertiLean.Tactic.Certify.OptionalGraphs
+public import CertiLean.Tactic.Certify.ProjectionGraphs
+public import CertiLean.Tactic.Certify.String.Push.Row
+public import CertiLean.Tactic.Certify.Task.Start
 public import CertiLean.Tactic.Certify.Debug.PrintMerge
 public import CertiLean.Tactic.Certify.FreshObjects
 public import CertiLean.Tactic.Certify.HeaderRoute
@@ -57,10 +82,18 @@ keeps the declarations it adds under `f.certified`, among them
   such statements over the ways through the blocks, each with the parameters
   they examine fixed to their tags (`resultsOf`).
 
-On the call route (`certifyCalls`) they are `f.certified.computes`, `f.certified.total`
-and `f.certified.returns : ∀ x₀ … xₙ, Returns f.certified.program
-f.certified.function [.row₀ x₀, …] (.row (f x₀ …))`, whose result is the Lean
+The call route (`certifyCalls`) proves `f.certified.computes` and `f.certified.total`.
+When it proves `f.certified.returns : ∀ x₀ … xₙ, Returns f.certified.program
+f.certified.function [.row₀ x₀, …] (.row (f x₀ …))`, the result is the Lean
 definition applied to the arguments (`EndToEnd.Returns.of_computes`).
+The route can also obtain `f.certified.returnsAtCalls` from the total.
+
+A refinement of the recorded impure LCNF body is checked separately. The decision
+can add `f.certified.refines` alongside the computation. If a previous refinement
+under another header uses `f.certified.again.program`, the proof for
+`f.certified.program` goes under `f.certified.refines_program`. Each refinement
+has its own runtime scope and premises. Failure to add it leaves the principal
+certificate unchanged.
 
 For a declaration whose one parameter is an object of type `Option UInt32` and
 whose body is a `cases` block on it (the fragments `objectTag` and
@@ -133,13 +166,12 @@ budget is 35000, 25% above the largest.
 def kernelBudget : Nat := 35000
 
 /--
-`certilean f` adds `f.certified.refines` and, when every way through the
-body returns a computed scalar, `f.certified.returns`, the theorems that the Clight function of
-`f` refines its impure LCNF body and returns its result, and runs
-`#assert_axioms` on them and on `f.certified.total`, `f.certified.returnsAtCalls` and
-`f.certified.returnsValue` when certify states them; see `certifyDeclaration`, and
-`Imported.certifyImported` for a compiled declaration of an imported module, where `f` may also
-name, as written, the `private` declaration of one imported module (`resolveConst`).
+`certilean f` adds the route's principal certificate and its available return and
+total correctness theorems. The command's `#assert_axioms` line counts these claims
+(`certificateNames`). A separate refinement beside a computation is audited when
+the decision adds it. See `certifyDeclaration` and, for a compiled declaration of
+an imported module, `Imported.certifyImported`. The name `f` can also refer to a
+`private` declaration of one imported module (`resolveConst`).
 `certilean f by tac` proves the residual `f.certified.residual` of the validator route with
 `tac` first.
 

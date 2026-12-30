@@ -166,10 +166,11 @@ def externals (code : Code) : List String :=
     | _ => none
 
 /-- Whether the claim has a contract of the external function `name`: one of the code, or one of the
-data layers (`DataRuntimeIncludes`), of whose functions the bodies call `lean_is_scalar` and
-`lean_inc`. -/
+data layers (`DataRuntimeIncludes`). The bodies use the scalar test, the reference increment,
+and the two operations of `ConstructorRuntimeLayer`. -/
 def specifies (code : Code) (name : String) : Bool :=
-  ["lean_is_scalar", "lean_inc"].contains name || code.contracts.any (·.spec.name == name)
+  ["lean_is_scalar", "lean_inc", "lean_alloc_ctor", "lean_ctor_set"].contains name ||
+    code.contracts.any (·.spec.name == name)
 
 /-- The names that the body reaches and the code does not define. The claim holds in a program that
 defines the code and nothing else, where a call of such a name has no step, so no call that the claim

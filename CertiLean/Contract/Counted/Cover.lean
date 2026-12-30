@@ -40,7 +40,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool} {ambient : JoinEnv}
+  {fieldReads : CertiLean.Runtime.DeleteReads} {ambient : JoinEnv}
   {Op : Type} {T : Source.Model.CallTable Op} {op : Op}
   {definitions : List (Clight.Ident × Clight.GlobDef)}
 
@@ -84,26 +84,23 @@ theorem Covers.provides {bindings : Bindings Op}
       (∀ f args s t v, frame.R f args s t v →
         Source.closedCall (rt := CertiLean.Runtime.model p) P (p.withTable T).call
           Source.Model.enter Source.Model.leave f args s t v) →
-      TableCallsRefineAt T (WithCounts 0 good) program runtime ids P p
-        callee.directContext callee.lowered.function frame.R (definitions := definitions)) :
+      CallRules bindings.ordinary
+        (TableCallsRefineAt T (WithCounts 0 good) program runtime ids P p
+          callee.directContext callee.lowered.function frame.R (definitions := definitions))
+        (ImportRuns bindings T program runtime ids (WithCounts 0 good))) :
     Witness.CallsIn bindings T frame fieldReads := by
-  intro op d next ambient accepted rest
-  unfold Bindings.check at accepted
-  split at accepted
-  · rename_i fn found
-    let p := remainder T (primitives.withTables gives)
-    have closed : ∀ f args s t v, frame.R f args s t v →
-        Source.closedCall (rt := CertiLean.Runtime.model p) P (p.withTable T).call
-          Source.Model.enter Source.Model.leave f args s t v :=
-      fun _ _ _ _ _ called =>
-        Source.closedCall_mono (rt := CertiLean.Runtime.model (primitives.withTable T))
-          (wider := (p.withTable T).call) p.call
-          (fun _ _ _ _ _ => covers.insert) (frame.run.closed _ _ _ _ _ called)
-    intro _ _ ready _ _ same _
-    exact CheckedTable.step (primitives := p) (frame.run.keeps.withCounts 0) frame.safe
-      (fun _ _ _ _ old => old.1 op rfl) closed (calls closed) typed nodup
-      (member found) (listed found) accepted (rest ready.letDecl_next same)
-  · cases accepted
+  intro op d next ambient box header accepted rest
+  let p := remainder T (primitives.withTables gives)
+  have closed : ∀ f args s t v, frame.R f args s t v →
+      Source.closedCall (rt := CertiLean.Runtime.model p) P (p.withTable T).call
+        Source.Model.enter Source.Model.leave f args s t v :=
+    fun _ _ _ _ _ called =>
+      Source.closedCall_mono (rt := CertiLean.Runtime.model (primitives.withTable T))
+        (wider := (p.withTable T).call) p.call
+        (fun _ _ _ _ _ => covers.insert) (frame.run.closed _ _ _ _ _ called)
+  intro result bodyState
+  exact bindings.stepOf (p := p) (frame := frame) nodup member listed typed
+    (fun op _ _ _ _ old => old.1 op rfl) closed (calls closed) header accepted rest (result := result) (bodyState := bodyState)
 
 end CheckedTable
 

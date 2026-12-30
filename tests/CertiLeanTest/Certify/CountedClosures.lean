@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Linked
+import CertiLean.Tactic.Certify.Route.ArrayTargets
+import CertiLean.Simulation.Concrete.Laws
 import CertiLeanCertify.Claim
 
 /-!
@@ -305,5 +307,43 @@ example {name : Name} {arguments : Array (Arg .impure)} {excluded : List Name}
   simp [RouteWitness.letCheck, value]
 
 end Switch
+
+namespace ArrayEntry
+
+open CertiLean.CompCert.V318.Concrete.Laws.SeventeenArguments
+open CertiLean.EmitC
+
+-- The lowered seventeen-argument wrapper takes a pointer to an array.
+example : Closing.ArrayEntry.check 17 lowered.function = true := by
+  unfold Closing.ArrayEntry.check
+  rw [lowered_parameters]
+  rfl
+
+-- Neither a short declaration nor a direct pointer parameter qualifies.
+example : Closing.ArrayEntry.check 16 lowered.function = false ∧
+    Closing.ArrayEntry.check 17 { lowered.function with parameters :=
+      [(.one, RuntimeHeaderClight.objectPointerType LP64ClightContext.context)] } = false := by
+  exact ⟨rfl, rfl⟩
+
+@[noinline] def before (a : Nat) (f : Nat → Nat) : Nat :=
+  if a = 0 then f 3 else a
+
+/-- The possible call in `before` precedes the creation of the eighteen-argument
+closure. The body returns that closure without calling its array entry. -/
+def capture (f : Nat → Nat) (a b c d e g h i j k l m n o p : Nat) :
+    Option (Nat → Nat → Nat) :=
+  let r := before a f
+  some fun x y => a + b + c + d + e + g + h + i + j + k + l + m + n + o + p + r + x + y
+
+example (f : Nat → Nat) : (capture f 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15).isSome = true := rfl
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean capture
+
+#assert_axioms capture.certified.refines capture.certified.refines_reached
+  capture.certified.refines_direct_built Closing.ArrayEntry.notDirect Closing.ArrayEntry.noDirectRun
+
+end ArrayEntry
 
 end CertiLeanTest.Certify.CountedClosures

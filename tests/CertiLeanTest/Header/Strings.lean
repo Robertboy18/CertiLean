@@ -209,7 +209,7 @@ theorem utf8Get_inside {memory finalMemory : Memory.State} {x result : Value}
   have reads := Contract.StringRead.result_eq call (stringRep_object holds) (by decide)
   have outside : ¬ ((⟨2⟩ : String.Pos.Raw).IsValid "L∃∀N" ∨ "L∃∀N".utf8ByteSize ≤ 2) := by
     decide
-  rw [Contract.stringUtf8GetRead, if_neg outside] at reads
+  rw [Contract.stringUtf8GetRead, ite_eq_right outside] at reads
   cases reads
 
 /-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/

@@ -1,4 +1,4 @@
-"""Regenerate or check the Lean toolchain figure and coverage summaries in the guides."""
+"""Build the coverage figures and the report for the measured revision."""
 
 import argparse
 from html import escape
@@ -24,13 +24,48 @@ def area_counts(count, areas):
         yield "Other areas", tuple(map(sum, zip(*(values for _, values in ranked[6:]))))
 
 
+def text(x, y, label, size=16, color=INK, end=False, weight=400):
+    return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" '
+            f'text-anchor="{"end" if end else "start"}" font-weight="{weight}">'
+            f'{escape(str(label))}</text>')
+
+def chart(title, height, desc, body):
+    return "\n".join([
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="{height}" '
+        f'viewBox="0 0 800 {height}" role="img" font-family="DejaVu Sans, Arial, sans-serif">',
+        f"<title>{title}</title>", f"<desc>{escape(' '.join(desc))}</desc>",
+        '<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>', *body, "</svg>", ""])
+
+def levels(count):
+    """Use the denominator named on each bar. Imports and other conditions stay visible."""
+    rows = [
+        ("Level 1 · Optimized Lean → C", "Lean bodies", count("lib:All:optimized"), count("lib:All:bodies")),
+        ("Level 2 · Lean source → C", "compilation targets", count("source"), count("names")),
+        ("External calls with proofs", "external declarations",
+         count("lib:All:implemented"), count("lib:All:externals")),
+    ]
+    title = "Compilation checks across Init, Std, Lean, Lake and tools"
+    desc = []
+    body = [text(24, 36, title, 22, weight=700)]
+    for i, (label, unit, value, total) in enumerate(rows):
+        y = 76 + i * 60
+        desc.append(f"{label} covers {value:,} of {total:,} {unit}.")
+        body += [text(24, y, label, 17, weight=600),
+                 text(776, y, f"{value:,} of {total:,} {unit}", 16, INK, True),
+                 f'<rect x="24" y="{y + 10}" width="752" height="10" rx="5" fill="{RULE}"/>']
+        if value:
+            body.append(f'<rect x="24" y="{y + 10}" width="{752 * value / total:.2f}" '
+                        f'height="10" rx="5" fill="{GREEN}"/>')
+    note = f'{count("lib:All:imports"):,} Level 1 proofs require implementations of imported operations.'
+    desc.append(note)
+    body += [text(24, 248, note, 15, MUTED),
+             text(24, 270, "Proofs can depend on inputs, memory, callbacks and the runtime. The levels overlap.",
+                  15, MUTED)]
+    return chart(title, 288, desc, body)
+
+
 def figure(count, areas, commit):
     """A row spans all eligible names in its area. The green count includes the source proofs."""
-    def text(x, y, label, size=16, color=INK, end=False, weight=400):
-        return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" '
-                f'text-anchor="{"end" if end else "start"}" font-weight="{weight}">'
-                f'{escape(str(label))}</text>')
-
     rows = list(area_counts(count, areas))
     title = "Compilation checks across the Lean toolchain"
     desc = ["Each row shows the green claims and the subset "
@@ -60,11 +95,7 @@ def figure(count, areas, commit):
     body += [f'<path d="M24 156H776" stroke="{RULE}"/>',
              text(24, bottom, "Green counts each function once. Dark green marks proofs that start at the Lean definition.", 15, MUTED)]
     height = bottom + 24
-    return "\n".join([
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="{height}" '
-        f'viewBox="0 0 800 {height}" role="img" font-family="DejaVu Sans, Arial, sans-serif">',
-        f"<title>{title}</title>", f"<desc>{escape(' '.join(desc))}</desc>",
-        '<rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>', *body, "</svg>", ""])
+    return chart(title, height, desc, body)
 
 
 def summary(facts, commit, lean, detail):
@@ -72,6 +103,9 @@ def summary(facts, commit, lean, detail):
     link = "https://robertboy18.github.io/CertiLean/"
     coverage = percent(f["green"], f["names"])
     certified = percent(f["certificates"], f["names"])
+    bodies = f["lib:All:bodies"]
+    covered = bodies and bodies == f["lib:All:optimized"] and not f["unmeasured"]
+    scope = "every optimized Lean body" if covered else f"{f['lib:All:optimized']:,} of {bodies:,} Lean bodies"
     out = [f"**[Lean {lean} toolchain coverage]({link}progress.html)**", "",
            "| Proof | What Lean checks | Where to look |", "| --- | --- | --- |",
            "| Level 1 · Optimized Lean → C | The C model can match each terminating optimized run. "
@@ -80,6 +114,9 @@ def summary(facts, commit, lean, detail):
            f"and returns the Lean result. | [Source proofs]({link}source.html) |",
            "| Level 3 · Lean source → assembly | The assembly model returns the Lean result for "
            f"the compiled entry. | [Selected calls]({link}assembly.html) |", "",
+           f"Level 1 covers **{scope}** in the toolchain report. Some proofs require agreement "
+           "with separately compiled functions. External declarations have no Lean body to compile. "
+           f"[See which calls still need proofs]({link}externals.html).", "",
            f"Across all installed modules, **{certified}** of compilation targets have a proof. "
            f"**{coverage}** are green. Green allows explicit conditions on memory, inputs, callbacks "
            "and runtime behavior. The proof levels overlap. "
@@ -94,9 +131,21 @@ def summary(facts, commit, lean, detail):
         out.append(f"| {root} | {data} |")
     out += ["", "Each module comes from the installed toolchain. Tools includes the standalone "
             "drivers and exporters. Each entry has a compilation target. The two proof columns overlap. "
-            f"{f['direct']:,} source proofs go directly to C. Of the {f['source']:,} source proofs, "
+            f"{f['direct']:,} source proofs have no separate Level 1 theorem. Of the {f['source']:,} source proofs, "
             f"{f['every']:,} apply at every runtime interface. The others name a runtime in their statements.",
-            "", f"The reports also list {f['never']:,} names with no separate code to check. "
+            "", "### Lean bodies and external calls", "",
+            f"Level 1 covers {f['lib:All:optimized']:,} of {f['lib:All:bodies']:,} Lean bodies. "
+            f"{f['lib:All:imports']:,} require agreement with separately compiled operations. "
+            "Those proofs check the caller and list which imports must supply an implementation. "
+            "External calls stay in the overall totals. "
+            f"[Inspect the {f['unprovedexterns']:,} external declarations without proofs]({link}externals.html).", "",
+            "| Library | Lean bodies | Level 1 proofs | Require imports | External symbols | With proofs |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for root in (*LIBRARIES, "All"):
+        keys = ("bodies", "optimized", "imports", "externals", "implemented")
+        data = " | ".join(f"{f[f'lib:{root}:{k}']:,}" for k in keys)
+        out.append(f"| {root} | {data} |")
+    out += ["", f"The reports also list {f['never']:,} names with no separate code to check. "
             "They are searchable and excluded from the entry counts.", "",
             "| Verdict | Entries | What it requires |", "| --- | ---: | --- |",
             f"| Green | {f['green']:,} | The conditions of the reported theorem |",
@@ -109,6 +158,8 @@ def summary(facts, commit, lean, detail):
                 f"{f['given']:,} require caller-supplied callbacks to run correctly. "
                 f"Both apply to {f['both']:,}. Neither flag appears on {f['neither']:,}. "
                 "Check input domains and runtime requirements separately."]
+    out += ["", f"[Measured source](https://github.com/Robertboy18/CertiLean/tree/{commit}) · "
+            f"[Download the table]({link}census.tsv)"]
     return "\n".join(out)
 
 
@@ -118,21 +169,19 @@ def replace_section(text, new):
     return text.split(START)[0] + START + "\n\n" + new + "\n\n" + END + text.split(END)[1]
 
 
-def outputs(root, census, commit, lean):
-    """Prepare both documents before changing either one."""
-    updated = {}
-    for path in ("README.md", "docs/COVERAGE.md"):
-        old = (root / path).read_text(encoding="utf-8")
-        new = summary(census.facts, commit, lean, path == "docs/COVERAGE.md")
-        updated[path] = replace_section(old, new)
-    updated["docs/figures/coverage.svg"] = figure(census.facts.__getitem__, census.area_modules, commit)
-    return updated
+def outputs(facts, areas, commit, lean):
+    """Publish the counts with their input table, so both describe the same build."""
+    return {"assets/levels.svg": levels(facts.__getitem__),
+            "assets/coverage.svg": figure(facts.__getitem__, areas, commit),
+            "coverage/report.md": summary(facts, commit, lean, True) + "\n"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tsv", required=True)
     parser.add_argument("--census-commit", required=True)
+    parser.add_argument("--out", type=Path, required=True, help="the generated site's directory")
+    parser.add_argument("--embed", type=Path, help="also place a short summary between census markers")
     parser.add_argument("--write", action="store_true", help="update files instead of checking them")
     args = parser.parse_args()
     commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--verify", "--end-of-options",
@@ -142,15 +191,20 @@ def main():
     if not data or data["commit"] != commit:
         parser.error("expected the module inventory for the measured commit")
     census = Census(rows, data)
-    changes = outputs(ROOT, census, commit, lean_version(ROOT, commit))
-    for path, new in changes.items():
-        target = ROOT / path
+    lean = lean_version(ROOT, commit)
+    changes = {args.out / path: text for path, text in
+               outputs(census.facts, census.area_modules, commit, lean).items()}
+    if args.embed:
+        changes[args.embed] = replace_section(args.embed.read_text(encoding="utf-8"),
+                                              summary(census.facts, commit, lean, False))
+    for target, new in changes.items():
         if target.exists() and target.read_text(encoding="utf-8") == new:
             continue
         if not args.write:
-            raise SystemExit(f"{path} differs from the census. Run again with --write to update it.")
+            raise SystemExit(f"{target} differs from the census. Run again with --write to update it.")
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(new, encoding="utf-8")
-        print(f"Updated {path}")
+        print(f"Updated {target}")
 
 
 if __name__ == "__main__":

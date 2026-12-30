@@ -126,17 +126,25 @@ def externAndClosed (n : Int) : ByteArray × Int × Int :=
 static `bigWord` and a once cell. -/
 def wordAndClosedFirst (n : UInt64) : UInt64 := (wordAndClosed n).1
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean sevensAgain
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms sevensAgain.certified.refines sevensAgain.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean smallCountAgain
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in
 certilean instInhabitedSevens
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms instInhabitedSevens.certified.refines instInhabitedSevens.certified.total
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, info) in

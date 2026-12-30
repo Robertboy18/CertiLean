@@ -988,7 +988,7 @@ theorem _root_.CertiLean.Runtime.State.CountedAt.write {state : CertiLean.Runtim
   rw [CertiLean.Runtime.State.read_write] at read
   split at read
   · exact writtenCounted address
-      (by rw [CertiLean.Runtime.State.read_write, if_pos rfl]; exact read) object lookup
+      (by rw [CertiLean.Runtime.State.read_write, ite_eq_left rfl]; exact read) object lookup
   · exact counted address read object lookup
 
 /-- A local written with a value that is no heap reference is counted. -/
@@ -997,7 +997,7 @@ theorem _root_.CertiLean.Runtime.State.CountedAt.write_unheaped
     (unheaped : ∀ address, value ≠ .heap address) :
     (state.write written value).CountedAt written := by
   intro address read
-  rw [CertiLean.Runtime.State.read_write, if_pos rfl] at read
+  rw [CertiLean.Runtime.State.read_write, ite_eq_left rfl] at read
   exact absurd (Option.some.inj read) (unheaped address)
 
 /-- After a write of a counted local, the written local and every counted local before it are

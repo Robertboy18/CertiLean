@@ -15,6 +15,7 @@ CompCert 3.17, for the assembly package.
   model can match that run. Check the memory and callback conditions. An optimized
   replacement may differ from the Lean definition. A proof of a static value
   describes stored data and need not describe a function call.
+  [Caller proofs](#proofs-of-callers) list the obligations on imported functions.
 - **Level 2 starts at the definition.** Every execution on a represented input ends
   with the Lean result. The theorem names the representation, input domain and
   runtime. Read `total` and its scope in the module report.
@@ -78,7 +79,8 @@ The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
 - `f.certified.computes`, on the call route instead of `refines`: from every memory, some finite run of the call on the
   words of the arguments returns the word of `f a`, in a memory that keeps every existing block
   (`Runtime.Header.Inline.Computes`). It is an existential statement, says nothing about the other runs, and is not
-  counted as compiler IR → C refinement.
+  counted as compiler IR → C refinement. If the report also lists `bodyRefinement`,
+  that separate theorem supplies the Level 1 claim, with its own conditions.
 - `f.certified.returns`, when every way through the body returns a scalar: from every memory and continuation of every
   runtime interface, some run of the call returns the scalar that the body computes (`EndToEnd.Returns`, also an
   existential statement).
@@ -1204,6 +1206,37 @@ threads, or its representation of digits meet those conditions.
   to Clight, the C compiler, the linker and the start of the program are no part of the claims. The entries
   [above](#what-is-trusted) say what is checked about them.
 
+### Proofs of callers
+
+A function compiled separately can call an implementation absent from its C file.
+A proof with `fragment = imports` checks the caller in that file. The
+[interface](../CertiLean/Tactic/Certify/OpenCalls/Interface.lean) fixes each
+operation’s Lean name, external symbol, calling convention, argument and result
+types and erased arguments. The kernel checks lookup in the recorded program.
+An import cannot stand in for a function defined at that address.
+
+The [caller theorem](../CertiLean/Tactic/Certify/Report/Claim/OpenCalls.lean)
+quantifies over implementations. For a checked header body the source step
+is fixed. For each other operation, `Imports.Agreement` requires a provider
+to justify its source steps, including their effects on reference counts,
+constructors and local variables, the result type and the matching C call.
+The theorem still needs the runtime and initial state in its statement.
+Calls through closures can also require a callback proof.
+
+[Assignment.agreement](../CertiLean/Tactic/Certify/OpenCalls/Provided.lean)
+lets a client discharge these obligations individually. A proof for a callee
+must cover the signature and state at this call. A caller proof by itself
+gives no evidence that an installed implementation meets the contract or
+that all the imports return.
+
+`--plan` [chooses an order](../CertiLeanCertify/Plan.lean) for trying those
+proofs or a closure section, including a separate initializer. A report supplies
+the name and search order. The checker finds the callees again, checks the
+recording, constructs fresh proofs and audits their axioms. A linked initializer
+must also pass the same comparison with the local proof as in a full search.
+[Provider links](../scripts/site/Providers.lean) identify exports and wrappers
+to inspect. A matching link supplies no premise to the kernel.
+
 ### Calls supplied by the runtime
 
 All inline functions in `lean.h` are modeled for release builds with `NDEBUG`.
@@ -1718,6 +1751,31 @@ contracts.
 
 ### Runtime operations and their domains
 
+The following proofs use explicit Clight bodies. Applying them to the installed
+runtime requires the C and C++ transcriptions, target layout and build settings
+to match. Check each entry’s domain even when the function name is familiar.
+
+- [Tagged naturals](../CertiLean/Contract/Rows/Inline/NatWord) cover `Nat.log2`
+  and `Lean.Literal.natHash` below `2^63`. The `Nat.shiftLeft` rule bounds
+  the result, including the case of zero shifted by any count. The header
+  proof of [UInt64.mulMod](../CertiLean/Contract/Rows/Inline/MulMod.lean)
+  covers every triple of machine words.
+- [Floating-point operations](../CertiLean/Contract/Rows/Inline/FloatExports.lean)
+  cover binary32 and binary64. The bit casts model the bytes of the bound
+  parameter. Classification uses the exponent and fraction. Mapping compiler
+  builtins to those predicates and choosing the target's quiet NaN constants
+  belong to the transcription. [Extrema](../CertiLean/Contract/Rows/Inline/FloatMinMax.lean)
+  use the portable branch of `lean.h`. The model does not track exception flags.
+- [String and byte-array comparisons](../CertiLean/Contract/Rows/Inline/ByteOrder)
+  and [hashes](../CertiLean/Contract/Rows/Inline/ByteHash) use explicit byte
+  loops. The hash step specifies the function on the live bytes. It gives
+  no unfolding equation for an opaque Lean declaration. The [UTF-8 check](../CertiLean/Contract/Rows/Inline/Utf8Validate)
+  reads the supplied buffer within its bounds.
+- [Kernel metadata](../CertiLean/Contract/Rows/Inline/Kernel) has explicit
+  range and representation checks. [Build queries](../CertiLean/Contract/Rows/Inline/BuildQuery.lean)
+  describe the Linux build targeted by the header model. An opaque query’s
+  specified result can depend on the build flags.
+
 - **The runtime contracts.** Each external C function that a proved run calls enters as a named relation of a runtime
   layer (`IsScalarRuntimeLayer.Call`, `ConstructorRuntimeLayer.Call`, `RefCountRuntimeLayer.Call`,
   `OnceColdRuntimeLayer.Call`, `ImportRuntimeLayer.Call`, `Contract.layerRegistry` and others). Each is a specification
@@ -2011,10 +2069,10 @@ contracts.
   src/runtime/uv/net_addr.cpp). The parsers read the bytes of a borrowed string even with a compacted size
   in the header. The results and rendering rules agree with `Contract.IP`.
 - **Foreign calls that only allocate their answer.** [`Contract.foreignEntry`](../CertiLean/Contract/Answer.lean) is the
-  contract of the 144 runtime functions in [`Source.Model.foreignCalls`](../CertiLean/Source/Claim/ForeignCalls.lean):
+  contract of the 157 runtime functions in [`Source.Model.foreignCalls`](../CertiLean/Source/Claim/ForeignCalls.lean):
   files and directories, the environment, clocks, process data, locks, the calls of libuv, and nine
-  calls on tasks and promises (Lean 4.37.0, src/runtime/io.cpp, process.cpp, mutex.cpp, uv/*.cpp and
-  object.cpp, and lean.h; the table has the line of each function). The C names,
+  calls on tasks and promises, plus arithmetic and kernel data. The table gives the C source locations
+  for Lean 4.37.0. The C names,
   the parameters and the shapes of the results are read from Lean's own `extern` declarations and constructor layouts.
   The contract says: on arguments of the declared types the function takes a reference to each string that its answer
   shares, releases its owned arguments, and returns a value of the declared result type. Such a value is an unboxed
@@ -2023,6 +2081,14 @@ contracts.
   an error is, and a handle of the event loop has its reference in an atomic count. The function changes no other block
   that existed before. The changes of the counts are net. No answer has one new object at two places: such sharing is
   not modeled.
+
+  **Arithmetic and kernel data.** `UInt64.mulMod` returns the product reduced at full width, with wraparound
+  at modulus zero (lean.h:2376). `Lean.Expr.data` reads the first word after the object fields (lean.h:3724).
+  The row generator reads the layout of the compiled constructor, including computed fields. The relation
+  checks the tag, number of fields and size of the scalar area at the root. It admits finite trees. The
+  remaining kernel operations use the same answer relation in Lean and C. This leaves their results,
+  including expression equality and the choice of hash, to the runtime. The metadata constructors can
+  panic for large indices (kernel/expr.cpp:96, kernel/level.cpp:42). These rows cover normal returns.
 
   **Seven calls start a task or make a promise:** `Task.spawn`, `Task.map`, `Task.bind`, `BaseIO.asTask`,
   `BaseIO.mapTask`, `BaseIO.bindTask` and `IO.Promise.new` (object.cpp:1190–1361, io.cpp:1613–1646, lean.h:1617–1636).
@@ -2094,7 +2160,7 @@ contracts.
   compares the C types below.
 
   **We trust that the C types of the table fit those of the runtime.** The contract has the types with which the C code
-  of a module declares a function (`Contract.foreignSpec`). For all 144 rows we compared them with the definitions in
+  of a module declares a function (`Contract.foreignSpec`). For all 157 rows we compared them with the definitions in
   the sources of Lean 4.37.0. They are the same, except for the sign of one parameter in two rows: the priority of
   `Std.Internal.UV.System.osSetPriority` is `uint64_t` in the contract and `int64_t` in `lean_uv_os_setpriority`
   (uv/system.cpp:334), and the backlog of `Std.Internal.UV.TCP.Socket.listen` is `uint32_t` in the contract and `int32_t`

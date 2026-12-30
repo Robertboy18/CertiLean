@@ -889,10 +889,28 @@ def FunctionInfo.argumentTypes (info : FunctionInfo) :
     else
       return some (← ofImpureType parameter.type)
 
-/-- The C global function of the declaration `info`, with its result and parameter types. -/
-def functionGlobal (info : FunctionInfo) : Except Error SExpr := do
+/-- A closure stores a pointer of the checked entry type. Resolution of
+that pointer requires the same prototype in the linked program. -/
+def closureGlobal (info : FunctionInfo) : Except Error SExpr := do
   return .global info.cName
     (.function (← info.resultType) (← info.argumentTypes))
+
+/-- An ordinary import whose arguments are all void has a declaration
+`T f();` and no local definition. A local definition is lowered with the
+default convention. An ordinary declaration with zero source parameters
+is a variable and is handled separately by `leanFunctionReference`. -/
+def FunctionInfo.unprototypedImport (info : FunctionInfo) (noArguments : Bool) : Bool :=
+  info.declarationIsExternal && info.declarationMode == .ordinary &&
+    !info.signature.params.isEmpty && noArguments
+
+/-- Give a direct call the function type of its declaration or definition.
+Lowering checks it against the function resolved in the final program. -/
+def functionGlobal (info : FunctionInfo) : Except Error SExpr := do
+  let result ← info.resultType
+  let arguments ← info.argumentTypes
+  return .global info.cName
+    (if info.unprototypedImport arguments.isEmpty then .unprototypedFunction result
+      else .function result arguments)
 
 /--
 The reference of a full application of the declaration `info`: the callee of

@@ -28,8 +28,8 @@ header:
   it from the certificate of a complete program and the declarations of its header;
 * `UnboxEvaluation.exists_heap`: at such a type the source unbox reads a heap object;
 * `objectUnbox_callRuns`: the call returns the number and keeps the memory, and the assignment to `y`
-  stores it. The premise on the memory is that the scalar areas of the constructor objects are
-  related to the source heap (`ScalarHeapReady`), as for a read of a scalar field;
+  stores it. It uses only the scalar fields of potential boxes (`BoxReads`), which
+  are available in particular from the full scalar heap relation;
 * `LocatedEntryRelation.objectUnboxLetSimulation`: the step of the `let` for every result relation,
   the case of `LocatedEntryRelation.unboxLetSimulationOf` at these types.
 -/
@@ -92,6 +92,77 @@ theorem UnboxEvaluation.exists_heap {type : ScalarBoxingType}
     | exact ⟨_, rfl⟩
     | exact absurd object (by decide)
 
+/-- Every successful unbox of a heap value reads a constructor with no
+object fields and at most one machine word of payload. -/
+theorem UnboxEvaluation.small {source evaluated : CertiLean.Runtime.State}
+    {address : SourceAddress} {type : Expr} {result : SourceValue}
+    (unbox : CertiLean.Runtime.UnboxEvaluation .little type (.heap address) source evaluated result) :
+    ∃ obj words bytes, source.heap address = some obj ∧
+      obj.payload = .constructor [] words bytes ∧ 8 * words.length + bytes.length ≤ 8 := by
+  cases unbox with
+  | usize lookup _ payload => exact ⟨_, _, _, lookup, payload, by simp⟩
+  | uint64 lookup _ payload stored | float lookup _ payload stored
+  | float32 lookup _ payload stored =>
+    refine ⟨_, _, _, lookup, payload, ?_⟩
+    simp only [CertiLean.Runtime.Scalar.storedBytes?, CertiLean.Runtime.Scalar.storedBytesLE?,
+      Option.some.injEq] at stored
+    rw [← stored]
+    simp
+
+/-- The unbox depends on a single heap entry. -/
+theorem UnboxEvaluation.atHeap {source evaluated : CertiLean.Runtime.State}
+    {address : SourceAddress} {type : Expr} {result : SourceValue}
+    (unbox : CertiLean.Runtime.UnboxEvaluation .little type (.heap address) source evaluated result)
+    (heap : CertiLean.Runtime.Heap) (same : heap address = source.heap address) :
+    CertiLean.Runtime.UnboxEvaluation .little type (.heap address)
+      { source with heap } { source with heap } result := by
+  cases unbox with
+  | uint64 lookup tag payload stored => exact .uint64 (same.trans lookup) tag payload stored
+  | usize lookup tag payload => exact .usize (same.trans lookup) tag payload
+  | float lookup tag payload stored => exact .float (same.trans lookup) tag payload stored
+  | float32 lookup tag payload stored => exact .float32 (same.trans lookup) tag payload stored
+
+/-- Readback for just the objects that can represent heap boxes. In particular,
+a larger constructor can still be waiting for some of its scalar setters. -/
+def BoxReads (allocation : BlockAllocation) (source : CertiLean.Runtime.State)
+    (memory : Memory.State) : Prop :=
+  ∀ address obj words bytes, source.heap address = some obj →
+    obj.payload = .constructor [] words bytes → 8 * words.length + bytes.length ≤ 8 →
+    ConstructorScalarRelation [] words bytes memory (allocation.embedding address)
+
+/-- A complete scalar heap supplies the restricted readback. -/
+theorem BoxReads.ofHeap {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
+    {memory : Memory.State}
+    (ready : EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory) :
+    BoxReads allocation source memory :=
+  fun address obj words bytes lookup payload _ => ready address obj [] words bytes lookup payload
+
+/-- Restrict the scalar heap proof to the one box read by this call. -/
+theorem BoxReads.objectUnbox {allocation : BlockAllocation}
+    {source evaluated : CertiLean.Runtime.State} {memory : Memory.State}
+    {address : SourceAddress} {type : Expr} {result : SourceValue}
+    (reads : BoxReads allocation source memory)
+    (unbox : CertiLean.Runtime.UnboxEvaluation .little type (.heap address) source evaluated result) :
+    evaluated = source ∧ ∃ scalar : AllocatingBoxedScalar,
+      scalar.boxingType.expr = type ∧ result = .scalar scalar.sourceScalar ∧
+      Contract.ObjectUnbox scalar.boxingType [.pointer (allocation.embedding address) Offset.zero]
+        memory scalar.targetValue memory := by
+  let heap : CertiLean.Runtime.Heap := fun i => if i = address then source.heap i else none
+  have heapReady : EmbeddedConstructorScalarHeapRelation allocation.embedding heap memory := by
+    intro i o fields ws bs found kind
+    unfold heap at found
+    split at found
+    · subst i
+      obtain ⟨obj, words, bytes, lookup, payload, size⟩ := UnboxEvaluation.small unbox
+      rw [lookup] at found
+      cases found
+      rw [payload] at kind
+      cases kind
+      exact reads _ _ _ _ lookup payload size
+    · cases found
+  have step := UnboxEvaluation.atHeap unbox heap (by simp [heap])
+  exact ⟨by cases unbox <;> rfl, (heapReady.objectUnbox step).2⟩
+
 /-- The target value of a boxed number is related to its source number, in every world. -/
 theorem AllocatingBoxedScalar.valueRelation (scalar : AllocatingBoxedScalar)
     (allocation : BlockAllocation) :
@@ -107,8 +178,8 @@ theorem AllocatingBoxedScalar.canonical_unboxResult (scalar : AllocatingBoxedSca
 
 /-- **The call of `lean_unbox_<type>` at a type whose box is an object.** The program declares the
 function at `identifier` by its prototype in the header (`member`), the runtime includes the four
-contracts (`includes`), and the scalar areas of the constructor objects of `source` are related to
-`memory` (`scalarHeap`). Then the call and the assignment of its result do what the source unbox
+contracts (`includes`), and all possible boxes of `source` are readable in `memory`
+(`reads`). Then the call and the assignment of its result do what the source unbox
 says. -/
 theorem objectUnbox_callRuns
     {program : CheckedProgram} {runtime : Runtime.Interface} {ghost : MpzGhost}
@@ -128,7 +199,7 @@ theorem objectUnbox_callRuns
     (relation :
       GeneratedFunctionStateRelation Program.GeneratedMainInlineHeader.identifiers.projection
         program.composites locals allocation source memory)
-    (scalarHeap : EmbeddedConstructorScalarHeapRelation allocation.embedding source.heap memory) :
+    (reads : BoxReads allocation source memory) :
     UnboxCallRuns program runtime .little caller locals temps allocation source memory type.expr
       identifier (ScalarBoxingHeaderClight.unboxResult LP64ClightContext.context type)
       (ScalarBoxingHeaderClight.unboxResult LP64ClightContext.context type) := by
@@ -138,7 +209,7 @@ theorem objectUnbox_callRuns
   have objectBlock : target = .pointer (allocation.embedding address) Offset.zero :=
     (EmbeddedValueRelation.heap_iff.mp related).2
   subst objectBlock
-  obtain ⟨rfl, scalar, typed, rfl, admitted⟩ := scalarHeap.objectUnbox unbox
+  obtain ⟨rfl, scalar, typed, rfl, admitted⟩ := reads.objectUnbox unbox
   obtain rfl := ScalarBoxingArgumentExecution.scalarBoxingType_expr_injective typed
   let resolution :=
     (globalEnvironment program runtime memory).resolveFunctionMember namesNodup member locals absent
@@ -175,7 +246,7 @@ simulation when its continuation `next` has one from the entry after the call, a
 root (`nextSimulation`). The program has the generated-main definitions (`certificate`) and declares
 the unbox helpers (`members`), the runtime includes their contracts (`includes`), the primitives are
 little-endian and their unbox refines the concrete `UnboxEvaluation` (`boxing`), and the scalar
-areas of the constructor objects are related to the memory (`scalarHeap`). It is
+areas of all possible boxes are related to the memory (`reads`). It is
 `unboxLetSimulationOf` with the call `objectUnbox_callRuns`.
 -/
 theorem LocatedEntryRelation.objectUnboxLetSimulation
@@ -225,8 +296,7 @@ theorem LocatedEntryRelation.objectUnboxLetSimulation
         Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered.function
         lowered.stringTable functionContinuation loweringState targetLocals targetTemps
         allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail root)
-    (scalarHeap :
-      EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap targetMemory)
+    (reads : BoxReads allocation sourceState targetMemory)
     (sourceTyped : SourceStateTyped directContext sourceState)
     (sourceExecution :
       Exec (Runtime.model primitives) sourceJoins sourceState (.let declaration next)
@@ -286,7 +356,7 @@ theorem LocatedEntryRelation.objectUnboxLetSimulation
     (by
       rw [declarationType, littleEndian]
       exact objectUnbox_callRuns includes certificate.definitionNamesNodup object member
-        located.entry.invariant.state scalarHeap)
+        located.entry.invariant.state reads)
     sourceTyped sourceExecution nextSimulation
 
 end CertiLean.CompCert.V318.Concrete.Runtime

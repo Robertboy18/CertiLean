@@ -30,12 +30,13 @@ open CertiLean.Source.Model (StreamChannel)
 open CertiLean CertiLean.EndToEnd
 
 /-- Pure file facts, independent of the runtime slots, heap, callbacks,
-external answers and initial caller memory. -/
+external answers and initial caller memory. The value domain is unrestricted
+for files without cells. Other files require the types of the cached values. -/
 structure Certified {input : Closing.Input} (file : CheckedTable.File input)
-    (used : StreamChannel → Bool) : Prop where
+    (used : StreamChannel → Bool) (domain : (Name → SourceValue) → Prop := fun _ => True) : Prop where
   inline : input.inlineClosure = true
   internal : file.functions = Closing.moduleFunctions file.members
-  layout : ∀ roots value, file.Layout (StreamChannel.table roots) value
+  layout : ∀ roots value, domain value → file.Layout (StreamChannel.table roots) value
   tables : Closing.Input.TablesFile file.need input file.members file.excluded
   linked : ∀ slots, Linked input.program slots used
   bodies : ∀ {whole : Clight.ProgramInput} (contains : whole.Contains input.whole)
@@ -58,7 +59,8 @@ local notation "linkedFile" => file.inProgram contains starts
 
 /-- The counted function run inside a linked program, at the actual
 placement, entry heap and nesting depth of a caller. -/
-theorem Certified.runAt (checked : Certified file used) (found : member ∈ file.members)
+theorem Certified.runAt {domain} (checked : Certified file used domain)
+    (found : member ∈ file.members) (typed : domain value)
     (runtime : RouteRuntime (linkedInput).program baseRuntime (.tables gives) (entries slots))
     (linked : Linked (linkedInput).program slots used)
     (pointers : CodePointers (linkedInput).program (input.resolved.context input.runtime) codes)
@@ -72,7 +74,8 @@ theorem Certified.runAt (checked : Certified file used) (found : member ∈ file
         ((linkedFile).warm value) (linkedInput).program Program.GeneratedMainInlineHeader.identifiers.projection
         file.declarations member.function member.declaration member.code
         (RouteStrings (linkedInput).program) initial heap args s bound result final := by
-  have layout := (checked.layout roots value).inProgram contains starts
+  have original := checked.layout roots value typed
+  have layout := original.inProgram contains starts
   have tables := checked.tables.unit (.refl _) contains starts (runtime.tables rfl)
     (runtime.arrays rfl)
   have bodies := @checked.bodies whole contains starts roots slots value (MatchedApplyClosure calls)
@@ -83,7 +86,7 @@ theorem Certified.runAt (checked : Certified file used) (found : member ∈ file
     callbacks placed linked
     (List.mem_map_of_mem (f := Closing.Input.declaration) found)
     ((bodies (runtime.layers (MpzGhost.withMalloc initial heap).headed)).code found)
-    ((checked.layout roots value).lookup checked.internal found)
+    (original.lookup checked.internal found)
 
 /-- The reached-memory conclusion for an actual member of the file. The
 caller provides warm closed terms, the concrete slot placement, and any
@@ -112,6 +115,6 @@ theorem Certified.reached (checked : Certified file used) (found : member ∈ fi
     (baseRuntime := nestedRouteBase (linkedInput).program baseRuntime (depth + 1))
     (d := member.declaration) (fn := member.function) (code := member.code)
     (codes := codes) (gives := gives) premise (Placed roots slots)
-    (checked.runAt found runtime linked pointers callbacks roots)
+    (checked.runAt found trivial runtime linked pointers callbacks roots)
 
 end CertiLean.CompCert.V318.Concrete.Runtime.StdStream

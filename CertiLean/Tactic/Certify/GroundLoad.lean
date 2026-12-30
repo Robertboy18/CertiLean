@@ -21,7 +21,7 @@ open Lean.Elab.Term (TermElabM)
 open CertiLean.EmitC.ToClight (GroundValue)
 
 /-- Only the selected static matters. Validate its full use in the emitted body. -/
-private def read? (d : Decl .impure) : Option Name := do
+def read? (d : Decl .impure) : Option Name := do
   let .code (.let val next) := d.value | none
   let .fap f args := val.value | none
   guard args.isEmpty
@@ -30,15 +30,20 @@ private def read? (d : Decl .impure) : Option Name := do
   guard (val.fvarId == out)
   return f
 
-/-- Prove the global load on the exact slice of the file needed for its graph. -/
-private def loaded (spec : Name) (e : Evaluation) (key : String) (graph : GroundValue) :
-    TermElabM Expr := do
+/-- Check the exact C getter. The loaded word may come from an installed
+static image or a global slot written by a module initializer. -/
+def checkedGetter (spec : Name) (key : String) : TermElabM Expr := do
   let ns := spec ++ `certified
   let input := mkCIdent (ns ++ `input)
   let name := Syntax.mkStrLit key
   let goal ← elabClosed (ns ++ `total) (← `(GroundLoad.Checked $input
       ((GroundLoad.inspect ($input).function).get (by decide +kernel)) $name))
-  let checked ← checkedRecord (mkAppN (mkConst ``GroundLoad.Checked.mk) goal.getAppArgs)
+  checkedRecord (mkAppN (mkConst ``GroundLoad.Checked.mk) goal.getAppArgs)
+
+/-- Prove the global load on the exact slice of the file needed for its graph. -/
+private def loaded (spec : Name) (e : Evaluation) (key : String) (graph : GroundValue) :
+    TermElabM Expr := do
+  let checked ← checkedGetter spec key
   let items := (e.fileUnit Config.lp64InlineClosure).items
   let args := #[checked, Calls.quote (groundIndices items key),
     mkRawNatLit (groundFuel e), ← groundValueExpr graph]

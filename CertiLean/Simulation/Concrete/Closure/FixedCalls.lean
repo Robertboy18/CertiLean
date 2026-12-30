@@ -572,7 +572,7 @@ structure SourceFunction.InPlace (f : SourceFunction) : Prop where
   places : f.primitives.KeepsInPlace
   declared : f.declaration ∈ f.P
   isCode : f.declaration.value = .code f.code
-  checked : ∃ fieldReads, declsInPlaceWith fieldReads f.P = true
+  checked : ∃ fieldReads : Bool, declsInPlaceWith fieldReads f.P = true
 
 /-- **Every call of such a function keeps the objects**, with the closures that it applies at every
 nesting depth, when the calls of the other functions up to this depth do. -/

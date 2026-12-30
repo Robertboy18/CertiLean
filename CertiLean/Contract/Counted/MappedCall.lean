@@ -60,7 +60,7 @@ namespace BodyFrame
 variable {joins tags scalars closures : Bool} {suffix : Code .impure}
   {excluded : List Name} {checked : List (Decl .impure)}
   {gives : Source.Model.ForeignAnswers} {codes : Name → Value}
-  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {fieldReads : Bool} {ambient : JoinEnv}
+  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {fieldReads : CertiLean.Runtime.DeleteReads} {ambient : JoinEnv}
 
 /-- A validated prefix can run at a different primitive relation whenever
 each checked isolated node is ready for that relation. -/

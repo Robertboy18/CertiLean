@@ -59,7 +59,7 @@ the code point of `String.Pos.Raw.get text ⟨n⟩`. -/
 theorem stringUtf8GetRead_of_position {text : String} {n : Nat}
     (position : (⟨n⟩ : String.Pos.Raw).IsValid text ∨ text.utf8ByteSize ≤ n) :
     stringUtf8GetRead text n = some (.int (String.Pos.Raw.get text ⟨n⟩).val) :=
-  if_pos position
+  ite_eq_left position
 
 /-! The contract row of `lean_string_utf8_get`: the entry `stringUtf8GetEntry`, met by
 `stringReadModel stringUtf8GetRead` (`stringRead_model`), for `String.Pos.Raw.get` and

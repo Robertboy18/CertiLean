@@ -5,6 +5,7 @@ module
 public import CertiLean.Tactic.Certify.Sharing.Runtime
 public import CertiLean.Tactic.Certify.Sharing.Bindings
 public import CertiLean.Tactic.Certify.Debug.File
+public import CertiLean.Tactic.Certify.CheckedTable.AtGraph
 public import CertiLean.Tactic.Certify.CheckedTable.Check
 public import CertiLean.Tactic.Certify.CheckedTable.Arithmetic
 
@@ -108,6 +109,39 @@ theorem Verified.warm (v : Verified file member ordinary)
     (fun _ _ _ _ step => (Step.keeps safe step).1.1)
     input.contains.nodup v.linked (separate layout)
   exact fun _ _ _ held => held.closureHeap (by rw [v.closures]; exact Bool.or_true _)
+
+/-- A wrapper may read the map or set implementation from an initialized
+global. Every entry heap must represent the very same stored values as
+the source. This also covers once cells without assuming they terminate. -/
+def ReachedRuns (file : CheckedTable.File input) (member : Closing.Input)
+    (ordinary : List Contract.Entry) : Prop :=
+  ∀ (gives : Source.Model.ForeignAnswers) (base : MpzGhost → Runtime.Interface),
+    RouteRuntime input.program base (.tables gives) ordinary →
+    ∀ value, file.TypedCells value →
+    ∀ (codes : Name → Value) (calls : SourceCalls),
+    CodePointers input.program (input.resolved.context input.runtime) codes →
+    RouteForeignClosures file.need base input.program projection codes [] calls →
+    ∀ reserved allocation state memory,
+      HeapHeld .all codes True reserved allocation state memory →
+      ByteStorage allocation state memory →
+      file.warm value reserved allocation memory →
+      CheckedTable.File.AtGraph member input.program
+        (model input.program base (MpzGhost.withMalloc allocation state.heap).headed)
+        ((file.source (table (MatchedApplyClosure calls)) value
+          (MatchedApplyClosure calls) gives).closeCallsAt file.globals file.declarations)
+        reserved allocation state memory
+
+/-- Specialize the checked file to the supplied heap, keeping its code
+addresses, stored objects and writable byte storage fixed at entry. -/
+theorem Verified.reached (v : Verified file member ordinary) :
+    ReachedRuns file member ordinary := by
+  intro gives base ok value typed codes calls pointers callbacks reserved a s m held bytes placed
+  let apply := MatchedApplyClosure calls
+  refine CheckedTable.File.atGraph (file := file) (member := member) (T := table apply)
+    (apply := apply) (gives := gives) (base := model input.program base)
+    held (fun _ => bytes) placed ?_
+  intro args entry result final
+  exact v.warm ok typed pointers callbacks a s.heap args s entry result final
 
 /-- Graph inputs may have arbitrary aliases. A callback obligation covers
 the factory and the outer applications at all reached states. -/

@@ -98,7 +98,7 @@ private theorem observe_tagged {n : Nat}
   simp only [observe, taggedWord, UInt64.toNat_ofNat_of_lt' bound]
   rw [ite_eq_left (by omega), show (2 * n + 1) / 2 = n by omega]
 
-/-- Recover the tag, array length, string or Boolean byte from one block. -/
+/-- Recover the tag, array length, string or scalar field from one block. -/
 private theorem inspect_heap {addr : Nat} {r : Read} {piece : Piece}
     (placed : Placed a s m) (ok : inspect s (.heap addr) r = some piece) :
     observe m (.pointer (a.embedding addr) Offset.zero) r = some piece := by
@@ -127,6 +127,27 @@ private theorem inspect_heap {addr : Nat} {r : Read} {piece : Piece}
     rw [← same, Text.ofBytes?_stringRuntimeBytes] at read
     obtain rfl := Option.some.inj read
     simp [observe, stringAt_of_holds (str := str) holds, Text.of]
+  | elements _ => cases obj.payload <;> contradiction
+  | word count i =>
+    cases payload : obj.payload <;> simp only [payload] at read <;> try contradiction
+    next fields words bytes =>
+      split at read <;> try contradiction
+      next eq =>
+        subst count
+        obtain ⟨w, found, rfl⟩ := Option.map_eq_some_iff.mp read
+        have load := (held.scalars rfl _ _ _ payload).usizeRead i w found
+        simp at load
+        simp [observe, load]
+  | byte count i =>
+    cases payload : obj.payload <;> simp only [payload] at read <;> try contradiction
+    next fields words bytes =>
+      split at read <;> try contradiction
+      next eq =>
+        subst count
+        obtain ⟨b, found, rfl⟩ := Option.map_eq_some_iff.mp read
+        have load := (held.scalars rfl _ _ _ payload).scalarRead i b found
+        simp at load
+        simp [observe, load]
   | flag count =>
     cases payload : obj.payload <;> simp only [payload] at read <;> try contradiction
     next fields words bytes =>

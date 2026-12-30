@@ -88,10 +88,16 @@ inductive BridgeComparison where
   /-- Each body occurs verbatim in the checked recording. Local callbacks whose addresses
   alone occur in the section retain their prototypes, without `LEAN_EXPORT`. -/
   | closureSection
+  /-- The retained caller uses these local helpers through checked import signatures.
+  Their bodies require separate proofs. The enclosing recording may omit initializers. -/
+  | callerSection (cut : Bool) (providers : Array Name)
   /-- The same body and prototype checks after linking direct imports.
   `cut` records any omission of initializers by the enclosing bridge. -/
   | linkedSection (cut : Bool)
   deriving BEq, Repr
+
+private def callerSectionName (cut : Bool) : String :=
+  if cut then "caller-section-adapted" else "caller-section"
 
 private def linkedSectionName (cut : Bool) : String :=
   if cut then "linked-closure-section-adapted" else "linked-closure-section"
@@ -253,6 +259,10 @@ def claimLines (premises domains : Array String) (bridge? : Option BridgeCompari
       | some .adapted => #[adaptedLine]
       | some .closureSection => #["  bridge: closure-section (checked the retained bodies and \
           callback signatures against the emitter, leaving address-only callbacks as declarations)"]
+      | some (.callerSection cut providers) =>
+          #[s!"  bridge: {callerSectionName cut} (checked caller and prototypes{if cut then
+            ", with closed-term chains omitted" else ""})",
+            s!"  local calls requiring implementation proofs: {", ".intercalate (providers.toList.map toString)}"]
       | some (.linkedSection cut) => #[s!"  bridge: {linkedSectionName cut} \
           (checked the retained bodies and callback signatures after recompiling direct imports{if cut then
             ", with closed-term chains omitted from the enclosing file" else ""})"]
@@ -273,6 +283,8 @@ def claimFields (premises domains : Array String) (bridge? : Option BridgeCompar
     (match bridge? with
       | some .adapted => [("bridge", toJson "adapted")]
       | some .closureSection => [("bridge", toJson "closure-section")]
+      | some (.callerSection cut providers) =>
+          [("bridge", toJson (callerSectionName cut)), ("localCalls", toJson (providers.map toString))]
       | some (.linkedSection cut) =>
           [("bridge", toJson (linkedSectionName cut))]
       | some .header => [("bridge", toJson "header")]

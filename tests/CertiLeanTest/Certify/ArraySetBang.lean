@@ -56,4 +56,72 @@ def twice (xs : Array Nat) (i j x y : Nat) := (xs.set! i x).set! j y
 #guard_msgs (drop warning, all) in
 certilean twice
 
+section Tables
+
+open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC CertiLean.EmitC.Simulation CertiLean.EndToEnd
+
+variable {gives : CertiLean.Source.Model.ForeignAnswers} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
+    {members : List Closing.Input} {excluded : List Lean.Name}
+
+/-- Neither omitting the ownership family nor lifting to a new application
+depth enables array stores if the module lacks the write capability. -/
+theorem disabled (off : need.hasArrayCall .set = false) :
+    ¬ StoreTables true gives need base input members excluded := by
+  rintro ⟨_, on, _⟩
+  exact Bool.false_ne_true (off.symm.trans on)
+
+/-- Even a single runtime instance without the store contract excludes the
+checked variant. -/
+theorem noContract (ghost : MpzGhost)
+    (missing : ¬ ContractLayer.IncludesOf OwnedCall.entries (base ghost) ghost) :
+    ¬ StoreTables true gives need base input members excluded := by
+  rintro ⟨_, _, contracts⟩
+  exact missing (contracts ghost)
+
+#assert_axioms disabled noContract StoreTables.lift
+  Closing.Input.routeCheckedTablesModuleCallRefinesOver
+  Closing.Input.routeCheckedTablesModuleCallRefinesOverFields
+  Closing.Input.routeCheckedBuiltModuleCallRefines
+  Closing.Input.routeCheckedClosuresModuleCallRefines
+  Closing.Input.routeCheckedDirectModuleCallRefines
+
+end Tables
+
+/-- The stored value is read from initialized data. -/
+def saveLabel (xs : Array String) (i : Nat) := xs.set! i "ready"
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean saveLabel
+
+/-- A closure computes the element of the array. -/
+def saveResult (xs : Array Nat) (i x : Nat) (f : Nat → Nat) := xs.set! i (f x)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean saveResult
+
+def addConstant (x y : Nat) : Nat := x + y
+
+/-- The new element itself is a closure. -/
+def saveClosure (xs : Array (Nat → Nat)) (i x : Nat) := xs.set! i (addConstant x)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean saveClosure
+
+/-- Both a closure and an initialized constant are needed before the store. -/
+def saveApplied (xs : Array String) (i : Nat) (f : String → String) := xs.set! i (f "ready")
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean saveApplied
+
+#assert_axioms saveLabel.certified.refines_initial_statics saveResult.certified.refines_reached
+  saveClosure.certified.refines_reached saveApplied.certified.refines_initial_statics
+  saveResult.certified.refines_direct_built saveApplied.certified.refines_direct_built
+
 end CertiLeanTest.Certify.ArraySetBang

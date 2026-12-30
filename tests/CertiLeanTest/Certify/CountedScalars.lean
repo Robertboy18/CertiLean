@@ -221,6 +221,30 @@ def tick (t : Two) : Two :=
 #guard_msgs (drop warning, all) in
 certilean tick
 
+/-- When reuse fails the fresh arm copies `hash` and jumps to the shared
+`size_t` store. Both writes are necessary for a complete scalar readback. -/
+def move (s : Position) (p : USize) : Position :=
+  { s with pos := s.pos + p }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean move
+
+/-- In the opposite direction the fresh arm supplies the `size_t` field. -/
+def rehash (s : Position) (h : UInt64) : Position :=
+  { s with hash := h }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean rehash
+
+/-- A split initialization still gives the full claim at complete memories. -/
+example (codes : Name → Concrete.Value) : ∃ runtime projectionIds model view,
+    CountedStaticReachedRunsAt codes rehash.certified.program runtime projectionIds model view
+      (AtComplete rehash.certified.program codes fun _ _ _ => True)
+      rehash.certified.function rehash.certified.declaration rehash.certified.code :=
+  ⟨_, _, _, _, rehash.certified.refines_reached_complete _ (.least _ _ _) codes⟩
+
 /-- One wide constructor with one object field and two words of scalar data. -/
 private def fresh (target arg : FVarId) : Code .impure :=
   let shape : CtorInfo := ⟨``Two.mk, 0, 1, 0, 16⟩
@@ -246,6 +270,57 @@ example : RouteWitness.joinFill? (fill (.return ⟨`p⟩)) (fresh ⟨`j⟩ ⟨`x
 example : RouteWitness.joinFill?
     (fill (.sset ⟨`q⟩ 1 8 ⟨`b⟩ ImpureType.uint64 (.return ⟨`p⟩))) (fresh ⟨`j⟩ ⟨`x⟩) =
       none := by rfl
+
+/-- Initialize a single word of the new object and jump to the shared setter. -/
+private def partialWrite (x : FVarId) (offset : Nat) : Code .impure :=
+  let shape : CtorInfo := ⟨``Two.mk, 0, 1, 0, 16⟩
+  .let ⟨⟨`x⟩, `x, ImpureType.object, .ctor shape #[.fvar ⟨`names⟩]⟩
+    (.sset x 1 offset ⟨`b⟩ ImpureType.uint64 (.jmp ⟨`j⟩ #[.fvar ⟨`x⟩]))
+
+example : RouteWitness.joinFill? (fill (.return ⟨`p⟩)) (partialWrite ⟨`x⟩ 8) =
+    some (.return ⟨`p⟩) := by rfl
+
+/-- Repeating the first write, or writing the second word on a different
+object, cannot establish that the second word has been initialized. -/
+example : RouteWitness.joinFill? (fill (.return ⟨`p⟩)) (partialWrite ⟨`x⟩ 0) = none := by rfl
+
+example : RouteWitness.joinFill? (fill (.return ⟨`p⟩)) (partialWrite ⟨`q⟩ 8) = none := by rfl
+
+/-! ## Reading heap boxes during allocation -/
+
+/-- Two unboxes interleaved with a `size_t` store and a packed word store.
+Both fields come from the borrowed pair. -/
+def fromWords (names : List Nat) (words : @& (USize × UInt64)) : Position :=
+  ⟨names, words.1, words.2⟩
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean fromWords
+
+/-- The compiler drops the owned hash box between its unbox and the store. -/
+def fromHash (names : List Nat) (hash : Option UInt64) : Option Position :=
+  match hash with
+  | some value => some ⟨names, 3, value⟩
+  | none => none
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean fromHash
+
+/-- Enough scalar payload to distinguish this record from a box even in
+the absence of object fields. -/
+structure Point where
+  x : Float
+  y : Float
+
+def fromPair (p : Float × Float) : Point := ⟨p.1, p.2⟩
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean fromPair
+
+#assert_axioms fromWords.certified.refines_reached_complete
+  fromHash.certified.refines_reached_complete fromPair.certified.refines_reached_complete
 
 section Switch
 

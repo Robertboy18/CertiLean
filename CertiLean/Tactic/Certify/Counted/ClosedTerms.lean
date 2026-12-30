@@ -68,7 +68,7 @@ def originOf (recording : Recording) (evaluation : Evaluation) (members : List N
   if let some cell := cells.find? fun cell => CountedRoute.closureUse (bodies cell) == .applies then
     throw s!"the initializer of {cell.read.name} applies a closure"
   let some fieldReads := [false, true].find? fun fieldReads =>
-      CertiLean.Runtime.declsInPlaceWith fieldReads (initializersOf evaluation cells)
+      CertiLean.Runtime.declsInPlaceWith (.fields fieldReads) (initializersOf evaluation cells)
     | throw "an initializer stores a scalar field of an object, or deletes an object, that the checks \
         of its module do not find exclusive"
   let statics := CountedRoute.groundOf reads cells

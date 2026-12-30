@@ -145,7 +145,7 @@ def cellReader (reader more other : Expr) (fixed? : Option Expr := none)
     let claim ← inferType proof
     if writer then return ← writerStep reader more xs proof claim
     if claim.isForall then
-      let source ← Answers.valuesAt (reader.getAppFn.constName!.getPrefix ++ `refines)
+      let source ← Answers.valuesAt (reader.getAppFn.constName!.modifyBase Name.getPrefix ++ `refines)
       let header ← inferType (mkAppN source xs)
       unless header.isAppOf ``RouteClosuresModuleCallRefines do
         throwError "expected a reader with closure calls"

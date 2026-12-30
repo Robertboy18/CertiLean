@@ -8,6 +8,7 @@ module
 
 public import CertiLean.Contract.Rows.Inline.Claim
 public import CertiLean.Source.Claim.ScalarPayload
+public import Lean.Expr
 
 /-!
 # The calls of a Lean function
@@ -57,6 +58,7 @@ instance : Word Int32 := ⟨.uint32, Int32.toUInt32, 0⟩
 instance : Word Int64 := ⟨.uint64, Int64.toUInt64, 0⟩
 instance : Word ISize := ⟨.usize, fun a => a.toUSize.toUInt64, 0⟩
 instance : Word Bool := ⟨.uint8, fun a => if a then 1 else 0, false⟩
+instance : Word Ordering := ⟨.uint8, fun a => a.ctorIdx.toUInt8, .eq⟩
 instance : Word Char := ⟨.uint32, Char.val, 'a'⟩
 
 /-- The source value of a word. -/
@@ -100,6 +102,38 @@ instance {α : Type} [Word α] : Represents α where
 instance {α : Type} [Natural α] : Represents α where
   Is state a v := v = .tagged (Natural.number a) ∨ NatRep state (Natural.number a) v
   Returns state a v := NatRep state (Natural.number a) v
+
+/-- The cached data of an expression is a single 64-bit word. -/
+instance : Word Lean.Expr.Data := ⟨.uint64, fun a => a, (0 : UInt64)⟩
+
+/-- The object slots preceding the scalar area of each expression constructor.
+The computed field does not add an object slot. -/
+def ExprCache.slots : Lean.Expr → Nat
+  | .bvar .. | .fvar .. | .mvar .. | .sort .. | .lit .. => 1
+  | .const .. | .app .. | .mdata .. => 2
+  | .lam .. | .forallE .. | .proj .. => 3
+  | .letE .. => 4
+
+/-- The first eight bytes after the object fields, in the target byte order. -/
+def ExprCache.bytes (d : Lean.Expr.Data) : List UInt8 :=
+  ((CertiLean.Runtime.Scalar.uint64 d).storedBytes? .little).getD []
+
+/-- The representation needed to read an expression's computed field.
+It records the tag, object-slot count and stored `data` prefix. Child
+values and trailing bytes are not inspected by the projection. -/
+instance : Represents Lean.Expr where
+  Is s e v := ∃ a o, ∃ fields : List CertiLean.Runtime.Value, ∃ rest,
+    v = .heap a ∧ s.heap a = some o ∧
+    o.header.tag = e.ctorIdx ∧ fields.length = ExprCache.slots e ∧
+    o.payload = .constructor fields [] (ExprCache.bytes e.data ++ rest)
+
+/-- The runtime boxes the `Char` in an option's object slot, even
+though a standalone `Char` argument is an unboxed 32-bit scalar. -/
+instance : Represents (Option Char) where
+  Is state result v := match result with
+    | none => v = .tagged 0
+    | some c => ∃ a o, v = .heap a ∧ state.heap a = some o ∧ o.header.tag = 1 ∧
+        o.payload = .constructor [.tagged c.val.toNat] [] []
 
 instance : Represents Int where
   Is := IntRep

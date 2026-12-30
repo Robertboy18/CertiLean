@@ -345,7 +345,7 @@ open Lean in
 run_meta do
   let env ← getEnv
   let type := mkConst ``Nat
-  for width in #[0, 1, 32, 512] do
+  for width in #[0, 1, 4, 32, 512] do
     for n in #[0, width, width + 1, 2 * width + 3] do
       let entries := (Array.range n).map toExpr
       let quoted := Quote.mkSegmentedList type entries width

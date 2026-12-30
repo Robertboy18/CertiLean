@@ -762,7 +762,7 @@ def addBeside (f ns : Name) (source? : Option Name) (all : Bool := false) :
       if let .error { phase, reason, .. } ← (buildClosures f scope recording).run then
         throwError "{phase}: {reason}"
       pure (scope ++ `refines)
-  let claims ← addClaims f source.getPrefix source recording all
+  let claims ← addClaims f (source.modifyBase Name.getPrefix) source recording all
   if let .error { reason, .. } ← (auditedAxioms (claims.flatMap Claims.theorems)).run then
     throwError "the claims over all worlds fail the axiom audit: {reason}"
   return claims
@@ -778,7 +778,7 @@ def closureSource? (refines : Name) : CoreM (Option Name) := do
   let closures (e : Expr) := e.getUsedConstants.any [``HeaderRouteClosuresModuleCallRefines,
     ``RouteClosuresModuleCallRefines, ``RouteForeignClosures, ``RouteForeignClosuresAt].contains
   if closures claim || (((claim.getAppFn.constName?).bind env.find?).bind (·.value?)).any closures then
-    noteOtherForm (refines.getPrefix ++ `refines_over_worlds) (toString refines) claim
+    noteOtherForm (refines.modifyBase Name.getPrefix ++ `refines_over_worlds) (toString refines) claim
   return none
 
 /-- `certilean_everywhere f` adds the claims of `f` in every program that contains the program of

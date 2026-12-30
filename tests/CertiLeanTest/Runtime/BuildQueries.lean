@@ -1,10 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Contract.BuildText
-import CertiLean.Contract.Platform
-import CertiLean.EndToEnd.Closing.Route.CellTable
+
+module
+
+import all CertiLean.Contract.BuildText
+import all CertiLean.Contract.Platform
+import all CertiLean.EndToEnd.Closing.Route.CellTable
 import CertiLean.Tactic.Axioms
+import all Lean.DocString.Links
 
 /-! # Build queries in initializers
 
@@ -17,14 +21,15 @@ open CertiLean CertiLean.Source.Model CertiLean.EndToEnd
 open CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
 /-- The contract table uses the actual external query names. -/
-example : contract_rows% [System.Platform.getTarget, Lean.version.getSpecialDesc, Lean.getGithash] =
+example : contract_rows% [System.Platform.getTarget, Lean.version.getSpecialDesc,
+    Lean.getGithash, Lean.getManualRoot] =
     BuildText.all.map Build.entry := rfl
 
 section
 
 open CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime CertiLean.Source.Claim
 
-/-- **A runtime with one outcome per call meets the contracts of the three functions**: here one that copies the text
+/-- **A runtime with one outcome per call meets the contracts of all the build queries**: here one that copies the text
 from a buffer of its own. The contracts admit other memories too, and ask for one call. -/
 theorem texts_functional (ghost : MpzGhost) : ∃ runtime : Interface,
     ContractLayer.IncludesOf (BuildText.all.map Build.entry) runtime ghost ∧
@@ -84,7 +89,8 @@ example (q : BuildText) (s : Runtime.State) (n : Nat) :
 #guard_msgs in
 #eval BuildText.target.literal == System.Platform.target &&
   BuildText.specialDesc.literal == Lean.version.specialDesc &&
-  BuildText.githash.literal == Lean.githash
+  BuildText.githash.literal == Lean.githash &&
+  BuildText.manualRoot.literal == Lean.getManualRoot ()
 
 open CertiLean.Tactic.Header.Inline
 

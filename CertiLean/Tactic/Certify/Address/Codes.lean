@@ -31,7 +31,7 @@ def afterCodes (file : CheckedTable.File input) (member : Closing.Input)
 
 /-- Restrict the final heap invariant to the reader's requirements,
 keeping every closure code pointer and both byte-storage facts. -/
-theorem Verified.afterCodes (v : Verified file member ordinary)
+theorem Verified.afterCodes {stores : Bool} (v : Verified file member ordinary stores)
     (more : RouteConfig) (ids : ProjectionHeaderClight.Identifiers)
     (le : RouteConfig.Extends more file.need) : ∀ codes,
     AfterCells.WithTables input.program file.members file.module.statics file.module.cells

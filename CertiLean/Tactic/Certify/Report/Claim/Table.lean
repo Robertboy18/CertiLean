@@ -26,16 +26,59 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 open CertiLean.Tactic.Certify
 
+/-- A public `CountedStaticReachedRunsAt` theorem needs a reached
+memory. An independent proof at a larger domain can describe that
+domain separately. -/
+def staticOnly : ReachedMemories :=
+  { predicate := "ClosureStaticReached", others := #["only memories satisfying ClosureStaticReached"] }
+
+/-- The memory condition for `staticOnly` in a runtime scope. -/
+def staticOnlyScope : String :=
+  ". The claim covers only memories satisfying ClosureStaticReached, reached from an initial \
+    world with statics by closure and constructor placements and the permitted stores."
+
+/-- Use the exact syntax of an unread scalar field. -/
+private def unread (template : Template) : Template :=
+  let pattern := template.pattern.replace fun e =>
+    if e.isAppOfArity ``ScalarsFilled 5 then
+      some (mkApp3 (e.getArg! 0) (e.getArg! 2) (e.getArg! 3) (e.getArg! 4))
+    else none
+  { template with pattern }
+
+/-- Match a reached-statics premise at the exact body, with or without
+callback calls and with or without incoming scalar fields. Keep all
+template arguments so that each contract can check its own binders. -/
+def reached? (type : Expr) (plain calls : Template) : Option (Array Expr × Bool × Bool) := do
+  guard (type.getForallBody.isAppOfArity ``CountedStaticReachedRunsAt 10)
+  [(plain, false, true), (calls, true, true), (unread plain, false, false),
+    (unread calls, true, false)].findSome? fun (pattern, nested, scalars) => do
+      return (← pattern.instance? type, nested, scalars)
+
+/-- The checker may exclude unused runtime families declared elsewhere
+in the same translation unit. Require the exact list of standard names.
+The kernel checks these exclusions on the selected bodies. -/
+def exclusions? (env : Environment) (checked : Expr) : Option (List Name) := do
+  let file := unfoldNamed env checked
+  guard (file.isAppOfArity ``CheckedTable.File.mk 11)
+  let excluded := file.getArg! 8
+  if emptyList env excluded then return []
+  let (ty, names) ← (unfoldNamed env excluded).listLit?
+  guard (ty.isConstOf ``Name)
+  let items ← names.mapM (·.name?)
+  guard (items.all CertiLean.Runtime.Primitives.tableNames.contains)
+  return items
+
 /-- Read the literal switches and exact storage lists from the compiler's
 file. Both the head member and the body module must use this input. -/
 def file? (env : Environment) (input checked : Expr) :
     Option (Expr × Array String) := do
   let some name := input.constName? | none
   guard ((env.find? name).any (·.type.isConstOf ``Closing.Input))
-  guard (checked.isConstOf (name.getPrefix ++ `checkedFile))
+  guard (checked.isConstOf (name.modifyBase Name.getPrefix ++ `checkedFile))
   let file := unfoldNamed env checked
   guard (file.isAppOfArity ``CheckedTable.File.mk 11 && file.getArg! 0 == input)
-  guard (emptyList env (file.getArg! 8) && emptyList env (file.getArg! 9))
+  discard <| exclusions? env file
+  guard (emptyList env (file.getArg! 9))
   let (_, members) ← (file.getArg! 1).listLit?
   guard (members.head? == some input)
   let module := unfoldNamed env (file.getArg! 4)
@@ -46,7 +89,11 @@ def file? (env : Environment) (input checked : Expr) :
   let (_, cells) ← (unfoldNamed env (module.getArg! 4)).listLit?
   let config := file.getArg! 5
   let literal (e : Expr) := e.isConstOf ``Bool.false || e.isConstOf ``Bool.true
-  guard (literal (file.getArg! 6) && literal (file.getArg! 7))
+  -- Deletion carries either a literal field policy or a proof using the constructor tag.
+  let reads := file.getArg! 7
+  guard (literal (file.getArg! 6))
+  guard (reads.isConstOf ``CertiLean.Runtime.DeleteReads.tags ||
+    reads.isAppOfArity ``CertiLean.Runtime.DeleteReads.fields 1 && literal reads.appArg!)
   guard (config.isAppOfArity ``RouteConfig.mk 2 && literal config.appArg!)
   let needs := config.getArg! 0
   guard (needs.isAppOfArity ``RouteNeeds.mk 12 && needs.getAppArgs.all literal)
@@ -140,7 +187,7 @@ private def validated? (env : Environment) (reader : Name) (field : Option Nat)
     after.getArg! 2 == input)
   let ordinary := fixed?.getD after.appArg!
   let some name := input.constName? | none
-  let ns := name.getPrefix
+  let ns := name.modifyBase Name.getPrefix
   guard (unfoldNamed env program == mkApp (mkConst ``Closing.Input.program) input)
   guard (![initial, ordinary, names].any Expr.hasLooseBVars)
   guard (gives == .bvar 0 && program.isConstOf (ns ++ `program) &&

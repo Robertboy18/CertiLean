@@ -127,7 +127,7 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (_f ns : Name) (inl
     return ⟨checked.heartbeats + cost.heartbeats, checked.milliseconds + cost.milliseconds⟩
   kernelHeartbeats := kernelHeartbeats.push ("evaluation_eq", kernel.heartbeats)
   push (← StepCost.since mark "evaluation_eq"
-    (evaluationName :: checkedName :: equationName :: evaluationParts.map (equationName ++ ·)) kernel)
+    (evaluationName :: checkedName :: equationName :: (← evaluationPartNames equationName)) kernel)
   mark ← Mark.now
   let validName := ns ++ `valid
   let kernel ← inKernel <|

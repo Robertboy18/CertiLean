@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 module
 
-public import CertiLean.EndToEnd.Closing.Join.Line
+public import CertiLean.EndToEnd.Closing.Route.Sparse
 
 /-!
 # The callee of a body of the counted route
@@ -116,8 +116,8 @@ theorem localReady_of_routeValueCheck {bound : List FVarId} {type : Expr}
 Members of a module use the same recording, hence the same local name table. -/
 def routeChecksWith (reference : Input) : Bool :=
   input.isCode &&
-    joinLineCheck input.routeValueCheck (joinLineGlobals input.directContext input.code)
-      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code &&
+    Sparse.check input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) input.code &&
     selfCallsCheck input.directContext.currentFunction
       input.directContext.currentParameters.toList input.code &&
     input.functionCheck && input.calleeEntryCheck && input.namesCheck && reference.localNamesCheck &&
@@ -132,8 +132,8 @@ body of the line route with join points whose `let` values pass `routeValueCheck
 arguments of its self calls. -/
 structure RouteCalleeReady : Prop extends input.CalleeEntryReady where
   body :
-    JoinLineReady input.routeValueCheck (joinLineGlobals input.directContext input.code)
-      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code
+    Sparse.Ready input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) input.code
   selfCalls :
     Readiness.CodeSelfCallsReady input.directContext.currentFunction
       input.directContext.currentParameters.toList input.code
@@ -146,7 +146,7 @@ theorem of_routeCalleeCheck (checked : input.routeCalleeCheck = true) : input.Ro
   exact {
     toCalleeEntryReady :=
       of_calleeEntryChecks input isCode function entry names localNames externName
-    body := JoinLineReady.of_joinLineCheck body
+    body := Sparse.of_check _ _ _ _ body
     selfCalls := selfCallsReady_of_selfCallsCheck selfCalls }
 
 /-- `of_routeCalleeCheck` with the test run on the input with an evaluation equal to its own
@@ -190,18 +190,23 @@ theorem of_routeChecksWith (reference : Input) (same : input.recording = referen
 variable {input}
 
 /-- **The callee of a body of the counted route**, at every checked program with the input of
-`input.program` and every runtime interface: `CalleeEntryReady.joinedCallee` with the globals
-`joinLineGlobals input.directContext input.code`. -/
+`input.program` and every runtime interface: `CalleeEntryReady.joinedCallee` with the checked table of constructor
+tags. Function arities do not depend on that table. -/
 noncomputable def RouteCalleeReady.callee (ready : input.RouteCalleeReady)
     (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     [SameInput program input.program] : JoinedCallee program runtime :=
   ready.toCalleeEntryReady.joinedCallee ready.selfCalls
     (PartialApplicationLocalReadiness.Environment.empty
-      (ready.body.localPartialApplicationsReady localReady_of_routeValueCheck))
-    (joinLineGlobals input.directContext input.code) (contextCoversGlobals_joinLineGlobals _ _)
+      (ready.body.line.localPartialApplicationsReady localReady_of_routeValueCheck))
+    (Sparse.globals input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) input.code)
+    (contextCoversGlobals_of_functionArity rfl)
     (by
       rw [← input.cParameters_eq]
-      exact ready.body.codeReady_parameters letReady_of_routeValueCheck)
+      apply ready.body.line.codeReady_parameters
+      intro scope bound type value variables checked
+      have letReady := letReady_of_routeValueCheck variables checked
+      cases value <;> exact letReady)
     program runtime
 
 end Input

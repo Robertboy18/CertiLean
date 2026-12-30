@@ -412,9 +412,9 @@ theorem sections_render {moduleName : Name} {environment : Resolve.EmitEnvironme
           simp only [hmain]
           cases hentry : EntryPointClight.build moduleName environment main with
           | error e =>
-              simp [hentry, Functor.map, Except.map, Except.mapError] at built
+              simp [hentry, Functor.map, Except.map] at built
           | ok entry =>
-              simp only [hentry, Functor.map, Except.map, Except.mapError,
+              simp only [hentry, Functor.map, Except.map,
                 Except.ok.injEq] at built
               subst built
               rw [entryPoint_render hentry]

@@ -55,12 +55,39 @@ def Provides (file : File input) (T : Source.Model.CallTable Op) (bindings : Bin
       file.excluded file.checked gives codes good,
       Witness.CallsIn bindings T frame file.fieldReads
 
+/-- Filtering ordinary families changes no presented primitive. An
+additional operation either has an original name excluded by the
+layout, or a table name distinct from the object-tag primitive. -/
+theorem Selection.presented (choice : Selection O T keep) (layout : file.Layout O value)
+    (apply : Application) :
+    PreservesPresented (selected (input := input) (file.standardProfile inline layers) keep)
+      (((file.base value apply).withPartialApply file.globals).withTable T) := by
+  intro target found args s t v called
+  rcases called with old | ⟨op, same, _⟩
+  · exact layout.presented (inline := inline) (layers := layers) apply target found
+      args s t v (.inl old)
+  cases tagged : file.tag with
+  | none => simp [selected, standardProfile, tagged] at found
+  | some proof =>
+    simp only [selected, standardProfile, tagged, RouteProfile.withObjectTag] at found
+    obtain ⟨layer, _, rfl⟩ := Option.map_eq_some_iff.mp found
+    change T.name op = ``getObjTagNat at same
+    rcases choice.names op with ⟨x, name⟩ | ⟨listed, _⟩
+    · exact absurd (name.symm.trans same) ((layout.tagged (by rw [tagged]; rfl)).2 x)
+    · apply False.elim
+      apply CertiLean.Runtime.Primitives.notMem_primNames_of_mem_tableNames listed
+      rw [same, Source.primNames]
+      exact List.mem_append_right _ List.mem_cons_self
+
 /-- The restricted check is sound for every member. Both the ordinary
 suffix and the checked prefix use the very same disjoint names. -/
-theorem SelectedBodies.ready
+theorem SelectedBodies.readyOfPresented
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (bodies : file.SelectedBodies T bindings value apply inline layers keep)
-    (choice : Selection O T keep) (layout : file.Layout O value) (noTag : file.tag = none)
+    (choice : Selection O T keep) (layout : file.Layout O value)
+    (presented : PreservesPresented
+      (selected (input := input) (file.standardProfile inline layers) keep)
+      (((file.base value apply).withPartialApply file.globals).withTable T))
     (outside : ∀ name ∈ CertiLean.Runtime.Primitives.tableNames, file.functions name = none)
     (rules : file.Provides T bindings value apply runtime gives codes good) :
     file.Ready T value apply runtime gives codes good := by
@@ -71,16 +98,25 @@ theorem SelectedBodies.ready
   · rw [same]
     exact fun _ _ _ warm => warm.1 m member
   · let ordinary := selected (input := input) (file.standardProfile inline layers) keep
-    have presented : PreservesPresented ordinary
-        (((file.base value apply).withPartialApply file.globals).withTable T) := by
-      intro target found
-      simp [ordinary, selected, standardProfile, noTag] at found
     intro _ _ typed
     exact Witness.checkAt_sound (frame := frame) (ambient := JoinEnv.empty) (base := ordinary) (rules m member g frame)
       (choice.separate layout) rfl
       (validates_of_available rfl (layout.mapped_prim_of_extra (choice.extra layout outside) apply)
         (choice.available layout apply) presented rfl)
       witness [] _ checked BodyFrame.Scope.empty (JoinEnv.Extends.empty _) typed
+
+/-- Files with no presented tag wrapper discharge the presentation
+condition directly, with the original body and table assumptions. -/
+theorem SelectedBodies.ready
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (bodies : file.SelectedBodies T bindings value apply inline layers keep)
+    (choice : Selection O T keep) (layout : file.Layout O value) (noTag : file.tag = none)
+    (outside : ∀ name ∈ CertiLean.Runtime.Primitives.tableNames, file.functions name = none)
+    (rules : file.Provides T bindings value apply runtime gives codes good) :
+    file.Ready T value apply runtime gives codes good := by
+  refine bodies.readyOfPresented choice layout ?_ outside rules
+  intro target found
+  simp [selected, standardProfile, noTag] at found
 
 /-- Run a file at a covering table. The proof of ordinary calls still
 uses the full source union including every scheduled transition. -/

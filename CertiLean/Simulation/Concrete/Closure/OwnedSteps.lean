@@ -262,7 +262,7 @@ theorem _root_.CertiLean.EvalArgs.perm_erased {primitives : Primitives}
               have read : State.read state _ = some _ := read
               obtain ⟨extra, perm, erased⟩ := rest tail_eq
               refine ⟨extra, ?_, erased⟩
-              simp only [List.filterMap_cons, read, List.cons_append]
+              simp only [List.filterMap_cons, read]
               exact perm.cons _
 
 end CertiLean.Runtime

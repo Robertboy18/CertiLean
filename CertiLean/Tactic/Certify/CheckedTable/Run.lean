@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CertiLean.Tactic.Certify.CheckedTable.Layout
+public import CertiLean.Tactic.Certify.Route.OwnedTables
 
 /-!
 # Running a counted file with additional operations
@@ -101,9 +102,8 @@ def WarmRun (file : File input) (value : Name → SourceValue) (runtime : Runtim
       (GeneratedValueType · d.type) (nonvoidEntries d.params.toList args) s
       (Source.Model.leave s final) result
 
-/-- Run the counted module once the dispatch proof has supplied every
-callee, including all calls at any supplementary symbol. -/
-theorem runWith {A : Type} {O : Source.Model.CallTable A}
+section
+variable {A : Type} {O : Source.Model.CallTable A}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {layers : RouteLayers input.program (baseRuntime (MpzGhost.withMalloc entry heap).headed)
       (MpzGhost.withMalloc entry heap).headed true}
@@ -120,7 +120,15 @@ theorem runWith {A : Type} {O : Source.Model.CallTable A}
       apply codes good)
     {d : Decl .impure} (member : d ∈ file.declarations)
     {code : Code .impure} (body : d.value = .code code)
-    {fn : Clight.Function} (lookup : file.functions d.name = some fn) :
+    {fn : Clight.Function} (lookup : file.functions d.name = some fn)
+
+include layers layout extra fresh safe laws ready apps member body lookup
+
+/-- The store law is available at the ordinary route tie. Other invariants
+can use every operation supported by their own `Supports` witness. -/
+private theorem runUnder {stores : Bool}
+    (available : StoreTables stores gives file.need baseRuntime input file.members file.excluded)
+    (needsTie : stores = true → good = file.tie codes entry heap) :
     file.WarmRun value (baseRuntime (MpzGhost.withMalloc entry heap).headed)
       (file.source T value apply gives) good fn d code := by
   have undeclared := layout.undeclared_of_targets (by
@@ -148,13 +156,34 @@ theorem runWith {A : Type} {O : Source.Model.CallTable A}
     (fun _ found _ _ _ _ called => read fresh (Closing.tablesStored_of_cell found) called)
     member body lookup args s bound result final typed params execution
   intro R closed directContext caller sameTable
-  exact laws.arithmetic.allTables id laws.arrays laws.external (sameTable ▸ tables.defined) layers.data.isScalar
-    ((tables.arrays _).mono fun _ found => List.mem_append_left _ found)
-    ((tables.arrays _).mono fun _ found => List.mem_append_right _ found)
-    (tables.contracts _) (fun _ _ _ _ _ => within) closed
+  cases stores with
+  | false =>
+      exact laws.arithmetic.allTables id laws.arrays laws.external (sameTable ▸ available.defined) layers.data.isScalar
+        ((available.arrays _).mono fun _ found => List.mem_append_left _ found)
+        ((available.arrays _).mono fun _ found => List.mem_append_right _ found)
+        (available.contracts _) (fun _ _ _ _ _ => within) closed
+  | true =>
+      have eq := needsTie rfl
+      subst good
+      obtain ⟨tables, enabled, contracts⟩ := available
+      exact ownedTables (MpzGhost.withMalloc_framed entry heap) enabled (sameTable ▸ tables.defined)
+        layers.data.isScalar (tables.arrays _) (tables.contracts _) (contracts _)
+        fun _ _ _ _ _ call =>
+          Source.closedCall_of_le (fun _ _ _ _ _ => within) (closed _ _ _ _ _ call)
 
-/-- Specialize the runner to the ordinary counted route and function map. -/
-theorem run_of_ready {A : Type} {O : Source.Model.CallTable A}
+include tables in
+/-- Run the counted module once the dispatch proof has supplied every
+callee, including all calls at any supplementary symbol. -/
+theorem runWith :
+    file.WarmRun value (baseRuntime (MpzGhost.withMalloc entry heap).headed)
+      (file.source T value apply gives) good fn d code :=
+  runUnder (layers := layers) layout extra fresh safe laws ready apps member body lookup
+    (stores := false) tables (by simp)
+
+end
+
+section
+variable {A : Type} {O : Source.Model.CallTable A}
     {layers : RouteLayers input.program (baseRuntime (MpzGhost.withMalloc entry heap).headed)
       (MpzGhost.withMalloc entry heap).headed true}
     (layout : file.Layout O value)
@@ -170,17 +199,37 @@ theorem run_of_ready {A : Type} {O : Source.Model.CallTable A}
       apply codes entry heap)
     {d : Decl .impure} (member : d ∈ file.declarations)
     {code : Code .impure} (body : d.value = .code code)
-    {fn : Clight.Function} (lookup : file.functions d.name = some fn) :
+    {fn : Clight.Function} (lookup : file.functions d.name = some fn)
+
+include layers layout extra fresh safe map ready apps member body lookup
+
+/-- Run with either ordinary tables or the supplementary ownership
+proof. For a checked array store the body still validates its original
+table call, independently of the separate definition check. -/
+theorem runAtStores {stores : Bool}
+    (available : StoreTables stores gives file.need baseRuntime input file.members file.excluded) :
     ∀ args s bound result final,
       RouteWarmCallRefines codes file.globals file.need baseRuntime (file.source T value apply gives)
         (file.warm value) input.program Program.GeneratedMainInlineHeader.identifiers.projection
         file.declarations fn d code (RouteStrings input.program) entry heap args s bound result final := by
   have framed := MpzGhost.withMalloc_framed entry heap
-  exact runWith (layers := layers) layout extra fresh safe tables
+  exact runUnder (layers := layers) layout extra fresh safe
     ⟨RouteTie.step (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
       framed.headed, fun h => h, map.outside rfl, map.refines codes entry heap,
       RouteTie.tableKeeps framed, RouteTie.arrayRules framed, RouteTie.callsAt framed⟩
-    ready apps member body lookup
+    ready apps member body lookup available (fun _ => rfl)
+
+include tables in
+/-- Specialize the runner to the ordinary counted route and function map. -/
+theorem run_of_ready :
+    ∀ args s bound result final,
+      RouteWarmCallRefines codes file.globals file.need baseRuntime (file.source T value apply gives)
+        (file.warm value) input.program Program.GeneratedMainInlineHeader.identifiers.projection
+        file.declarations fn d code (RouteStrings input.program) entry heap args s bound result final :=
+  runAtStores (layers := layers) layout extra fresh safe map ready apps member body lookup
+    (stores := false) tables
+
+end
 
 /-- A typed invocation of any checked member refines to its emitted Clight
 definition, at the same counted entry world and all warm caller memories. -/

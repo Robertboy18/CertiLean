@@ -1035,7 +1035,7 @@ theorem holderInnerBlock?_some {caller : Clight.Function} {scalar : Bool} {token
       exact ⟨fun _ => ⟨holderBlock?_some split, rfl, rfl⟩, fun empty => by cases empty⟩
   | false =>
       refine ⟨fun empty => (nomatch empty), fun _ => ?_⟩
-      simp only [Bool.false_eq_true, if_false] at found
+      simp only [Bool.false_eq_true, ite_false] at found
       split at found
       · rename_i live stepsCost stepsDecl stepsNext stepsEq
         simp only [Option.some.injEq, Prod.mk.injEq] at found

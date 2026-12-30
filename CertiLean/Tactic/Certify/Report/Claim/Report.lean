@@ -23,6 +23,26 @@ open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
 
+/-- The primary C body can also have a refinement beside a computation theorem.
+Check the program and function arguments of the generated statement. A fresh
+recording for an alternate header may supply the declaration and code, but
+a theorem about that alternate C program does not certify the selected one. -/
+def bodyRefinement? (env : Environment) (ns : Name) (added : Array Name) : Option Name :=
+  [`refines_program, `refines, `refines_counted].findSome? fun suffix => do
+    let name := ns ++ suffix
+    guard (added.contains name)
+    let some (.thmInfo proof) := env.find? name | none
+    let (head, args) := proof.type.getAppFnArgs
+    let (program, fn, decl, code) ← match head, args with
+      | ``CallRefines, #[p, f, d, c]
+      | ``ModuleCallRefines, #[p, _, f, d, c]
+      | ``HeaderRouteModuleCallRefines, #[_, p, _, f, d, c, _, _, _] => some (p, f, d, c)
+      | _, _ => none
+    guard (program.isConstOf (ns ++ `program) && fn.isConstOf (ns ++ `function))
+    guard ([ns, ns ++ `again].any fun input =>
+      decl.isConstOf (input ++ `declaration) && code.isConstOf (input ++ `code))
+    return name
+
 /-- The theorem whose statement the report classifies for the certified function whose refinement
 theorem is `refines`: the theorem `refines_reached` named after it (`Name.appendAfter`) when there
 is one, the claim `refines` from the memories reached from an initial memory
@@ -112,9 +132,9 @@ that the certification added (`generated`):
 
 A claim without a premise stays the one that the report states. -/
 def reportedTheorem (env : Environment) (selected : Name) (generated : Array Name) : Name :=
-  let paths := selected.getPrefix ++ `refines_layout_paths
-  let filled := selected.getPrefix ++ `refines_initial_cells
-  let statics := selected.getPrefix ++ `refines_initial_statics
+  let paths := selected.modifyBase Name.getPrefix ++ `refines_layout_paths
+  let filled := selected.modifyBase Name.getPrefix ++ `refines_initial_cells
+  let statics := selected.modifyBase Name.getPrefix ++ `refines_initial_statics
   let free (claim : Name) := (claimReport env claim).1 == some #[]
   let ((premises?, _), reached?) := claimReportWithReached env selected
   -- The premises of `claim` are some of those of `selected`, and not all.
@@ -144,7 +164,7 @@ def unlinkedName (certified : Name) (claims : List Name) (name : Name) : Name :=
 `adoptLinked`), among the theorems `generated`, in the order of their names. They are about the C
 code of the function without the bodies of the linked functions. -/
 def unlinkedClaims (certified : Name) (generated : Array Name) : List (String × Name) :=
-  let kept := generated.filter (·.getPrefix == certified ++ `unlinked)
+  let kept := generated.filter (fun name => name.modifyBase Name.getPrefix == certified ++ `unlinked)
   (kept.qsort (·.toString < ·.toString)).toList.map ("unlinked", ·)
 
 /-- The claims that the report of a certified function lists beside its principal claim `principal`,
@@ -204,6 +224,7 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
      ("refines_numbers", certified ++ `refines_numbers),
      ("digits", certified ++ `refines_digits),
      ("refines_header", certified ++ `refines_header),
+     ("refines_program", certified ++ `refines_program),
      ("refines_later", certified ++ `refines_later),
      ("refines_forwarded", certified ++ `refines_forwarded),
      ("refines_array_steps", certified ++ `refines_array_steps),
@@ -570,7 +591,11 @@ def retryConditional (function : Name) : TryCounted := fun before verdict => do
   -- counted reader useful at other caller memories, including object graphs.
   let chain := added.contains (startup.appendAfter "_published_chain")
   let model := (env.find? claim.reported).any fun info => olderRuntime env info.type
-  return some (read || chain || model || claim.memories? == some .ownedPlaced ||
+  -- The reached theorem can still restrict opaque arguments. In that case
+  -- try to construct the whole argument graph before accepting the restriction.
+  let restricted := added.contains (startup.appendAfter "_placed") &&
+    claim.reported == startup.appendAfter "_reached" && claim.domains.contains .reachedValues
+  return some (read || chain || model || restricted || claim.memories? == some .ownedPlaced ||
     claim.memories? == some .placed || claim.memories? == some .closurePlaced ||
     claim.premises?.any (!·.isEmpty) || !(claimAssumptions env [claim.reported]).isEmpty ||
     (added.contains claim.reported && (reachedSource? env claim.reported).isSome))

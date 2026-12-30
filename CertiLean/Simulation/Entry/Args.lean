@@ -316,6 +316,44 @@ theorem GeneratedBoxedArgumentDestinationLocals.ofDestinationMembers
         functionEntry.variableLookup member
       exact .cons destinationLookup inductionHypothesis
 
+/-- Values admitted in the argument array. Lean stores both heap pointers
+and tagged machine words in locals of type `lean_object *`. The cast
+condition is required for each element in every memory. -/
+structure ArgumentWords where
+  Element : ClightSemantics.Model → ToClight.Context → Type
+  value : ∀ {model context}, Element model context → model.Value
+  casted : ∀ {model context}, ClightSemantics.PointerMemoryLaws model →
+    ∀ element : Element model context, ClightSemantics.CastedValue model
+      (ToClight.pointerType context.leanObjectType) (value element)
+
+namespace ArgumentWords
+
+/-- The original convention represents every argument by a block and offset. -/
+abbrev pointers : ArgumentWords where
+  Element model _ := model.Block × model.Offset
+  value {model _} element := model.pointerValue element.1 element.2
+  casted laws element := laws.pointerCasted _ _ element.1 element.2
+
+/-- An object word can be any value whose cast at the parameter type returns
+the same word. In the concrete model this includes tagged scalars. -/
+abbrev objects : ArgumentWords where
+  Element model context := {v : model.Value // ClightSemantics.CastedValue model
+    (ToClight.pointerType context.leanObjectType) v}
+  value element := element.val
+  casted _ element := element.property
+
+variable (words : ArgumentWords)
+
+/-- Each subscript of the incoming array reads the prescribed word. -/
+def Initialized (model : ClightSemantics.Model) (context : ToClight.Context)
+    (count : Nat) (block : model.Block) (offset : model.Offset)
+    (values : Nat → words.Element model context) (memory : model.Memory) : Prop :=
+  ∀ i < count, model.dereference (ToClight.pointerType context.leanObjectType) memory block
+    (boxedArgumentElementOffset model (ToClight.pointerType context.leanObjectType) offset i)
+    model.fullBitfield (words.value (values i))
+
+end ArgumentWords
+
 /--
 Initialized boxed arguments, writable pointer locals, and the
 lowering construct all memory transitions for the generated unpack prefix.
@@ -325,7 +363,8 @@ one of the freshly allocated function-local blocks. The pointer-memory laws
 `pointerMemoryLaws` supply store availability and preservation after each
 recursively generated assignment.
 -/
-theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
+theorem GeneratedBoxedArgumentDestinationLocals.existsWordStores
+    (words : ArgumentWords)
     {directContext : Direct.Context}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -336,7 +375,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
     {locals : ClightSemantics.LocalEnvironment model}
     {arrayBlock : model.Block}
     {arrayOffset : model.Offset}
-    {values : Nat → model.Block × model.Offset}
+    {values : Nat → words.Element model clightContext}
     {count : Nat}
     {clightSuffix : List Clight.Statement}
     {entries : List (Lean.Compiler.LCNF.Param .impure × Nat)}
@@ -356,7 +395,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
     (storesAvailable :
       ClightSemantics.PointerLocalStoreAvailable model locals initialMemory)
     (initialized :
-      InitializedBoxedArgumentArray model clightContext count
+      words.Initialized model clightContext count
         arrayBlock arrayOffset values initialMemory)
     (entriesBounded :
       ∀ entry ∈ entries, entry.2 < count)
@@ -405,8 +444,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
                 Except.pure]
             exact Except.ok.inj (actual.symm.trans canonical)
           subst elementType
-          let rightValue :=
-            model.pointerValue (values entry.2).1 (values entry.2).2
+          let rightValue := words.value (values entry.2)
           have pointerLookup :
               locals destinationIdentifier =
                 some
@@ -424,11 +462,8 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
           have castedValue :
               ClightSemantics.CastedValue model
                 (ToClight.pointerType clightContext.leanObjectType)
-                rightValue := by
-            simpa [rightValue, ToClight.pointerType] using
-              pointerMemoryLaws.pointerCasted
-                clightContext.leanObjectType Clight.noAttr
-                (values entry.2).1 (values entry.2).2
+                rightValue :=
+            words.casted pointerMemoryLaws (values entry.2)
           have nextStoresAvailable :
               ClightSemantics.PointerLocalStoreAvailable model locals
                 middleMemory := by
@@ -437,11 +472,11 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
               pointerMemoryLaws.pointerAssignmentPreservesLocalStoreAvailability
                 (locals := locals) storesAvailable assignment lookup
           have nextInitialized :
-              InitializedBoxedArgumentArray model clightContext count
+              words.Initialized model clightContext count
                 arrayBlock arrayOffset values middleMemory :=
-            InitializedBoxedArgumentArray.preservedByPointerAssignment
-              pointerMemoryLaws initialized
-              (arrayBlockDistinct destinationLookup) assignment
+            fun i below =>
+              pointerMemoryLaws.pointerAssignmentPreservesOtherPointer
+                (arrayBlockDistinct destinationLookup) assignment (initialized i below)
           obtain ⟨finalMemory, tailResources⟩ :=
             inductionHypothesis tailLowering nextStoresAvailable
               nextInitialized
@@ -453,6 +488,11 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources
                 (initialized entry.2 (entriesBounded entry (by simp)))
                 castedValue assignment tailResources
                 (suffixNonempty tailClightStatements)⟩
+
+@[inherit_doc GeneratedBoxedArgumentDestinationLocals.existsWordStores]
+theorem GeneratedBoxedArgumentDestinationLocals.existsStoreResources :
+    type_of% (@GeneratedBoxedArgumentDestinationLocals.existsWordStores .pointers) :=
+  @GeneratedBoxedArgumentDestinationLocals.existsWordStores .pointers
 
 /--
 Memory-side resources for the generated boxed-argument declaration prefix.
@@ -977,7 +1017,8 @@ The exact checked store lowering, generated-variable membership, and concrete
 CompCert function-entry laws construct the complete boxed-argument execution
 resources. No assignment successor memories are supplied by the caller.
 -/
-theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingletonFunctionEntry
+theorem GeneratedBoxedArgumentDestinationLocals.existsWordResources
+    (words : ArgumentWords)
     {directContext : Direct.Context}
     {model : ClightSemantics.Model}
     {clightContext : ToClight.Context}
@@ -995,7 +1036,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
     {continuation : ClightSemantics.Continuation model}
     {arrayBlock : model.Block}
     {arrayOffset : model.Offset}
-    {values : Nat → model.Block × model.Offset}
+    {values : Nat → words.Element model clightContext}
     {count : Nat}
     {argumentPointee : Clight.CType}
     {argumentAttributes : Clight.Attr}
@@ -1042,7 +1083,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
     (arrayBlockValid :
       model.validBlock callMemory arrayBlock)
     (initialized :
-      InitializedBoxedArgumentArray model clightContext count
+      words.Initialized model clightContext count
         arrayBlock arrayOffset values initialMemory)
     (entriesBounded :
       ∀ entry ∈ entries, entry.2 < count)
@@ -1078,7 +1119,7 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
     exact
       entryPreexistingBlockDistinctFromLocals entry arrayBlockValid lookup
   obtain ⟨finalMemory, storeResources⟩ :=
-    destinations.existsStoreResources pointerMemoryLaws lowering
+    destinations.existsWordStores words pointerMemoryLaws lowering
       storesAvailable initialized entriesBounded arrayBlockDistinct
       suffixNonempty
   have memoryResources :
@@ -1091,6 +1132,11 @@ theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingle
       entryBlocksInjective entry parameters_eq arguments_eq lowering
   exact
     ⟨finalMemory, memoryResources.executionResources lowering⟩
+
+@[inherit_doc GeneratedBoxedArgumentDestinationLocals.existsWordResources]
+theorem GeneratedBoxedArgumentDestinationLocals.existsExecutionResourcesOfSingletonFunctionEntry :
+    type_of% (@GeneratedBoxedArgumentDestinationLocals.existsWordResources .pointers) :=
+  @GeneratedBoxedArgumentDestinationLocals.existsWordResources .pointers
 
 section StoreLowering
 

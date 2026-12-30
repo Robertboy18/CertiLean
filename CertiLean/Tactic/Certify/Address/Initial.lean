@@ -60,7 +60,7 @@ private theorem emptyBytes {memory : Memory.State} {address : Name → SourceAdd
 /-- A checked reader and all its internal callees can now run over the
 realized graph. This supplies the layout and preserves the callback
 obligation for any closures passed by the caller. -/
-theorem Verified.fromInitial (v : Verified file member ordinary)
+theorem Verified.fromInitial {stores : Bool} (v : Verified file member ordinary stores)
     (statics : file.module.statics = []) (cells : file.module.cells = []) :
     FromInitial file member ordinary := by
   obtain ⟨memory, init, address, allocation, objects, world⟩ := input.emptyInitialWorld

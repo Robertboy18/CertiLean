@@ -210,7 +210,7 @@ declarations whose calls the module proves itself and `excluded` the names that 
 
 * `return`, `unreachable`: `return x` and `unreach type`;
 * `tail`: at `tails = true`, a self tail call;
-* `unpacked`: initialize a wide constructor while unpacking and dropping tagged scalars,
+* `unpacked`: initialize a wide constructor while unpacking and dropping scalar boxes,
   with the same mask of readable fields as consecutive stores;
 * `fillJoin`: the reuse branch uses the ordinary join body. The allocation branch passes
   a fresh object to its setters at the start of the same join;
@@ -670,9 +670,10 @@ inductive RouteBodyReady
       (setters : ScalarSetters program runtimeHeader)
       (little : primitives.byteOrder = .little)
       (support : FillSupport program runtime projectionIds runtimeHeader primitives)
+      {boxes : Bool} (helpers : BoxSupport program runtime scalars boxes)
       (shape : declaration.value = .ctor info args)
       (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
-      (chain : FillPath true declaration.fvarId info next (.initial info.ssize) rest)
+      (chain : FillPath true declaration.fvarId info next (.initial info.ssize) rest boxes)
       (nextReady :
         RouteBodyReady certified program runtime projectionIds P primitives functions callee
           pointers cells tails joins drops tags scalars closures excluded checked env next) :
@@ -690,7 +691,10 @@ inductive RouteBodyReady
       (includes : ScalarSetRuntimeLayer.Includes runtime program)
       (setters : ScalarSetters program runtimeHeader)
       (little : primitives.byteOrder = .little)
-      (fill : JoinFill decl tail fresh.getCode)
+      {loads boxes : Bool}
+      (support : loads = true → FillSupport program runtime projectionIds runtimeHeader primitives)
+      (helpers : BoxSupport program runtime scalars boxes)
+      (fill : JoinFill decl tail loads boxes fresh.getCode)
       (bodyReady :
         RouteBodyReady certified program runtime projectionIds P primitives functions callee
           pointers cells tails joins drops tags scalars closures excluded checked env decl.value)
@@ -771,11 +775,9 @@ theorem RouteBodyReady.map
   | orderedTail allowed site header => exact .orderedTail allowed site header
   | filled ctor header includes setters little shape reference chain _ next =>
       exact .filled ctor header includes setters (order little) shape reference chain next
-  | unpacked ctor header includes setters little support shape reference chain _ next =>
+  | unpacked ctor header includes setters little support helpers shape reference chain _ next =>
       exact .unpacked ctor header includes setters (order little)
-        ⟨support.projection, support.emitted, boxed support.boxing, support.counts,
-          support.decHeader, refinement support.decrement⟩
-        shape reference chain next
+        (support.change same) helpers shape reference chain next
   | letStep ready restNotTail notTail value small _ next =>
       exact .letStep (node ready) restNotTail notTail value small next
   | memberCall call found internal notTail params erasedBox declared mask result value _ next =>
@@ -814,10 +816,10 @@ theorem RouteBodyReady.map
   | usizeSet includes setters fit _ next => exact .usizeSet includes setters fit next
   | delete includes header decrement _ next =>
       exact .delete includes header (refinement decrement) next
-  | fillJoin allowed free typed route box ctor header includes setters little fill _ _ _
+  | fillJoin allowed free typed route box ctor header includes setters little support helpers fill _ _ _
       body reuse tail =>
       exact .fillJoin allowed free typed route box ctor header includes setters (order little)
-        fill body reuse tail
+        (fun on => (support on).change same) helpers fill body reuse tail
   | jp allowed fresh _ _ body next => exact .jp allowed fresh body next
   | jmp arguments allowed header declared => exact .jmp arguments allowed header declared
   | scalarIf discriminantType route _ arms => exact .scalarIf discriminantType route arms
@@ -887,25 +889,25 @@ theorem FillChain.returns {x info next mask code ctx ty}
   | done => exact ready
   | scalar _ _ _ ih | usize _ _ ih => apply ih; cases ready; assumption
 
-/-- The continuation of the shared setters returns at the enclosing result type. -/
-theorem JoinFill.returns {decl tail code ctx ty} (fill : JoinFill decl tail code)
-    (ready : ReturnTypeReadiness.CodeReady ctx ty decl.value) :
-    ReturnTypeReadiness.CodeReady ctx ty tail := by
-  cases fill with
-  | mk _ _ _ chain => exact chain.returns ready
-
-/-- Unpacking a field and discarding a tagged input cannot introduce a return. -/
-theorem FillPath.returns {loads x info next mask code ctx ty}
-    (chain : FillPath loads x info next mask code)
+/-- Unpacking a field and discarding a scalar box cannot introduce a return. -/
+theorem FillPath.returns {loads x info next mask code ctx ty boxes}
+    (chain : FillPath loads x info next mask code boxes)
     (ready : ReturnTypeReadiness.CodeReady ctx ty code) :
     ReturnTypeReadiness.CodeReady ctx ty next := by
   induction chain with
   | done => exact ready
   | scalar _ _ _ ih | usize _ _ ih => apply ih; cases ready; assumption
   | unbox _ _ _ _ _ drop _ ih =>
-    rcases drop with rfl | rfl
+    rcases drop with rfl | ⟨_, rfl⟩
     · exact ih ready.letDecl_next
     · exact ih ready.letDecl_next.decrement_next
+
+/-- The continuation of the shared setters returns at the enclosing result type. -/
+theorem JoinFill.returns {decl tail loads boxes code ctx ty} (fill : JoinFill decl tail loads boxes code)
+    (ready : ReturnTypeReadiness.CodeReady ctx ty decl.value) :
+    ReturnTypeReadiness.CodeReady ctx ty tail := by
+  cases fill with
+  | mk _ _ _ _ chain => exact chain.returns ready
 
 /--
 **Every body of the counted route has the counted simulation to a return, for all programs.** Let
@@ -931,7 +933,7 @@ rest only when its flag is set:
 
 An `unreach` has no run to a returned value. Nothing is asked of the counts or the locals.
 -/
-theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.ForeignAnswers}
+theorem RouteBodyReady.recursiveWith {fieldReads : CertiLean.Runtime.DeleteReads} {gives : Source.Model.ForeignAnswers}
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1074,16 +1076,11 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
         environment includes keeps ctor header setters little shape reference chain keepsInPlace
         (by decide) (nextRecursive ?_ same bodies grows)
       exact chain.returns returnsReady.letDecl_next
-  | unpacked ctor header includes setters little support shape reference chain _ nextRecursive =>
-      have pack : FillSupport program runtime projectionIds runtimeHeader
-          { primitives with call := R } :=
-        ⟨support.projection, support.emitted, ⟨support.boxing.box, support.boxing.unbox⟩,
-          support.counts, support.decHeader,
-          ⟨support.decrement.decrement, support.decrement.delete⟩⟩
+  | unpacked ctor header includes setters little support helpers shape reference chain _ nextRecursive =>
       refine RouteStep.beginFillWith (primitives := { primitives with call := R })
         environment ctor header shape reference keepsInPlace (by decide)
-        (RouteStep.fillPathWith environment pack keepsInPlace includes keeps setters
-          little chain (nextRecursive ?_ same bodies grows))
+        (RouteStep.fillPathWith environment keepsInPlace (fun _ => support.change rfl)
+          includes keeps setters little helpers (fun _ => scalarHeap) chain (nextRecursive ?_ same bodies grows))
       exact chain.returns returnsReady.letDecl_next
   | letStep node restNotTail notTail value small _ nextRecursive =>
       refine run.letStep node restNotTail notTail value ?_
@@ -1142,22 +1139,10 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
           (LocatedRecursiveWith.counted_of_withCounts
             (nextRecursive returnsReady.decrement_next same bodies grows)))
   | @isShared _ declaration _ _ objectId node shared _ nextRecursive =>
-      obtain ⟨ids, rfl, ⟨exclusive⟩, objectLayout, declarationType⟩ := node.isShared_inv shared
-      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedEntryRelation.countedIsSharedLetRecursiveWith (certified := certified)
-          (primitives := { primitives with call := R }) (extra := good)
-          (fact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
-          (nextFact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
-          run.programInput exclusive objectLayout run.namesNodup callee.functionNames shared
-          declarationType
-          (fun guarded read step => CertiLean.Runtime.InPlaceAtWith.letStep
-            (primitives := { primitives with call := R }) guarded keepsInPlace
-            (by rw [shared]; exact .isShared read step))
-          keeps.letAssign
-          (LocatedRecursiveWith.counted_of_withCounts
-            (nextRecursive returnsReady.letDecl_next same bodies grows)))
+      obtain ⟨_, projection, ⟨exclusive⟩, layout, typed⟩ := node.isShared_inv shared
+      exact RouteStep.sharedWith (primitives := { primitives with call := R })
+        environment projection exclusive layout run.namesNodup keepsInPlace keeps shared typed
+        (nextRecursive returnsReady.letDecl_next same bodies grows)
   | box includes header boxing littleEndian valueShape _ nextRecursive =>
       exact RouteStep.boxWith (primitives := { primitives with call := R })
         environment includes header ⟨boxing.box, boxing.unbox⟩ littleEndian keepsInPlace
@@ -1279,7 +1264,7 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
           fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _) =>
             guarded.joinPoint)
   | @fillJoin env decl name ty discr reuse fresh tail allowed free typed route box ctor header
-      includes setters little fill _ _ _ bodyRecursive reuseRecursive tailRecursive =>
+      includes setters little loads boxes support helpers fill _ _ _ bodyRecursive reuseRecursive tailRecursive =>
       have nextBodies := bodies.insert free fun _ bodySame _ _ _ _ _ _ bodyGrows =>
         LocatedRecursiveWith.counted_of_withCounts (otherType := default)
           (bodyRecursive returnsReady.joinPoint_body bodySame bodies bodyGrows)
@@ -1297,7 +1282,7 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
             alt.getCode)
         run.compatibility typed route
         (fun _ _ _ _ guarded read chosen =>
-          CertiLean.Runtime.InPlaceAtWith.cases guarded read rfl chosen) ?_
+          CertiLean.Runtime.InPlaceAtWith.scalarCases guarded read rfl chosen) ?_
       intro arm member _ _ _ _ _
       have armSame := (ClightSemantics.Continuation.callContinuation_afterSourceSeq
         clightTail executionContinuation).trans same
@@ -1307,7 +1292,7 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
       obtain rfl := List.mem_singleton.mp last
       refine RouteStep.joinFillWith (primitives := { primitives with call := R })
         environment (structural allowed) box ctor header includes setters little keeps
-        keepsInPlace found fill ?_
+        keepsInPlace (fun on => (support on).change rfl) helpers (fun _ => scalarHeap) found fill ?_
       intro _ bodySame _
       exact tailRecursive (fill.returns returnsReady.joinPoint_body) (bodySame.trans armSame)
         bodies (nextGrows.trans (.insert_of_fresh free))
@@ -1333,7 +1318,7 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
           some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state alternative.getCode)
         run.compatibility discriminantType route
         (fun _ _ _ _ guarded read selection =>
-          CertiLean.Runtime.InPlaceAtWith.cases guarded read rfl selection)
+          CertiLean.Runtime.InPlaceAtWith.scalarCases guarded read rfl selection)
         (fun alternative member _ _ _ _ _ =>
           armsRecursive alternative member (returnsReady.alternative member)
             ((ClightSemantics.Continuation.callContinuation_afterSourceSeq _ _).trans same) bodies
@@ -1365,8 +1350,8 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.F
                   lookup objectType bounded held.2.1 held.2.2 read)
             (fun alternative member _ _ _ _ _ _ armSame _ =>
               (LocatedRecursiveWith.counted_of_withCounts (otherType := default)
-                (armsRecursive alternative member (returnsReady.alternative member) armSame bodies grows)).of_fact_imp fun _ held =>
-                    CertiLean.Runtime.InPlaceAtWith.arm held.1.1 member fun _ _ equal => by
+                (armsRecursive alternative member (returnsReady.alternative member) armSame bodies grows)).of_fact_imp fun _ wf held =>
+                    CertiLean.Runtime.InPlaceAtWith.armValid held.1.1 wf member fun _ _ equal => by
                       subst equal
                       obtain ⟨value, read, tagged⟩ := held.2
                       exact ⟨value, read, CertiLean.Runtime.Value.caseTag?_of_readTag? tagged⟩)

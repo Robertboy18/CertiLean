@@ -22,7 +22,8 @@ under, and its attempts share it.
 heartbeats. The result is `kept` when the second one stays under the allowance `B`, else `dropped`. `B`
 is between `C` and `C + p`, where `p` is what `CountedRoute.fills` spends to look for once cells. So the
 second decision passes it when the step is on the account of the decision, also for a function that
-reads no cell (`inc`). `B` is `C + p / 2` here. For `ofVar`, whose verdict gets the claim, the second
+reads no cell (`inc`). Its step checks the companion refinement of the actual C
+program, so the kernel has work even though it adds no cell claim. `B` is `C + p / 2` here. For `ofVar`, whose verdict gets the claim, the second
 decision is on the account of the step (`Certified.cells?`), and the costs of the verdict name the
 same steps with and without it.
 
@@ -161,6 +162,13 @@ elab "allowance " id:ident : command => liftTermElabM <| reusingChecks do
   let kept := spent < cost + search / 2
   let same := steps verdict == steps without
   let charged := 2000 * step.heartbeats ≥ search && step.heartbeats ≥ step.kernel.heartbeats
+  if !claimed && verdict.kind == .computes then
+    let ns := certileanNamespace (← getEnv) (codeName (← getEnv) f)
+    let expected := mkAppN (mkConst ``CallRefines)
+      #[mkConst (ns ++ `program), mkConst (ns ++ `function),
+        mkConst (ns ++ `declaration), mkConst (ns ++ `code)]
+    unless step.step == "refines" && (← getConstInfo (ns ++ `refines)).type == expected do
+      throwError "the kernel work should prove refinement of the recorded body"
   ready.restore
   logInfo m!"{if kept then "kept" else "dropped"}, claim {claimed}, the same steps {same}, the search \
     and the claim on the account of the step {charged}, a kernel part {step.kernel.heartbeats != 0}"
@@ -169,7 +177,7 @@ elab "allowance " id:ident : command => liftTermElabM <| reusingChecks do
 def inc (x : UInt8) : UInt8 := x + 1
 
 /--
-info: kept, claim false, the same steps true, the search and the claim on the account of the step true, a kernel part false
+info: kept, claim false, the same steps true, the search and the claim on the account of the step true, a kernel part true
 -/
 #guard_msgs in
 allowance inc

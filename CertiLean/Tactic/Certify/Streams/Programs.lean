@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 module
 
+public import CertiLean.Tactic.Certify.CheckedTable.Check
 public import CertiLean.Tactic.Certify.Streams.Endpoint
 public import CertiLean.Tactic.Certify.Streams.Statics
 
@@ -63,14 +64,24 @@ def StaticProgramGraphs (file : CheckedTable.File input) (member : Closing.Input
     StaticGraphRuns f member plan names
       (codePointerMap i.program (i.resolved.context i.runtime) other)
 
-/-- Gather the checks of a file with no once cells. The caller supplies
+/-- An empty table accepts every assignment by reduction. The generated
+certificate then has exactly the unrestricted type used by stream clients. -/
+def assignments (file : CheckedTable.File input) : (Name → SourceValue) → Prop :=
+  match file.module.cells with
+  | [] => fun _ => True
+  | _ :: _ => file.TypedCells
+
+/-- Only cached values constrain an assignment. -/
+theorem assignments_iff {value} : assignments file value ↔ file.TypedCells value := by
+  cases h : file.module.cells <;> simp [assignments, CheckedTable.File.TypedCells, h]
+
+/-- Gather the checks of a file at every well-typed cell assignment. The caller supplies
 no proof of an operation or an execution of the emitted function. -/
 theorem certify (inline : input.inlineClosure = true)
     (layout : ∀ roots value,
       (∀ e ∈ file.module.cells, GeneratedValueType (value e.1) e.2.1) →
         file.Layout (StreamChannel.table roots) value)
     (internal : file.functions = Closing.moduleFunctions file.members)
-    (cells : file.module.cells = [])
     (defined : TablesDefined file.need input.program file.excluded)
     (ordinary : Closing.Input.declaresTable (input :: file.members) = false)
     (declares : input.externsCheck = true)
@@ -81,26 +92,29 @@ theorem certify (inline : input.inlineClosure = true)
         (layers : RouteLayers (input.within whole contains starts).program target ghost true),
       (file.inProgram contains starts).Bodies (StreamChannel.table roots)
         (bindings slots (enabled input.program)) value apply inline layers) :
-    Certified file (enabled input.program) where
+    Certified file (enabled input.program) (assignments file) where
   inline := inline
   internal := internal
-  layout roots value := layout roots value (by rw [cells]; exact nofun)
+  layout roots value ok := layout roots value (assignments_iff.mp ok)
   tables := ⟨defined, Closing.Input.of_externsCheck declares input.contains, ordinary⟩
   linked := linked
   bodies := bodies
 
 /-- Run the checked member in a larger program that keeps the selected
 getter declarations. All callbacks use that program's code and runtime. -/
-theorem Certified.inProgram (checked : Certified file (enabled input.program))
+theorem Certified.inProgram (checked : Certified file (enabled input.program) (assignments file))
     (found : member ∈ file.members)
     (kept : ∀ slots, Linked (wholeInput).program slots (enabled input.program)) :
     Runs (wholeFile) member := by
-  intro roots slots value _ gives base runtime codes pointers calls depth callbacks initial placed heap
-  exact checked.runAt found runtime (kept slots) pointers callbacks roots initial placed heap
+  intro roots slots value typed gives base runtime codes pointers calls depth callbacks initial placed heap
+  have valid : file.TypedCells value := by
+    unfold CheckedTable.File.TypedCells
+    rwa [file.cells contains starts] at typed
+  exact checked.runAt found (assignments_iff.mpr valid) runtime (kept slots) pointers callbacks roots initial placed heap
 
 /-- The self-link is checked to preserve the file's target list. It has
 the precise getter declarations by the certificate itself. -/
-theorem Certified.programRuns (checked : Certified file (enabled input.program))
+theorem Certified.programRuns (checked : Certified file (enabled input.program) (assignments file))
     (found : member ∈ file.members)
     (same : file.inProgram (.refl input.contains.nodup) input.starts = file) :
     ProgramRuns file member := by

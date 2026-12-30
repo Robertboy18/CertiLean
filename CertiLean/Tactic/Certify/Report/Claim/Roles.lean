@@ -75,7 +75,10 @@ def certificateRoles (env : Environment) (function : Name) (certified : Certifie
     (claim : ReportedClaim) (added : Array Name) (row? : Option Name) : List (String × Name) :=
   let refines := claim.principal
   let role (name : String) (claim? : Option Name) := claim?.toList.map (name, ·)
+  let assignment := function ++ `certified.registered.assignment
   [(certified.kind.text, refines)] ++
+    role "assignment" (if certified.fragment == "registeredAction" &&
+      added.contains assignment then some assignment else none) ++
     role "reached" claim.beside? ++
     role "filled" (claimFilled? refines added) ++
     role "trees" (claimTrees? refines added) ++
@@ -211,9 +214,14 @@ def rowClaims (function : Name) (certified : Certified) (added : Array Name) (ro
     let code ← reportedClaim function certified.refines (added.filter (!definition.contains ·))
     pure (some (code.reported, ← readClaim function code.takes code.reported))
   -- No other line of the report gives the memories of the claims beside the principal one.
-  let unread := claim.beside?.toList ++ claim.others.map (·.2)
-  return { claim, roles, codeFront?
-           front := ← readClaim function claim.takes claim.reported
+  let assignment := (roles.lookup "assignment").toList
+  let unread := claim.beside?.toList ++ claim.others.map (·.2) ++ assignment
+  let front ← readClaim function claim.takes claim.reported
+  let front := if assignment.isEmpty then front else
+    { front with scope := "The refinement covers the registered IO action at " ++
+        front.scope ++ ". The assignment theorem checks the emitted statement group. " ++
+        "Termination of the initializer and execution of the store are separate obligations." }
+  return { claim, roles, codeFront?, front
            listed := ← listClaims function claim.takes (listedRoles roles claim.reported) unread.contains }
 
 /-- In what the claim read as `new` says less than the one read as `old`, none when in nothing: it

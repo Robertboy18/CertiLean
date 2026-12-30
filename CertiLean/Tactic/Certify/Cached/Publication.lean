@@ -8,7 +8,7 @@ public import CertiLean.EndToEnd.Closing.Once.Initial
 public import CertiLean.EndToEnd.Closing.Published
 public import CertiLean.EndToEnd.Evaluation.Cached.Internal
 public import CertiLean.Tactic.Certify.Cached.Graph
-public import CertiLean.Tactic.Certify.Cached.Readback
+public import CertiLean.Tactic.Certify.Cached.Arrays
 
 /-! # Publishing a replayed graph in a checked once cell -/
 
@@ -25,26 +25,30 @@ open CertiLean.Source.Claim
 
 open CertiLean.Runtime (State HeapObject)
 
-variable {s : State} {a : BlockAllocation} {m : Memory.State}
+variable {extended : Bool} {s : State} {a : BlockAllocation} {m : Memory.State}
   {input : Closing.Input} {r : input.ObjectColdRead} {i : Nat}
 
-/-- Every address of the checked prefix denotes a persistent object. -/
-theorem Graph.persistent (ok : Graph.check s = true) (lt : i < s.next) :
+/-- The selected root denotes a persistent object, even in a sparse heap. -/
+theorem Graph.persistent (ok : Graph.rooted extended s i = true) (lt : i < s.next) :
     ∃ o, s.heap i = some o ∧ o.header.references = .uncounted := by
-  have valid := List.all_eq_true.mp ok i (List.mem_range.mpr lt)
-  rw [Option.any_eq_true] at valid
-  obtain ⟨o, found, node⟩ := valid
-  refine ⟨o, found, ?_⟩
-  cases count : o.header.references <;> simp [Graph.node, count] at node ⊢
+  have valid := List.all_eq_true.mp (Graph.checked ok) i (List.mem_range.mpr lt)
+  cases found : s.heap i with
+  | none =>
+    have enabled : extended = true := by simpa [Graph.slot, found] using valid
+    simp [Graph.rooted, enabled, found] at ok
+  | some o =>
+    refine ⟨o, rfl, ?_⟩
+    cases count : o.header.references <;> simp [found, Graph.slot, Graph.nodeWith, count] at valid ⊢
 
 /-- Allocate the replayed heap above the caller's blocks. The caller can be
 the actual initial memory of the checked program. -/
-theorem Graph.place (ok : Graph.check s = true) (below : s.HeapBelowNext)
+theorem Graph.place (ok : Graph.checkWith extended s = true) (below : s.HeapBelowNext)
     (initial : Memory.State) :
     ∃ a m, initial.PreservesExistingBlocks m ∧
       HeapHeld .all (fun _ => .int 0) True initial.validBlock a s m := by
   obtain ⟨a, m, _, kept, held⟩ :=
-    (Graph.built ok (fun _ => .int 0) s.next (Nat.le_refl _)).place .witness initial
+    Graph.construct (PlacedGraph.builder (fun _ => .int 0) .witness initial extended)
+      ok s.next (Nat.le_refl _)
   have same : (Graph.first s s.next).heap = s.heap := by
     funext j
     by_cases h : j < s.next
@@ -63,7 +67,7 @@ theorem Graph.place (ok : Graph.check s = true) (below : s.HeapBelowNext)
 /-- The persistence walk will read a zero count at the actual root block. -/
 private theorem count_zero {res : Block → Prop}
     (held : HeapHeld .all (fun _ => .int 0) True res a s m)
-    (ok : Graph.check s = true) (lt : i < s.next) :
+    (ok : Graph.rooted extended s i = true) (lt : i < s.next) :
     m.load .int32 (a.embedding i) 0 = some (.int 0) := by
   obtain ⟨o, found, persistent⟩ := Graph.persistent ok lt
   obtain ⟨rc, load, encodes⟩ := (held.objects i o found).counts.1
@@ -73,7 +77,7 @@ private theorem count_zero {res : Block → Prop}
   exact load
 
 /-- A slot, state or lock store keeps all blocks of the replayed heap. -/
-private theorem kept_store {res : Block → Prop} {b : Block}
+theorem kept_store {res : Block → Prop} {b : Block}
     {chunk : Clight.MemoryChunk} {off : Nat} {v : Value} {last : Memory.State}
     (held : HeapHeld .all (fun _ => .int 0) True res a s m)
     (reserved : res b) (store : m.store chunk b off v = some last) :
@@ -87,13 +91,19 @@ private theorem kept_store {res : Block → Prop} {b : Block}
 
 /-- All warm callers with the given layout. The initializers need not run
 inside the call. The caller can choose the entire embedding and other memory. -/
-def Ready (r : input.ObjectColdRead) (s : State) (i : Nat) (m : Memory.State) : Prop :=
-  ∃ a slot cell, Placed a s m ∧ i < a.sourceNext ∧
+def ReadyWith (layout : BlockAllocation → State → Memory.State → Prop)
+    (r : input.ObjectColdRead) (s : State) (i : Nat) (m : Memory.State) : Prop :=
+  ∃ a slot cell, layout a s m ∧ i < a.sourceNext ∧
     (Global.ofProgram input.program.input).findSymbol r.slot = some slot ∧
     (Global.ofProgram input.program.input).findSymbol r.cell = some cell ∧
     m.validBlock slot ∧ m.validBlock cell ∧
     m.load .int32 cell 0 = some (.int 1) ∧
     m.load .int64 slot 0 = some (.pointer (a.embedding i) Offset.zero)
+
+/-- A warm slot and the ordinary constructor, string and object-array
+observations. This permits callers with no scalar-array evidence. -/
+def Ready (r : input.ObjectColdRead) (s : State) (i : Nat) (m : Memory.State) : Prop :=
+  ReadyWith Placed r s i m
 
 /-- A placement and publication witness from the real global image. This
 does not identify placement with execution of the generated C initializers. -/
@@ -113,8 +123,8 @@ def Published (r : input.ObjectColdRead) (s : State) (i : Nat) (released : Memor
 
 /-- The publication relation asks only for placement and actual stores. Their
 effects imply the state and slot loads required by the warm reader. -/
-theorem Published.ready {released : Memory.State} (posted : Published r s i released) :
-    Ready r s i released := by
+theorem Published.arrays {released : Memory.State} (posted : Published r s i released) :
+    ReadyWith ArraysPlaced r s i released := by
   obtain ⟨_, a, _, slot, cell, _, _, init, _, held, lt, diff, hs, hc,
     store, _, set, unlock⟩ := posted
   have vs := Global.initialMemory_findSymbol_validBlock
@@ -122,7 +132,7 @@ theorem Published.ready {released : Memory.State} (posted : Published r s i rele
   have vc := Global.initialMemory_findSymbol_validBlock
     input.programCertificate.definitionNamesNodup init hc
   have last := kept_store (kept_store (kept_store held vs store) vc set) vc unlock
-  refine ⟨a, slot, cell, last.of_all.objects, lt, hs, hc,
+  refine ⟨a, slot, cell, ArraysPlaced.of_all last, lt, hs, hc,
     last.reservedValid _ vs, last.reservedValid _ vc, ?_, ?_⟩
   · rw [Memory.State.load_store_other_same_block (readChunk := .int32) (readOffset := 0)
       unlock (by decide), Memory.State.load_store_same set]
@@ -133,6 +143,13 @@ theorem Published.ready {released : Memory.State} (posted : Published r s i rele
       ← (Memory.State.store_agreesAt_of_ne diff set).load .int64 0,
       Memory.State.load_store_same store,
       OnceStatics.decode_encode_int64_of_object rel.representation trivial]
+
+/-- A caller with a published heap satisfies the warm condition of every
+ordinary getter, even one that never reads a scalar array. -/
+theorem Published.ready {released : Memory.State} (posted : Published r s i released) :
+    Ready r s i released := by
+  obtain ⟨a, slot, cell, placed, rest⟩ := posted.arrays
+  exact ⟨a, slot, cell, placed.objects, rest⟩
 
 /-- Read the published object through the same slot and decode it in the final memory. -/
 theorem Ready.total {label dest tmp : Clight.Ident} {skip : Bool}
@@ -149,14 +166,14 @@ theorem Ready.total {label dest tmp : Clight.Ident} {skip : Bool}
 
 /-- The warm scope is inhabited. Allocate the checked graph and perform the
 slot, persistence, state and lock steps of once publication. -/
-theorem publish (ok : Graph.check s = true) (below : s.HeapBelowNext) (lt : i < s.next)
+theorem publish (ok : Graph.rooted extended s i = true) (below : s.HeapBelowNext) (lt : i < s.next)
     (checked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
       [(r.name, r.slot, r.cell)] (fun _ => .int64) = true)
     (claim : OnceCallRefines input.program ⟨[(r.name, r.slot, r.cell)], fun _ => .heap i⟩
       input.function input.declaration input.code) :
     ∃ m, Published r s i m := by
   obtain ⟨initial, init⟩ := input.initialMemory_exists
-  obtain ⟨a, m, kept, held⟩ := Graph.place ok below initial
+  obtain ⟨a, m, kept, held⟩ := Graph.place (Graph.checked ok) below initial
   let statics : OnceStatics := ⟨[(r.name, r.slot, r.cell)], fun _ => .heap i⟩
   have cold := (input.onceInitialWorld init).2 (statics := statics)
     (chunk := fun _ => .int64) a (fun _ _ => OnceStatics.chunkSize_slotChunk_le _) checked

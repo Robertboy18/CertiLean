@@ -149,7 +149,7 @@ set_option hygiene false in
 /-- `float_computes_theorems F W V B ty` declares the `Computes` theorems of the floating-point
 operations of `lean.h` at the float type `F` (module docstring). -/
 elab "float_computes_theorems " F:ident W:ident V:ident B:ident ty:ident : command => do
-  let ⟨_, sym, binary, H, _, C, _, _, V, _, _, _, _, _, _, _⟩ := floatNames F V B
+  let ⟨_, sym, _, H, _, C, _, _, V, _, _, _, _, _, _, _⟩ := floatNames F V B
   let scalar := `CertiLean.CompCert.V318.Concrete.Scalar
   let FF := mkIdent `CertiLean.CompCert.V318.Concrete.FloatFormat
   let evaluate := mkIdent (scalar ++ `evaluateFloat)

@@ -221,7 +221,7 @@ def add? (name selected : Name) :
     let selectedE ← Answers.constE selected
     let proof ← if array then atConstantArrays selectedE else pure selectedE
     let value ← mkAppM corollary #[proof]
-    mark name.getPrefix
+    mark (name.modifyBase Name.getPrefix)
     let cost ← Answers.addTheorem name (← instantiateMVars (← inferType value)) value <|
       if array then
         s!"The run of `{selected}` from the objects that the arguments reach, by `{corollary}`, \

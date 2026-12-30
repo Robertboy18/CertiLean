@@ -22,6 +22,7 @@ import build  # noqa: E402
 import check  # noqa: E402
 import figures  # noqa: E402
 import graph  # noqa: E402
+import reports  # noqa: E402
 import snapshot  # noqa: E402
 from markdown import Renderer  # noqa: E402
 from model import FIELDS, WORLDS, Census, read_rows  # noqa: E402
@@ -172,6 +173,28 @@ class Synthetic(unittest.TestCase):
             self.assertNotIn("%", level1)
             self.assertIn("**64.29%** of compilation targets have a proof", guide)
             self.assertIn("**28.57%** are green", guide)
+
+    def test_companion_refinement_requires_its_own_statement(self):
+        claim = {"theorem": "f.certified.refines_program", "premises": ["CountsReady entry"]}
+        row = {"status": "certified", "certificate": "computes", "listedClaims": [claim]}
+        self.assertEqual(reports.companion(row), {})
+        row["bodyRefinement"] = claim["theorem"]
+        self.assertEqual(reports.companion(row), claim)
+        for other in ([], [claim, claim], [{"theorem": "f.certified.again.refines"}]):
+            with self.assertRaises(ValueError):
+                reports.companion(dict(row, listedClaims=other))
+
+    def test_external_providers_are_references_only(self):
+        target = dict(providerModule="A", provider="f")
+        direct = reports.boundary("lean_f", dict(target, forwarded=False))
+        self.assertEqual(direct, dict(boundary="export", **target))
+        self.assertEqual(reports.boundary("lean_f", dict(target, forwarded=True)),
+                         dict(boundary="forwarder", **target))
+        self.assertEqual(reports.boundary("lean_f", {"rejected": "type mismatch"}),
+                         {"boundary": "mismatch", "providerError": "type mismatch"})
+        self.assertEqual(reports.boundary("log2f", None), {"boundary": "math"})
+        self.assertEqual(reports.boundary("lean_f", None), {"boundary": "foreign"})
+        self.assertNotIn("every Lean body", self.pages["index.html"])
 
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html"):
@@ -553,6 +576,11 @@ class Broken(unittest.TestCase):
 
     def test_bar(self):
         self.assertFinds("progress.html", 'class="green" style="width:', 'class="green" style="width:1', "bar")
+
+    def test_published_figures(self):
+        self.assertFinds("assets/levels.svg", "Lean bodies", "All functions", "published coverage")
+        self.assertFinds("assets/coverage.svg", "All areas", "Some areas", "published coverage")
+        self.assertFinds("coverage/report.md", "**64.29%**", "**99%**", "published coverage")
 
     def test_figure(self):
         self.assertFinds("progress.html", ">All areas</text>", ">Some areas</text>", "coverage figure")

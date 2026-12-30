@@ -7,6 +7,7 @@ import CertiLean.Tactic.Certify.Publication.IOOutcome
 import CertiLean.Tactic.Certify.Publication.IOStarted
 import CertiLean.EndToEnd.Closing.Route.IOReplay
 import CertiLean.Tactic.Axioms
+import CertiLeanCertify.Registration
 
 open Lean Lean.Elab
 open CertiLean.Tactic.Certify CertiLean.EndToEnd
@@ -25,6 +26,10 @@ run_cmd Command.liftTermElabM do
       | reject "evaluate" "invalid recorded input"
     let some index := e.definitions.findIdx? (·.declaration.name == fn)
       | reject "evaluate" "missing initializer function"
+    let (_, action) ← addRecorded record (``state ++ `certified.registered.record)
+    let proof ← CertiLeanCertify.Registration.certify ``state action
+    unless proof.refines == ``state ++ `certified.registered.refines do
+      reject "registration" "expected a refinement of the supplying action"
     CountedRoute.buildSelected fn ns record e (CountedRoute.membersOf e index)
   if let .error err ← attempt.run then throwError "{err.phase} {err.reason}"
 
@@ -48,6 +53,12 @@ private theorem emitted :
 theorem located :
     Registered state.supplier.input ``state symbol :=
   registered (index := 2) (d := decl) rfl rfl rfl rfl rfl rfl rfl emitted
+
+/-- Selection ties the action's own input to the global and the emitted store. -/
+example : Selected state.certified.registered.input ``state symbol :=
+  state.certified.registered.assignment
+
+#assert_axioms state.certified.registered.refines state.certified.registered.assignment
 
 /-- The pointer definition has storage in the same file. Its supplier
 function is rejected as a slot. -/

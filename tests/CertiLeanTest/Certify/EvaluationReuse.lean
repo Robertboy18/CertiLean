@@ -19,6 +19,9 @@ compiler has written its cache into the environment, then under `Config.lp64Inli
 again. The kernel evaluates again only for the new declaration and the first time under `pp.all`. A limit is no
 part of what is compared, so the last check takes the first one that succeeded.
 
+The same equations check four groups of functions. Removing the last function
+must be rejected even when earlier groups have already passed.
+
 `reuse_checks` runs `checkOnce` on `value_eq : big n = value` and tells a check that ran from one
 that was kept by the trace of a kept one: a check runs again in another namespace, at another
 type, term or option other than a limit, under `debug.skipKernelTC = true` (which is never kept, so the second such
@@ -139,6 +142,33 @@ elab "evaluation_checks " id:ident : command => liftTermElabM <| reusingChecks d
   for phase in evaluationParts do
     unless certificateOwner? (equation ++ phase) == some f do
       throwError "missing certificate owner for {phase}"
+  -- Force the partition on a small input. The check of an incomplete
+  -- last group must fail, even after the earlier groups have passed.
+  let label := ns ++ `groundEvaluation_eq
+  let groups := label ++ `definitions
+  let whole := (← getConstInfo (equation ++ `definitions)).type
+  let some (sort, lhs, rhs) := whole.eq?
+    | throwError "missing the equation for the definitions"
+  let checkGroups := checkDefinitionGroups groups "The lowered functions." 2 e.definitions.length
+  let saved ← Before.now
+  let shorter := mkApp rhs.appFn! (toExpr e.definitions.dropLast)
+  let rejectedTail ← try
+      discard <| checkGroups (mkApp3 (mkConst ``Eq [1]) sort lhs shorter)
+      pure false
+    catch error =>
+      unless (← error.toMessageData.toString).contains groups.toString do throw error
+      pure true
+  saved.restore
+  unless rejectedTail do throwError "accepted a missing function"
+  discard <| checkGroups whole
+  let names ← evaluationPartNames label
+  for i in [:6] do
+    let group := Name.num groups i
+    unless names.contains group && certificateOwner? group == some f &&
+        certificateOwner? (.num (equation ++ `definitions) i) == some f do
+      throwError "unrecognized definitions proof {group}"
+  for unrelated in [groups ++ `helper, label ++ `user, .num (equation ++ `resolved) 0] do
+    unless (certificateOwner? unrelated).isNone do throwError "claimed {unrelated}"
   discard <| addTheorem (ns ++ `valid) (mkApp3 (mkConst ``Evaluation.Valid) cfg record (mkConst name))
     (mkApp4 (mkConst ``evaluate_valid) cfg record (mkConst name)
       (mkApp4 (mkConst ``evaluate_of_inKernel) cfg record (mkConst name) (mkConst equation)))

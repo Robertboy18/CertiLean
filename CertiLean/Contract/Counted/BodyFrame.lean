@@ -93,14 +93,14 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {checked : List (Decl .impure)} {gives : Source.Model.ForeignAnswers}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-  {fieldReads : Bool}
+  {fieldReads : CertiLean.Runtime.DeleteReads}
 
 variable (frame : BodyFrame certified program runtime ids P primitives functions callee
     pointers cells tails joins drops tags scalars closures excluded checked gives codes good)
 
 /-- Simulation from the current execution point up to the ordinary counted
 return relation. Inner joins can be introduced by a checked suffix. -/
-def Runs (fieldReads : Bool) (code : Code .impure) (ambient : JoinEnv := JoinEnv.empty) : Prop :=
+def Runs (fieldReads : CertiLean.Runtime.DeleteReads) (code : Code .impure) (ambient : JoinEnv := JoinEnv.empty) : Prop :=
   ∀ {result : CertiLean.Runtime.Value} {bodyState : CertiLean.Runtime.State},
     ReturnTypeReadiness.CodeReady callee.directContext callee.declaration.type code →
       ∀ {k callContinuation : ClightSemantics.Continuation (clightModel program runtime)},

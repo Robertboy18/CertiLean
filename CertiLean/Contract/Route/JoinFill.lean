@@ -10,9 +10,9 @@ public import CertiLean.Simulation.Concrete.Heap.Counted.Join
 /-!
 # Filling a fresh constructor at a join point
 
-When reuse fails, Lean can pass the new constructor to a join before storing its scalar
-fields. Binding the single parameter changes its local name and preserves the heap.
-The ordinary setter proof at that parameter then checks every uninitialized slot.
+When reuse fails, Lean can initialize the unchanged fields in the allocation arm
+and the changed fields at a shared join. The jump renames the pending object and
+preserves the heap. A single mask tracks the fields initialized on either side.
 -/
 
 @[expose] public section
@@ -25,15 +25,32 @@ open CertiLean CertiLean.EmitC CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge CertiLean.EmitC.Simulation
 open CertiLean.Runtime (InPlaceAtWith)
 
-/-- The new object passes straight to a unary join. The body initializes every
-full word before the continuation `tail`. -/
-inductive JoinFill (decl : FunDecl .impure) (tail : Code .impure) : Code .impure → Prop where
+/-- Stores on a single pending constructor. The last mask `after` records the
+writes so far, with no requirement that they already cover the entire payload. -/
+inductive FillPrefix (x : FVarId) (info : CtorInfo) (after : ScalarMask) (tail : Code .impure) :
+    ScalarMask → Code .impure → Prop where
+  | done : FillPrefix x info after tail after tail
+  | scalar {m next w k y ty} (fit : 8 * w + k < UInt32.size)
+      (aligned : Int.ofNat (8 + 8 * w + k) % ScalarSetRuntimeLayer.storeAlignment ty = 0)
+      (rest : FillPrefix x info after tail (ScalarMask.scalar k ty info m) next) :
+      FillPrefix x info after tail m (.sset x w k y ty next)
+  | usize {m next i y} (fit : i < UInt32.size)
+      (rest : FillPrefix x info after tail (ScalarMask.usize i info m) next) :
+      FillPrefix x info after tail m (.uset x i y next)
+
+/-- After zero or more stores the fresh object passes to a unary join. The body
+may unpack scalar fields while filling every full word before the continuation `tail`. -/
+inductive JoinFill (decl : FunDecl .impure) (tail : Code .impure)
+    (loads boxes : Bool) : Code .impure → Prop where
   | mk {d : LetDecl .impure} {p : Param .impure} {info : CtorInfo} {args : Array (Arg .impure)}
       (param : decl.params.toList = [p])
       (shape : d.value = .ctor info args)
       (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
-      (chain : FillChain p.fvarId info tail (.initial info.ssize) decl.value) :
-      JoinFill decl tail (.let d (.jmp decl.fvarId #[.fvar d.fvarId]))
+      {code : Code .impure} {m : ScalarMask}
+      (stores : FillPrefix d.fvarId info m (.jmp decl.fvarId #[.fvar d.fvarId])
+        (.initial info.ssize) code)
+      (chain : FillPath loads p.fvarId info tail m decl.value boxes) :
+      JoinFill decl tail loads boxes (.let d code)
 
 /-- A sole parameter reads the value of the sole variable argument. -/
 private theorem readBinding {primitives : CertiLean.Runtime.Primitives} {x : FVarId}
@@ -109,10 +126,35 @@ variable
       ClightSemantics.State (clightModel program runtime) → Prop}
   {clightTail : List Clight.Statement}
   {root : Option LexicalRoot}
-  {fieldReads : Bool}
+  {fieldReads : CertiLean.Runtime.DeleteReads}
   {scalars : Bool}
   {codes : Name → Value}
   {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+
+set_option quotPrecheck false in
+/-- Simulation with the pending object's initialized slots given by the mask. -/
+local notation "Pending " x:arg info:arg mask:arg code:arg =>
+  LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+    (some fun s => InPlaceAtWith fieldReads sourceJoins s code) program runtime primitives
+    projectionIds directContext lowered functionContinuation executionContinuation targetLocals
+    rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+    [WithCounts 0 (Filling projectionIds codes good x info mask)]
+
+/-- Carry the pending readback through a prefix of stores without closing the mask. -/
+theorem fillPrefixWith {x : FVarId} {info : CtorInfo} {m after : ScalarMask}
+    {code tail : Code .impure}
+    (environment : ErasedLetProgramEnvironment certified program runtime functionDeclaration
+      directContext lowered.function)
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (setters : ScalarSetters program runtimeHeader)
+    (little : primitives.byteOrder = .little)
+    (stores : FillPrefix x info after tail m code)
+    (child : Pending x info after tail) : Pending x info m code := by
+  induction stores with
+  | done => exact child
+  | scalar fit aligned _ ih =>
+    exact scalarSetToWith environment includes setters little fit aligned Filling.setter ih
+  | usize fit _ ih => exact usizeSetToWith environment includes setters fit Filling.setter ih
 
 /-- The simulation crosses the jump with a partial readback of the new object.
 It resumes with the ordinary heap relation once the join has filled every word. -/
@@ -129,7 +171,12 @@ theorem joinFillWith {decl : FunDecl .impure} {code tail : Code .impure}
     (little : primitives.byteOrder = .little)
     (keeps : KeepsRouteStep scalars projectionIds codes good)
     (place : primitives.KeepsInPlace)
-    (found : sourceJoins decl.fvarId = some decl) (fill : JoinFill decl tail code)
+    {loads boxes : Bool}
+    (support : loads = true → FillSupport program runtime projectionIds runtimeHeader primitives)
+    (helpers : BoxSupport program runtime scalars boxes)
+    (scalarHeap : boxes = true → scalars = true →
+      ∀ ⦃a s mem⦄, good a s mem → ScalarHeapReady a s mem)
+    (found : sourceJoins decl.fvarId = some decl) (fill : JoinFill decl tail loads boxes code)
     (child : ∀ ⦃k : ClightSemantics.Continuation (clightModel program runtime)⦄,
       k.callContinuation = executionContinuation.callContinuation →
       ∀ ⦃rest : List Clight.Statement⦄,
@@ -143,9 +190,9 @@ theorem joinFillWith {decl : FunDecl .impure} {code tail : Code .impure}
       rootAllocation sourceJoins sourceResult resultRelation code clightTail root
       [WithCounts 0 good] := by
   cases fill with
-  | mk param shape reference chain =>
+  | mk param shape reference stores chain =>
     refine beginFillWith (codes := codes) environment ctor header shape reference place
-      (by decide) ?_
+      (by decide) (fillPrefixWith environment includes setters little stores ?_)
     intro valid avoids below locals _ _ a mem s located both typed guarded ext frame execution
     refine structural.jumpStep environment box located typed execution
       fun {_} {_} {_} target args bound {_} same {_} {_} {_} {_} lowering {_} {_} {_}
@@ -167,7 +214,7 @@ theorem joinFillWith {decl : FunDecl .impure} {code tail : Code .impure}
     rw [param] at bound
     have moved := both.2.rename rel (readBinding args bound) heap later
       preserved.frontierMonotone agrees
-    exact fillWith environment includes keeps setters little chain
+    exact fillPathWith environment place support includes keeps setters little helpers scalarHeap chain
       (child same (rest := lowering.lowering.clightJoins)) valid avoids below locals here
       ⟨fun i o lookup => counts i o (heap ▸ lookup), moved⟩ bodyTyped inPlace
       (ext.trans later) (preservation valid locals frame) run

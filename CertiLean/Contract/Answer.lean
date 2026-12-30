@@ -110,6 +110,8 @@ def ReadsParam (ghost : MpzGhost) (m : Memory.State) : ForeignParam → Value �
   | .erased, _, _ => False
   | .scalar kind count, v, x => ∃ n < count, v = EndToEnd.scalarValue (kind.of n) ∧ x = .scalar (kind.of n)
   | .borrowed shape, v, x | .owned shape, v, x => shape.Has [] x ∧ Spells ghost m x v
+  | .borrowedData layouts, v, x => ForeignParam.hasLayout layouts x = true ∧
+      (∃ shape : Shape, shape.Has [] x) ∧ Spells ghost m x v
   | .handle shared, v, x => ∃ b cls, v = .pointer b Offset.zero ∧
       HeaderTagRelation m b CertiLean.Runtime.SpecialTag.external.encode ∧ ExternalAt m b cls ∧
       x = .external cls shared

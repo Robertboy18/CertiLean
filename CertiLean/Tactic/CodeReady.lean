@@ -47,7 +47,7 @@ distinct legal tags, by `simp` on the definitions of `CasesReady` and of its tag
 macro "cases_ready" " [" extra:simpLemma,* "]" : tactic =>
   `(tactic|
     simp [CertiLean.CasesReady, Lean.Compiler.LCNF.Cases.alts, CertiLean.TagsUnique,
-      CertiLean.TagsLegal, CertiLean.Tags, CertiLean.caseTags,
+      CertiLean.TagsLegal, CertiLean.Tags, CertiLean.caseTags, CertiLean.GlobalInfo.tagsAt,
       CertiLean.explicitConstructors, CertiLean.AltConstructor, CertiLean.explicitTags,
       CertiLean.defaultCount, CertiLean.AltTag, CertiLean.Every, $extra,*])
 

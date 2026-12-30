@@ -97,7 +97,7 @@ theorem Stderr.run (stderr : Stderr file)
       (nestedRouteBase (linkedInput).program base (depth + 1) (MpzGhost.withMalloc initial heap).headed)
       ids codes input.function 0 [(linkedFile).tie codes initial heap] [message] state later result := by
   obtain ⟨bound, final, valid, typed, assigned, executed, rfl⟩ := printed
-  have ran := stderr.checked.runAt stderr.found runtime linked pointers callbacks roots initial
+  have ran := stderr.checked.runAt stderr.found trivial runtime linked pointers callbacks roots initial
     placed heap (arguments message) state bound result final typed assigned executed
   rw [stderr.present] at ran
   refine ClightCallRunAt.stoppedWith (good := WithCounts 0 ((linkedFile).tie codes initial heap))

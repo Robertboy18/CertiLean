@@ -48,23 +48,46 @@ private def tagProof (input : Expr) (enabled : Bool) : MetaM Expr := do
   return mkApp2 (mkConst ``Option.some [.zero]) lifted
     (mkApp2 (mkConst ``PLift.up [.zero]) condition proof)
 
+/-- The checked external table can be the only table called by the
+selected bodies. Its containing file still declares ordinary array
+operations. Reads need the array layout. Allocation and updates also
+need the release and write rules. -/
+private def needsForArrays (keys : List TableKey) (need : RouteConfig) : RouteConfig :=
+  if keys.isEmpty then need else
+    let reads := { need with arrays := true }
+    if keys.all (·.supported reads []) then reads else
+      { reads with drops := true, writes := true }
+
 /-- Build entry checks only once. Keep each member in the order of its
 declaration, so an internal tail call uses its verified target position. -/
 def prepare (hooks : Module.Hooks) (ctx : Module.Context) (ns : Name)
     (recording : Recording) (input : Expr) (opType : Expr) (op? : Name → Option Expr)
     (adjust : RouteConfig → RouteConfig) (internal : Bool) : TermElabM Prepared := do
   let (members, facts) ← CountedRoute.prepareEntries hooks ctx ns input
-  CountedRoute.addTogether hooks (ns ++ `entries) facts
+  CountedRoute.addEntryGroups hooks (ns ++ `entries) facts 32
   let inputs ← mkListLit (mkConst ``Closing.Input) (members.toList.map (·.input))
   let decls := CountedRoute.declarationsOf ctx.evaluation ctx.members
   let small := CountedRoute.takesDefaults decls
   let targets ← headerTargets hooks ctx ns recording input members inputs small internal
   let plan := targets.selected.plan
+  let present := CountedRoute.tableFunctions ctx.evaluation
+  let arrayKeys := present.filter (·.table == .array)
+  let adjust := fun need => needsForArrays arrayKeys (adjust need)
   let need := adjust (CountedRoute.needsOf ctx.evaluation plan.bodies)
   let flags := CountedRoute.needsExpr need
-  let fieldReads := !CertiLean.Runtime.declsInPlace decls
+  -- A declaration elsewhere in the compilation unit may require extra
+  -- runtime support. Exclude its family only if no selected body calls
+  -- any member. Every checked body still validates these exclusions.
+  let excluded := if present.all (·.supported need []) then [] else
+      CountedRoute.excludedFamilies ctx.evaluation need plan.bodies
+  -- Try the smaller checks first. Only the last one needs heap validity at
+  -- a constructor branch. The kernel checks the chosen policy on the file.
+  let fields := mkApp (mkConst ``CertiLean.Runtime.DeleteReads.fields) ∘ toExpr (α := Bool)
+  let fieldReads := if CertiLean.Runtime.declsInPlace decls then fields false
+    else if CertiLean.Runtime.declsInPlaceWith true decls then fields true
+    else mkConst ``CertiLean.Runtime.DeleteReads.tags
   let args := #[input, inputs, plan.globalsE, targets.functionsE, targets.moduleE,
-    flags, toExpr small, toExpr fieldReads, ← mkListLit (mkConst ``Name) [],
+    flags, toExpr small, fieldReads, ← mkListLit (mkConst ``Name) (excluded.map toExpr),
     ← mkListLit (mkApp (mkConst ``Decl) (mkConst ``Purity.impure)) [],
     ← tagProof input (CountedRoute.callsObjectTag plan.bodies)]
   let file := mkAppN (mkConst ``CheckedTable.File.mk) args

@@ -23,7 +23,8 @@ public import Std.Time.DateTime.Timestamp
 
 * the C name is that of the `extern` attribute;
 * each parameter is read as the compiler passes it: erased, an unboxed scalar, a borrowed or an owned
-  object. An owned parameter of an opaque type is an error, since no rule here releases one;
+  object. For recursive borrowed data, each read witnesses the shape of the actual finite tree.
+  An owned parameter of an opaque type is an error, since no rule here releases one;
 * the shape of a type follows the constructor layouts of the compiler (`getCtorLayout`): the fields
   that are objects, the width and the bound of each scalar field, and the constructors without fields;
 * a function whose result is a task starts it: it gives its owned objects to the task, except the priority,
@@ -165,6 +166,24 @@ def resultShape (type : Expr) (action loop : Bool) : MetaM Expr := do
   if whole.isAppOf ``IO.Promise then return mkApp (mkConst ``Shape.promise) (toExpr loop)
   shapeOf type loop
 
+/-- Read the actual root layouts, including computed fields. Lean compiles
+these fields into the companion inductive (`Lean.Elab.ComputedFields`).
+The tree representation has no native-size section, so decline it explicitly. -/
+def borrowedData (info : InductiveVal) : MetaM Expr := do
+  let env ← getEnv
+  let layouts ← info.ctors.mapM fun ctor => do
+    let ctor ← match Compiler.getImplementedBy? env ctor with
+      | none => pure ctor
+      | some fn => do
+        let impl := ctor ++ `_impl
+        unless fn == ctor ++ `_override && (← getConstInfoCtor impl).induct == info.name ++ `_impl do
+          throwError "unknown constructor implementation {fn} for {ctor}"
+        pure impl
+    let layout := (← Compiler.LCNF.getCtorLayout ctor).ctorInfo
+    unless layout.usize == 0 do throwError "native-size field in {ctor}"
+    return (layout.size, layout.ssize)
+  return mkApp (mkConst ``ForeignParam.borrowedData) (toExpr layouts)
+
 /-- **The term of the row of an extern constant.** The result of an action in `ST` is the value itself:
 the compiler drops the state from `ST.Out`. -/
 def rowOf (name : Name) : MetaM Expr := do
@@ -194,6 +213,12 @@ def rowOf (name : Name) : MetaM Expr := do
         unless param.borrow do
           throwError "{name} takes an external object that it owns{indentExpr type}"
         return mkApp (mkConst ``ForeignParam.handle) (toExpr shared)
+      if param.borrow then
+        let root := (← core type).getAppFn.constName
+        if let some (.inductInfo info) := env.find? root then
+          if info.isRec && root ∉ [``Nat, ``Int, ``String, ``ByteArray, ``Array, ``Vector] &&
+              (namedShapes.lookup root).isNone then
+            return ← borrowedData info
       return mkApp (mkConst (if param.borrow then ``ForeignParam.borrowed else ``ForeignParam.owned))
         (← shapeOf type)
     unless shape.isAppOf ``Shape.scalar = result.isScalar do

@@ -47,14 +47,14 @@ def coldFloat : Float := 2.5
 
 /-- `199` below `7`, `200` from `7` on; the second parameter is unused. -/
 def dropUnused (x0 : USize) (x1 : USize) : UInt64 :=
-  200 - ((if x0 < 7 then 1 else 0) * (let y : USize := x1; 1))
+  200 - ((if x0 < 7 then 1 else 0) * (let _y : USize := x1; 1))
 
 /-- Compares with the closed term `dropUnused 200 _`, the call `dropUnused._redArg 200`. -/
 def coldDrop (x0 : UInt64) : Bool :=
   x0 < dropUnused 200 (if x0 < 7 then 200 else 4294967295)
 
 /-- `200`; the parameter is unused. -/
-@[noinline] def constWord (x0 : UInt64) : UInt64 := 200
+@[noinline] def constWord (_x0 : UInt64) : UInt64 := 200
 
 /-- `y + 200`, with the call `constWord._redArg`. -/
 def useConst (y : UInt64) : UInt64 := y + constWord y

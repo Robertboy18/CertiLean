@@ -148,11 +148,22 @@ end Answer
 
 namespace ForeignParam
 
+/-- Witness the first compiled constructor layout with zero payloads.
+This witnesses representation. A particular runtime restricts which inputs
+and results go together through its answer relation. -/
+def treeSample (layouts : List (Nat × Nat)) : Shape :=
+  match layouts with
+  | (objects, bytes) :: _ =>
+    if objects == 0 && bytes == 0 then .nullary 0
+    else .node 0 (List.replicate objects .natural) (List.replicate bytes (1, 256))
+  | [] => .nullary 0
+
 /-- What the function reads at a sample argument for the parameter. It is the tree of this argument, except that the
 sample of a borrowed task is one without a value. The sample for a new task is a tagged value, and an object that the
 event loop can get is released. -/
 def sample : ForeignParam → Answer
   | .erased | .given | .task => .tagged 0
+  | .borrowedData layouts => (treeSample layouts).sample
   | .scalar kind _ => .scalar (kind.of 0)
   | .borrowed shape | .owned shape => shape.sample
   | .sent shape => .node 0 [shape.sample] []
@@ -169,6 +180,8 @@ theorem Reads.mono {s t : State} (keeps : Answer.Keeps s t) {p : ForeignParam} {
   | task =>
     obtain ⟨a, o, state, rfl, found, rest⟩ := reads
     exact ⟨a, o, state, rfl, keeps a o found, rest⟩
+  | borrowedData =>
+    exact ⟨reads.1, reads.2.1, reads.2.2.mono keeps⟩
   | borrowed | owned => exact ⟨reads.1, reads.2.mono keeps⟩
   | sent => exact reads.imp fun _ ⟨which, has, held⟩ => ⟨which, has, held.mono keeps⟩
   | handle =>
@@ -179,6 +192,9 @@ theorem Reads.mono {s t : State} (keeps : Answer.Keeps s t) {p : ForeignParam} {
 without elements. -/
 def good : ForeignParam → Bool
   | .erased | .given | .task => true
+  | .borrowedData layouts =>
+    let shape := treeSample layouts
+    (shape.good && !shape.any Shape.isOpaque) && hasLayout layouts shape.sample
   | .scalar _ count => decide (0 < count)
   | .borrowed shape => shape.good && !shape.any Shape.isOpaque
   | .owned shape => (shape matches .text | .natural)
@@ -210,8 +226,8 @@ def sampleAnswers : ForeignAnswers where
   has c inputs x := inputs = c.inputs ∧ x = c.result.sample
   others _ := Interleaving.Alone
 
-/-- The four rows with conditions of their own allow the sample of their result type: no value in the
-environment, the time zero, a file with no contents, and an empty path. -/
+/-- The six rows with conditions of their own allow the sample of their result type: no value in the
+environment, the time zero, a file with no contents, an empty path, the product of two zeros and a zero cached word. -/
 theorem narrow_sample (op : ForeignOp) : op.1.Narrow op.1.inputs op.1.result.sample := by
   have check (name : Lean.Name) (p : List Answer → Answer → Bool)
       (all : (foreignCalls.all fun c => c.name != name || p c.inputs c.result.sample) = true)
@@ -266,6 +282,22 @@ theorem narrow_sample (op : ForeignOp) : op.1.Narrow op.1.inputs op.1.result.sam
     refine plain (.inl ⟨"", ?_⟩) one
     split at shown
     next eq => exact eq
+    · cases shown
+  split
+  next same =>
+    have shown := check ``UInt64.mulMod (fun inputs x => match inputs, x with
+      | [.scalar (.uint64 0), .scalar (.uint64 0), .scalar (.uint64 0)], .scalar (.uint64 0) => true
+      | _, _ => false) (by decide +kernel) same
+    split at shown
+    next h e => rw [h, e]; rfl
+    · cases shown
+  split
+  next same =>
+    have shown := check ``Lean.Expr.data (fun inputs x => match inputs, x with
+      | [.node _ _ [0, 0, 0, 0, 0, 0, 0, 0]], .scalar (.uint64 0) => true
+      | _, _ => false) (by decide +kernel) same
+    split at shown
+    next h e => rw [h, e]; rfl
     · cases shown
   trivial
 
@@ -373,6 +405,12 @@ private theorem argument_exists {p : ForeignParam} (ok : p.good = true)
   | scalar kind count =>
     exact ⟨.scalar (kind.of 0), _, w, s, m, held, .refl _, fun _ _ h => h,
       ⟨valueRelation_scalarValue _ _, trivial⟩, nofun, fun _ => ⟨0, of_decide_eq_true ok, rfl, rfl⟩⟩
+  | borrowedData layouts =>
+    obtain ⟨built, layout⟩ := Bool.and_eq_true_iff.mp ok
+    obtain ⟨value, word, later, t, out, held, ext, keeps, related, has, read⟩ :=
+      shaped (shape := ForeignParam.treeSample layouts) built
+    exact ⟨value, word, later, t, out, held, ext, keeps, related, nofun,
+      fun _ => ⟨layout, ⟨_, has⟩, read⟩⟩
   | borrowed shape =>
     obtain ⟨value, word, later, t, out, held, ext, keeps, related, reads⟩ := shaped ok
     exact ⟨value, word, later, t, out, held, ext, keeps, related, nofun, fun _ => reads⟩

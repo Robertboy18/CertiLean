@@ -231,7 +231,7 @@ def cellReached (hooks : Module.Hooks) (cell : Cell) (refinesName : Name) (kept 
   let codeE ← match Quote.quoteCode cell.code with
     | .ok codeE => pure codeE
     | .error reason => throwError "the body of {c}: {reason}"
-  let codeEq := refinesName.getPrefix ++ `code_eq
+  let codeEq := refinesName.modifyBase Name.getPrefix ++ `code_eq
   discard <| hooks.addTheorem codeEq (← mkEq code codeE) (← mkEqRefl codeE)
     s!"The body of the C definition of `{c}`."
   let theoremName := ``ContractOnceCallRefinesOver.initWarm
@@ -281,7 +281,7 @@ def cellCounted (hooks : Module.Hooks) (cell : Cell) (reachedName : Name) (kept 
   let codeE ← match Quote.quoteCode cell.code with
     | .ok codeE => pure codeE
     | .error reason => throwError "the body of {c}: {reason}"
-  let codeEq := reachedName.getPrefix ++ `code_eq
+  let codeEq := reachedName.modifyBase Name.getPrefix ++ `code_eq
   discard <| hooks.addTheorem codeEq (← mkEq kept[10]! codeE) (← mkEqRefl codeE)
     s!"The body of the C definition of `{c}`."
   let theoremName := ``CountedStaticReachedRuns.initReached

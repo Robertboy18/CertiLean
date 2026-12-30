@@ -5,7 +5,7 @@ usage: sources.py ROWS RUNTIME
 ROWS is the output of Rows.lean, RUNTIME the folder src/runtime of a checkout of Lean at the revision of the toolchain.
 
 1. The C types: each function of the table must have a definition, and its parameters and its result are compared with
-   those of the contract. On Linux x86-64 size_t is uint64_t. Three functions on tasks are inline functions of lean.h,
+   those of the contract. On Linux x86-64 size_t is uint64_t. Some rows use inline functions of lean.h,
    which is read for the functions of the table alone.
 2. The state: which global and thread-local variables of the runtime can each function reach? The script follows calls by
    name through all files, in the branches of the preprocessor for Linux x86-64. A name with several definitions counts
@@ -101,7 +101,8 @@ def main(rows_file, runtime):
             at = f"lean.h:{text.count(chr(10), 0, m.start()) + 1}"
             types[m[2]].append((ctype(m[1]), [p for p in map(parameter, m[3].split(",")) if p], at))
             bodies[m[2]].append((at, text[m.end() - 1:closing(text, m.end() - 1, "{", "}") + 1]))
-    for folder, _, names in sorted(os.walk(runtime)):
+    trees = (os.path.join(runtime, os.pardir, sub) for sub in ("runtime", "kernel", "library"))
+    for folder, _, names in sorted(row for tree in trees for row in os.walk(tree)):
         for name in sorted(names):
             if not name.endswith((".cpp", ".h")):
                 continue

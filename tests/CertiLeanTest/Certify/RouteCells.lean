@@ -326,11 +326,37 @@ example : RouteWitness.afterFill? true d (.let (unpack y ImpureType.uint64)
     (.dec y 1 true false none (.uset x 0 y (word 0 (word 8 (.return x)))))) = none := by
   rfl
 
+/-- A heap-backed size argument for a constructor with another full word. -/
+private def pairInfo : CtorInfo := { info with ssize := 8 }
+
+private def pairBody (source released : FVarId) : Code .impure :=
+  .let (unpack source ImpureType.usize)
+    (.dec released 1 true false none
+      (.uset x 0 z (.sset x 1 0 ⟨`hash⟩ ImpureType.uint64 (.return x))))
+
+example : FillPath true x pairInfo (.return x) (.initial 8) (pairBody y y) true :=
+  RouteWitness.scanFill?_sound _ _ _ _ _ _ rfl
+
+/-- The heap-box rule needs both runtime support and the operand's exact decrement. -/
+example : RouteWitness.scanFill? true x pairInfo (.initial 8) (pairBody y y) false = none := by rfl
+example : RouteWitness.scanFill? true x pairInfo (.initial 8) (pairBody y x) true = none := by rfl
+example : RouteWitness.scanFill? true x pairInfo (.initial 8) (pairBody x x) true = none := by rfl
+
+/-- A constructor consisting of one `size_t` field could itself be a heap box.
+Different local names alone do not prove that their addresses are distinct. -/
+example : RouteWitness.scanFill? true x { info with ssize := 0 } (.initial 0)
+    (.let (unpack y ImpureType.usize) (.dec y 1 true false none (.uset x 0 z (.return x))))
+    true = none := by rfl
+
 #assert_axioms ScalarReads.of_constructor ScalarReads.store ScalarReads.setWord ScalarReads.close
   ScalarsBut.of_constructor ScalarsBut.store ScalarsBut.scalarSet ScalarsBut.usizeSet ScalarsBut.close
   ScalarsBut.transport RouteStep.filled RouteWitness.fill?_sound RouteWitness.check_sound
   LocatedEntryRelation.countedDecCallGuarded RouteStep.beginFillWith Filling.preserve Filling.assign
   ScalarUnbox.taggedInput FillPath.consecutive FillPath.returns FillPath.letIn
+  UnboxEvaluation.small UnboxEvaluation.atHeap BoxReads.ofHeap BoxReads.objectUnbox
+  ScalarReads.countStore ScalarsBut.decrement ScalarsBut.release ScalarsBut.boxReads
+  ScalarsBut.separate SeparateBox.live SeparateBox.frees
+  WhileLive.decrement WhileLive.release WhileLive.preserve
   RouteStep.fillPathWith RouteWitness.scanFill?_sound
   RouteBodyReady.recursive RouteBodyReady.mono RouteNeeds.all_extends
   ScalarReads.agrees PendingConstructorRelationCore.freshValid

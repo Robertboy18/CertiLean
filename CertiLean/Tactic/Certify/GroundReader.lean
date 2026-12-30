@@ -16,8 +16,31 @@ open Lean Meta CertiLean.EndToEnd CertiLean.EndToEnd.Cached
 
 open Lean.Compiler.LCNF
 
-/-- Generate a reader from the compiler's layout. Read nondependent
-object fields and a Boolean at scalar offset zero. Unsupported branches
+/-- Construct an exact conversion of an observed natural. Signed words
+and floating-point values are interpreted through their unsigned bits. -/
+private def scalarReader? (ty : Expr) (width : Nat) (read : Expr) : MetaM (Option Expr) := do
+  let some n := (← withReducible (whnf ty)).constName? | return none
+  if width == 1 && n == ``Bool then
+    return some (← mkAppM ``Cached.convert #[mkConst ``Cached.bit, mkConst ``Bool.toNat, read])
+  if width == 8 && n == ``USize then return some (mkApp (mkConst ``Cached.usize) read)
+  if width == 4 && n == ``Char then
+    return some (← mkAppM ``Cached.convert #[mkConst (n ++ `ofNat), mkConst (n ++ `toNat), read])
+  let (u, i, sign) ← match width with
+    | 1 => pure (``UInt8, ``Int8, ``UInt8.toInt8)
+    | 2 => pure (``UInt16, ``Int16, ``UInt16.toInt16)
+    | 4 => pure (``UInt32, ``Int32, ``UInt32.toInt32)
+    | 8 => pure (``UInt64, ``Int64, ``UInt64.toInt64)
+    | _ => return none
+  let raw ← mkAppM ``Cached.convert #[mkConst (u ++ `ofNat), mkConst (u ++ `toNat), read]
+  if n == u then return some raw
+  let f ← if n == i then pure sign
+    else if width == 4 && n == ``Float32 then pure ``Float32.ofBits
+    else if width == 8 && n == ``Float then pure ``Float.ofBits
+    else return none
+  return some (← mkAppM ``wrap #[mkConst f, raw])
+
+/-- The word and packed-byte readers use the compiler's offsets. Object
+fields may precede any number of native-size fields. Unsupported branches
 are left out, so encountering their tag rejects the read.
 A repeated recursive head stops only the branch that needs it. -/
 private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
@@ -49,11 +72,21 @@ private def fromLayout? (child : Expr → MetaM (Option Expr)) (t : Expr) :
       | .object slot _ =>
         let some reader ← child ty | supported := false; break
         branch ← mkAppM ``withField #[branch, mkRawNatLit slot, reader]
-      | .scalar 1 0 _ =>
-        unless layout.ctorInfo.usize == 0 && ty.isConstOf ``Bool do
-          supported := false
-          break
-        branch ← mkAppM ``withFlag #[branch, mkRawNatLit layout.ctorInfo.size]
+      | .usize slot =>
+        let count := layout.ctorInfo.size
+        unless count ≤ slot && slot < count + layout.ctorInfo.usize do supported := false; break
+        let read := mkApp2 (mkConst ``nativeWord) (mkRawNatLit count) (mkRawNatLit (slot - count))
+        let some reader ← scalarReader? ty 8 read | supported := false; break
+        branch ← mkAppM ``withScalar #[branch, reader]
+      | .scalar width offset _ =>
+        if offset == 0 && width == 1 && layout.ctorInfo.usize == 0 && ty.isConstOf ``Bool then
+          branch ← mkAppM ``withFlag #[branch, mkRawNatLit layout.ctorInfo.size]
+        else
+          let words := layout.ctorInfo.size + layout.ctorInfo.usize
+          let read := mkApp3 (mkConst ``packed) (mkRawNatLit words)
+            (mkRawNatLit offset) (mkRawNatLit width)
+          let some reader ← scalarReader? ty width read | supported := false; break
+          branch ← mkAppM ``withScalar #[branch, reader]
       | _ => supported := false; break
     unless supported do continue
     result ← mkAppM ``onTag #[mkRawNatLit layout.ctorInfo.cidx, toExpr fields.isEmpty, branch, result]
@@ -72,8 +105,15 @@ private partial def objectReader? (type : Expr) (fuel : Expr) (parents : List Na
   | (``Lean.Name, #[]) => return some (mkApp (mkConst ``Cached.name) fuel)
   | (``Lean.ParserDescr, #[]) => return some (mkApp (mkConst ``Cached.parser) fuel)
   | (``Lean.Syntax, #[]) => return some (mkApp (mkConst ``syntaxValue) fuel)
+  | (``ByteArray, #[]) => return some (mkConst ``Cached.byteArray)
+  | (``FloatArray, #[]) => return some (mkConst ``Cached.floatArray)
   | (``String, #[]) => return some (mkConst ``text)
   | (``Nat, #[]) => return some (mkConst ``nat)
+  | (``Int, #[]) =>
+    -- A tagged Int carries the unsigned 32-bit payload of the C int.
+    -- Larger integers are heap objects and fail this immediate reader.
+    return some (← mkAppM ``immediate
+      #[mkConst ``CertiLean.Source.Model.intOfPayload, mkConst ``CertiLean.Source.Model.intPayload])
   | (``List, #[a]) =>
     let read := (← objectReader? a fuel parents).getD (mkApp (mkConst ``noTag) a)
     return some (← mkAppM ``Cached.list #[read, fuel])
@@ -83,6 +123,14 @@ private partial def objectReader? (type : Expr) (fuel : Expr) (parents : List Na
   | (n, _) =>
     if n == ``Char || n == ``UInt8 || n == ``UInt16 || n == ``UInt32 then
       return some (← mkAppM ``immediate #[mkConst (n ++ `ofNat), mkConst (n ++ `toNat)])
+    if n == ``Float || n == ``Float32 || n == ``UInt64 || n == ``Int64 || n == ``USize then
+      -- The LP64 boxes in lean.h are tag-zero constructors with no pointer fields.
+      let zero := mkRawNatLit 0
+      let width := if n == ``Float32 then 4 else 8
+      let read := if n == ``USize then mkApp2 (mkConst ``nativeWord) zero zero else
+        mkApp3 (mkConst ``packed) zero zero (mkRawNatLit width)
+      let some val ← scalarReader? t width read | return none
+      return some (← mkAppM ``onTag #[zero, toExpr false, val, mkApp (mkConst ``noTag) t])
     if parents.contains n then return none
     let some (.inductInfo info) := (← getEnv).find? n | return none
     let parents := if info.isRec then n :: parents else parents

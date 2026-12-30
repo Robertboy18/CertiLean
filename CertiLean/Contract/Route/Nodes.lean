@@ -15,6 +15,7 @@ public import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 public import CertiLean.Simulation.Concrete.Data.UnboxObject
 public import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
 public import CertiLean.Simulation.Concrete.Heap.Delete
+public import CertiLean.Simulation.Concrete.Heap.DeleteReset
 public import CertiLean.Simulation.Concrete.Heap.SetTag
 public import CertiLean.Simulation.Concrete.Let.WordLet
 
@@ -68,12 +69,13 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean
 open CertiLean.EmitC
+open CertiLean.EmitC.GeneratedMain
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 section ProjectionFacts
 
-variable {fieldReads : Bool}
+variable {fieldReads : CertiLean.Runtime.DeleteReads}
 
 open CertiLean.Runtime (GuardedAt InPlaceAtWith setsGuarded)
 
@@ -355,9 +357,41 @@ theorem scalarSwitchWith
     (armInvariant := fun alternative =>
       some fun state => InPlaceAtWith fieldReads sourceJoins state alternative.getCode)
     lookup uint8 route
-    (fun _ _ _ _ checked read selection => InPlaceAtWith.cases checked read rfl selection)
+    (fun _ _ _ _ checked read selection => InPlaceAtWith.scalarCases checked read rfl selection)
     fun alternative member armTail armContinuation same _ =>
       armsRecursive alternative member armTail armContinuation same
+
+/-- A sharing test in a counted frame. The header determines the result at both
+tagged values and allocated objects, and the assignment preserves the heap tie. -/
+theorem sharedWith
+    (environment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
+        lowered.function)
+    {ids : DataRuntimeHeaderClight.Identifiers}
+    (projection : projectionIds = ids.release.projection)
+    (exclusive : DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
+      runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
+    (layout : program.composites ids.release.projection.objectComposite =
+      some ids.release.projection.objectLayout)
+    (unique : (program.input.definitions.map Prod.fst).Nodup)
+    (keepsInPlace : primitives.KeepsInPlace)
+    (keeps : KeepsRouteStep scalars projectionIds codes good)
+    {declaration : LetDecl .impure} {objectId : FVarId}
+    (shape : declaration.value = .isShared objectId)
+    (typed : declaration.type = ImpureType.uint8)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) := by
+  subst projectionIds
+  exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+    (LocatedEntryRelation.countedIsSharedLetRecursiveWith (certified := certified)
+      (fact := InvariantHolds
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.let declaration next)))
+      (nextFact := InvariantHolds (some fun state => InPlaceAtWith fieldReads sourceJoins state next))
+      environment.checkedProgramInput exclusive layout unique environment.functionNames shape typed
+      (fun guarded read step => InPlaceAtWith.letStep guarded keepsInPlace
+        (by rw [shape]; exact .isShared read step))
+      keeps.letAssign
+      (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
 
 /-- A box `let y := box x` of a value of any of the seven boxed types, the call of the helper of the
 type, at little-endian primitives. A new object starts at the count `1` (`room`). -/
@@ -462,7 +496,8 @@ theorem unboxObjectWith
   exact LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
     (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
     (fun located held => LocatedEntryRelation.objectUnboxLetSimulation certificate members includes
-      functionNames boxing littleEndian object valueShape typed located (scalarHeap held.2))
+      functionNames boxing littleEndian object valueShape typed located
+        (.ofHeap (scalarHeap held.2)))
     nextRecursive
 
 section Fields

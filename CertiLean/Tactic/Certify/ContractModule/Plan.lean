@@ -254,7 +254,7 @@ def plan (request : Request) (reads : List Once.Read) (shapedOnce : Bool) : Term
   -- The claim with releases (`released`) has its own names beside the other claims: the body facts
   -- `released_ready` of the members and `f.certified.released`.
   let members := if released then members.map fun member =>
-      { member with bodyReady := member.bodyReady.getPrefix ++ `released_ready }
+      { member with bodyReady := member.bodyReady.modifyBase Name.getPrefix ++ `released_ready }
     else members
   let first := members[0]!
   -- The enclosing caller is proved separately. Only the helpers can be recursively invoked.

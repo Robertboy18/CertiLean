@@ -11,6 +11,8 @@ argument or an erased value in a live position is still a hole.
 
 open Lean Compiler.LCNF CertiLeanCertify.Blockers
 
+@[extern "certilean_unlisted_predicate"] opaque unlistedPredicate : @& Lean.Expr → @& Lean.Expr → Bool
+
 run_meta do
   let env ← getEnv
   let scope := Scope.of env env {}
@@ -22,4 +24,8 @@ run_meta do
   guard (!check ``Array.propagateMark xs.pop ImpureType.object)
   guard (!check ``Array.propagateMark (xs.set! 2 .erased) ImpureType.object)
   guard (!check ``Array.propagateMark xs (mkConst ``UInt8))
-  guard (!check ``Lean.Expr.eqv (xs.extract 2 4) (mkConst ``UInt8))
+  let pair := xs.extract 2 4
+  guard (check ``Lean.Expr.eqv pair (mkConst ``UInt8))
+  guard (!check ``Lean.Expr.eqv pair ImpureType.object)
+  guard (!check ``Lean.Expr.eqv (pair.set! 1 .erased) (mkConst ``UInt8))
+  guard (!check ``unlistedPredicate pair (mkConst ``UInt8))

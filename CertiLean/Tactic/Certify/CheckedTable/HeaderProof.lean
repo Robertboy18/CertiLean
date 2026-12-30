@@ -2,7 +2,6 @@
 
 module
 
-
 public meta import CertiLean.Tactic.Certify.CheckedTable.Publish
 
 /-!
@@ -35,14 +34,20 @@ def lookup (p : Prepared) : MetaM Expr :=
   mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.Function)
     (mkApp (mkConst ``Closing.Input.function) p.first))
 
+/-- Array stores with a runtime bounds check have a separate contract.
+Keep the standard list unmodified when the file has no such store. -/
+def ordinaryEntries (p : Prepared) (stores : Bool) : MetaM Expr :=
+  if stores then Answers.appended #[p.targets.askedE, mkConst ``OwnedCall.entries]
+  else pure p.targets.askedE
+
 /-- Instantiate the table and function map at the selected contracts.
 The recorded table prototypes and the kernel's test that none of the
 definitions shadows a table name provide the file facts. -/
-def headerProofFor (p : Prepared) (scope : CountedRoute.MapScope)
+def headerProofAt (p : Prepared) (scope : CountedRoute.MapScope) (stores : Bool)
     (rt : Answers.Runtime) (gives defined : Expr) :
     MetaM (Expr × Expr) := do
   let need := mkApp2 (mkConst ``CheckedTable.File.need) p.first p.file
-  let excluded := mkApp2 (mkConst ``CheckedTable.File.excluded) p.first p.file
+  let excluded ← p.excludedAt stores
   let members := mkApp2 (mkConst ``CheckedTable.File.members) p.first p.file
   let inputs := mkApp3 (mkConst ``List.cons [0]) (mkConst ``Closing.Input) p.first members
   let checked := mkAppN (mkConst ``ExternsReady.mk)
@@ -56,7 +61,20 @@ def headerProofFor (p : Prepared) (scope : CountedRoute.MapScope)
   let ordinary := { rt with proof, asked := p.targets.askedE }
   let (map, _) ← p.targets.functionsFor scope (.ofRuntime ordinary) need gives excluded tables
     (← p.targets.notExtern)
-  return (tables, map)
+  -- Restore the ownership family without excluding any call from body checking.
+  let available ← if stores then do
+      let excluded := mkApp2 (mkConst ``CheckedTable.File.excluded) p.first p.file
+      pure <| mkAppN (mkConst ``StoreTables.checked)
+        #[gives, need, rt.base, p.first, members, excluded, tables, RunCheck.trueRefl,
+          ← rt.contracts (mkConst ``OwnedCall.entries)]
+    else pure tables
+  return (available, map)
+
+/-- The table and header facts with the original body exclusions. -/
+def headerProofFor (p : Prepared) (scope : CountedRoute.MapScope)
+    (rt : Answers.Runtime) (gives defined : Expr) :
+    MetaM (Expr × Expr) :=
+  p.headerProofAt scope false rt gives defined
 
 /-- The standard table and header facts at the ordinary counted invariant. -/
 def headerProof (p : Prepared) (rt : Answers.Runtime) (gives defined : Expr) :

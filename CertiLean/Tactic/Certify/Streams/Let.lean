@@ -45,7 +45,7 @@ theorem keepsInPlace (safe : primitives.KeepsInPlace) (roots : StreamChannel →
   exact .increment inc
 
 variable {callee : JoinedCallee program runtime} {decl : LetDecl .impure} {next : Code .impure}
-  {frame : Option RootFrame} {fieldReads : Bool}
+  {frame : Option RootFrame} {fieldReads : CertiLean.Runtime.DeleteReads}
   {functionContinuation executionContinuation :
     ClightSemantics.Continuation (clightModel program runtime)}
   {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}

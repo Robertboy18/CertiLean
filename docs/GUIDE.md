@@ -794,6 +794,37 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
   writes one JSON report per line in the requested order. Use distinct indices with
   the same denominator. The module’s commands run once, so use this for reproducible inputs.
 
+### Reuse a search order
+
+Some callers reach a checked proof only after the checker tries several ways
+to link the functions they call. Save the timing record to try the successful
+choice first on the next run.
+
+```sh
+lake exe certiLean/certify --json --timings --statements Shop > before.json
+lake exe certiLean/certify --plan before.json --against before.json Shop
+```
+
+`--plan` can start with the imports, exports or linked callees that gave a
+single caller proof. It also recognizes a *closure section*. When a caller
+only takes a function’s address, the section keeps its prototype and checks
+the bodies the caller invokes directly. Any obligations on later calls stay
+in the theorem. If a linked initializer supplied a second proof, CertiLean tries
+the local section and then the initializer. It compares their claims before
+keeping the pair. Lean reconstructs each section from the current code and
+audits its proof. If a choice fails, the full search resumes. An audit failure
+stops the attempt.
+Changing the search order can select a different set of callees. Use
+`--against` to flag the resulting changes in statements or conditions.
+
+For the installed toolchain, give the driver a directory of module reports.
+A missing report gives no hint. Keep the input directory separate and
+unchanged throughout the run.
+
+```sh
+lake env python3 scripts/run_census.py --toolchain --plans reports check -- --timings
+```
+
 ### Compare reports
 
 - Save a complete module report with `lake exe certiLean/certify --statements Shop > before.json`.

@@ -598,7 +598,7 @@ partial def withoutAnnotations (type : Expr) : Expr :=
 /-- Why the calls of the `@[extern]` function `f` cannot be calls of the function `g` with its C
 name, read in the first of `envs` that knows each; `none` when they can. The two must have
 
-* the same type, up to annotations and the names of bound variables and universe parameters,
+* definitionally equal types after removing annotations and aligning universe parameters,
 * impure signatures with the same result type and, parameter by parameter, the same type and the
   same borrow annotation, so that the same side releases each argument, and
 * no erased parameter, unless the call is `forwarded` (`runtimeForwards`): the C call of an
@@ -611,9 +611,19 @@ def implementationMismatch? (envs : Array Environment) (f g : Name) (forwarded :
       envs.findSome? (Compiler.LCNF.getSigCore? · Compiler.LCNF.impureSigExt g) with
   | some declared, some implemented, some call, some body =>
     let levels := declared.levelParams.map mkLevelParam
+    let left := withoutAnnotations declared.type
+    let right := withoutAnnotations <|
+      if levels.length == implemented.levelParams.length then
+        implemented.type.instantiateLevelParams implemented.levelParams levels
+      else implemented.type
+    -- Forward declarations may name an abbreviation for the function type.
+    -- Ask the kernel only in an environment containing both declarations.
+    -- The compiled signatures and their borrow annotations must still match.
     if levels.length != implemented.levelParams.length ||
-        withoutAnnotations declared.type != withoutAnnotations
-          (implemented.type.instantiateLevelParams implemented.levelParams levels) then
+        (left != right && !envs.any fun env =>
+          env.find? f |>.any fun f' => f'.type == declared.type &&
+            (env.find? g).any (fun g' => g'.type == implemented.type) &&
+            (Kernel.isDefEq env {} left right).toOption == some true) then
       some s!"{f} and {g} have different types"
     else if call.type != body.type || call.params.map (·.type) != body.params.map (·.type) then
       some s!"{f} and {g} have different impure types"

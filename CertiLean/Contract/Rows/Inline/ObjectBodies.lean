@@ -44,11 +44,21 @@ abbrev object : CType := objectPointer
 /-- `size_t`. -/
 abbrev size : CType := ScalarClight.uint64Type
 
+/-- A pointer to the unsigned bytes of an object. -/
+abbrev bytePointer : CType := .pointer ScalarClight.uint8Type noAttr
+
+/-- Read a temporary declared as C's `size_t`. -/
+def sizeTemp (name : Clight.Ident) : Expr := .tempVariable name size
+
 /-- `char`, which is signed on x86-64. -/
 abbrev char : CType := .int .i8 .signed noAttr
 
 /-- The variable `name` of type `type`. -/
 abbrev var (name : String) (type : CType) : Expr := .variable (cName name) type
+
+/-- Object arguments of binary header functions, in their declared order. -/
+def arg1 : Expr := var "a1" object
+@[inherit_doc arg1] def arg2 : Expr := var "a2" object
 
 /-- The temporaries `_t'1` to `_t'8` of the front end. -/
 abbrev t1 : Clight.Ident := cName "_t'1"

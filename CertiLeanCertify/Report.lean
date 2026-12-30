@@ -292,6 +292,10 @@ structure Entry where
   name : Name
   /-- The physical recording root when the compiler implements this safe definition separately. -/
   implementation? : Option Name := none
+  /-- The compiler declares this C symbol instead of emitting the body.
+  Also present on a rejection, so reports can separate missing runtime
+  proofs from failures on generated code without parsing diagnostics. -/
+  externSymbol? : Option String := none
   /-- FNV-1a of the UTF-8 bytes of the C file of this certificate. -/
   cDigest? : Option String := none
   verdict : Verdict
@@ -386,6 +390,9 @@ structure Entry where
   the report names it first, and it is the first of the field `theorems` of the JSON report. None when the principal
   claim keeps its place. -/
   countedClaim? : Option Name := none
+  /-- A separate refinement of the selected C body. Its scope, premises
+  and domains are those of its own entry in `listedClaims`. -/
+  bodyRefinement? : Option Name := none
   /-- What the claims of a certified function assume about the runs of the functions of closures,
   each read off its statement (`closureRunRows`): the closures that the module gets from elsewhere,
   as from the arguments, apart from those that it builds itself. A hypothesis of a route that names
@@ -467,7 +474,9 @@ structure Entry where
   `"bridge": "adapted"`, `"bridge": "closure-section"`, `"bridge": "header"`, `"bridge": "linked"` or
   `"bridge": "linked-adapted"`. After linking, a section has `"bridge": "linked-closure-section"`
   or `"bridge": "linked-closure-section-adapted"` if its enclosing recording omits initializer
-  chains. A certified function without the field was compared with
+  chains. A separate caller uses `"caller-section"` or `"caller-section-adapted"`.
+  Its `localCalls` are local helper prototypes with explicit provider obligations.
+  A certified function without the field was compared with
   `emitCForDecls` exactly. -/
   bridge? : Option BridgeComparison := none
   /-- Whether certify classifies the statement of the claim of a certified function
@@ -910,6 +919,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
       [("statements", Json.arr rows)] ++
       (entry.reached?.map fun reached => ("reachedTheorem", Json.mkObj
         [("nameComponents", nameComponents reached), ("name", toJson reached.toString)])).toList) ++
+    (entry.externSymbol?.map fun s => ("externSymbol", toJson s)).toList ++
     [("externs", toJson entry.externs),
     ("initializerExterns", toJson entry.initializerExterns),
     ("tableBodies", toJson entry.tableBodies)] ++
@@ -1005,6 +1015,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           [("extraTotals", toJson (certified.extraTotals.map fun (name, scope) =>
             Json.mkObj [("theorem", toJson name.toString), ("scope", scope.toJson)]))]) ++
         (entry.reported?.map fun claim => ("reported", toJson claim.toString)).toList ++
+        (entry.bodyRefinement?.map fun claim => ("bodyRefinement", toJson claim.toString)).toList ++
         (certified.returnsReason?.map fun reason => ("returnsReason", toJson reason)).toList ++
         reachedFields entry.reachedMemories? ++
         [("axioms", toJson (certified.axioms.map toString))] ++

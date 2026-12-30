@@ -45,7 +45,8 @@ structure File (input : Closing.Input) where
   module : BodyModule input.program functions
   need : RouteConfig
   smallTags : Bool := false
-  fieldReads : Bool := false
+  /-- Evidence for exclusive deletion, shared by the checked declarations. -/
+  fieldReads : CertiLean.Runtime.DeleteReads := .fields false
   excluded : List Name := []
   checked : List (Decl .impure) := []
   tag : Option (PLift (TagWrapper input)) := none
@@ -83,6 +84,24 @@ noncomputable def source (file : File input) (T : Source.Model.CallTable Op)
   ((((Source.Model.routePrims (.tables gives) file.smallTags).withWarmCells
     (file.stored value)).withApplyClosure apply).withTable T)
 
+/-- Wide natural literals use two extra definitions from `lean.h`.
+A name alone does not justify either call. Check both complete entries
+in the actual program before using the ordinary word-literal rule. -/
+noncomputable def wordEvidence (input : Closing.Input) :
+    Option (PLift input.DefinesWords) :=
+  if ok : Closing.wordEntries.all (fun e => decide (e ∈ input.whole.definitions)) then
+    some ⟨fun e mem => of_decide_eq_true (List.all_eq_true.mp ok e mem)⟩
+  else none
+
+/-- Use the same literal support before a separate call and in its suffix.
+Only force the membership checks when a literal actually needs the header. -/
+noncomputable def wordsOf {p : CertiLean.Runtime.Primitives}
+    (input : Closing.Input) (profile : RouteProfile input.program runtime
+      Program.GeneratedMainInlineHeader.identifiers.projection input.header p) :=
+  match wordEvidence input with
+  | some ok => (profile.withWords ok.down).words
+  | none => profile.words
+
 /-- Use the file's actual header certificates and the runtime's counted
 profile. This profile covers the closure and ordinary family nodes too. -/
 noncomputable def profile (file : File input) (T : Source.Model.CallTable Op)
@@ -91,7 +110,8 @@ noncomputable def profile (file : File input) (T : Source.Model.CallTable Op)
     RouteProfile input.program runtime Program.GeneratedMainInlineHeader.identifiers.projection
       input.header (((file.base value apply).withPartialApply file.globals).withTable T) :=
   let p := RouteProfile.closuresAt input inline file.globals layers input.contains.nodup file.smallTags
-  p.withCalls ((file.base value apply).withTable T).call apply
+  let ready := { p with words := wordsOf input p }
+  ready.withCalls ((file.base value apply).withTable T).call apply
 
 /-- The ordinary profile keeps the checked header calls. Their proofs are
 transported at each isolated node with the facts from the file layout. -/
@@ -103,7 +123,7 @@ noncomputable def standardProfile (file : File input)
   let checked := match file.tag with
     | none => { original with presentedPrimitive := none }
     | some wrapper => RouteProfile.withObjectTag input inline input.contains.nodup wrapper.down original
-  { checked with rowResults := none }
+  { checked with rowResults := none, words := wordsOf input checked }
 
 /-- Each member is checked against its actual callee. Dispatch chooses
 the profiles used to validate the extended and ordinary nodes. -/

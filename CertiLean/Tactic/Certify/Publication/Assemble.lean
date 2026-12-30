@@ -50,7 +50,7 @@ private def allRefl (type : Expr) : MetaM Expr :=
 
 /-- The supplying declaration in the initialization section and the
 two functions used to emit its object-valued statement group. -/
-private def registration (input key : Expr) (index : Nat) : MetaM Expr := do
+def registration (input key : Expr) (index : Nat) (selected : Bool := false) : MetaM Expr := do
   unless key.isAppOfArity ``Prod.mk 4 do throwError "expected an external name and symbol"
   let name := key.getArg! 2
   let slot := key.appArg!
@@ -62,9 +62,15 @@ private def registration (input key : Expr) (index : Nat) : MetaM Expr := do
   let supplier ← mkAppM ``Surface.FunctionDefinition.name
     #[mkApp (mkConst ``Closing.Input.definition) input]
   let fn ← mkAppM ``Signature.name #[← mkAppM ``Decl.toSignature #[declaration]]
-  let group ← equations (mkApp5 (mkConst ``IOPublication.of_object) env d slot supplier fn) 10
-  let proof ← equations (mkApp5 (mkConst ``IOPublication.registered)
-    input name slot (mkRawNatLit index) d) 7
+  let (rule, count, place, checks) ← if selected then do
+      let first ← mkAppM ``IOPublication.primary #[env, name]
+      pure (mkApp6 (mkConst ``IOPublication.of_selected) env d slot supplier fn first,
+        9, ``IOPublication.selected, 6)
+    else
+      pure (mkApp5 (mkConst ``IOPublication.of_object) env d slot supplier fn,
+        10, ``IOPublication.registered, 7)
+  let group ← equations rule count
+  let proof ← equations (mkApp5 (mkConst place) input name slot (mkRawNatLit index) d) checks
   return mkApp proof group
 
 /-- Recover the checked kernel proof of an earlier generated theorem. -/

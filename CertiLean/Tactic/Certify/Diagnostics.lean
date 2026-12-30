@@ -166,7 +166,7 @@ def tagRejection (globals : GlobalInfo) (cases : Cases .impure) : String :=
   else if !decide ((explicitTags cases.alts).Pairwise (· ≠ ·)) then
     "two alternatives have the same tag"
   else if let some info := (explicitConstructors cases.alts).find? fun info =>
-      globals.constructorTags info.name != tags || !tags.contains info.cidx then
+      globals.tagsAt cases.alts info.name != tags || !tags.contains info.cidx then
     s!"the constructor {info.name} of an alternative is not of the type of the first one"
   else if defaultCount cases.alts > 1 then "it has more than one default alternative"
   else if let some tag := tags.find? fun tag => !(explicitTags cases.alts).contains tag then

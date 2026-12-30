@@ -117,7 +117,7 @@ theorem unpack_tests {spec : Format} (b : BitVec spec.numBits) :
   by_cases ones : unpackExponent b = -1#_
   · by_cases zero : unpackMantissa b = 0#_ <;>
       simp [ones, zero, UnpackedFloat.isNaN, UnpackedFloat.isFinite, UnpackedFloat.isInf]
-  · simp only [if_neg ones]
+  · simp only [ite_eq_right ones]
     split
     · split <;> simp [ones, UnpackedFloat.isNaN, UnpackedFloat.isFinite, UnpackedFloat.isInf]
     · simp [ones, UnpackedFloat.isNaN, UnpackedFloat.isFinite, UnpackedFloat.isInf]

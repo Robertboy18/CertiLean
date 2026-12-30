@@ -2,6 +2,8 @@
 
 module
 
+public meta import CertiLean.Contract.Rows.Claim
+public import CertiLean.Contract.Rows.Inline.FloatTotals
 public import CertiLean.Tactic.Certify.HeaderConversions
 public import CertiLean.EndToEnd.Claim.ComparisonHeader
 public import CertiLean.EndToEnd.Claim.UnaryNumber
@@ -112,6 +114,32 @@ private def readTotal? (f : Name) (found : Header.Inline.Found) :
       unless fn.getAppFn.isConstOf f && (← isDefEq code body) do return none
       return some (type, proof, scope)
 
+/-- The exported float operations are unary. A `Float.Model` is
+represented by its valid unsigned word. The float input relation
+accepts every bit pattern reading as the given value. -/
+private def floatRepresentation (t : Expr) : MetaM TotalRepresentation := do
+  let t ← whnfR t
+  if t.isConstOf ``Float then return .float
+  if t.isConstOf ``Float32 then return .float32
+  if let some name := t.constName? then
+    if [``UInt64, ``UInt32, ``Bool, ``Float.Model, ``Float32.Model].contains name then return .scalar
+  throwError "unknown scalar float export type {t}"
+
+/-- Specialize the theorem for the exact operation of the registered row.
+Check both the code and the Lean constant, since the model projections and
+the bit conversions share C symbols. -/
+private def floatTotal? (f : Name) (code k : Expr) :
+    MetaM (Option (Expr × Expr × TotalScope)) := do
+  unless ← isDefEq code (mkApp (mkConst ``Floats.exported) k) do return none
+  let proof := mkApp (mkConst ``Floats.total) k
+  let type ← Header.totalRowStatement f ``Floats.total (← inferType proof)
+  let .forallE _ domain range _ ← whnfR (← getConstInfo f).type | return none
+  let scope : TotalScope := {
+    runtime := .every
+    inputs := [← floatRepresentation domain]
+    output := ← floatRepresentation range }
+  return some (type, proof, scope)
+
 /-- Add the total theorem with its input representation and any source
 preconditions. The theorem must cover the entire reported domain. -/
 def inlineTotal? (f : Name) (found : Header.Inline.Found) :
@@ -132,6 +160,9 @@ def inlineTotal? (f : Name) (found : Header.Inline.Found) :
     let some k := found.row.member? | return none
     return some (← comparisonHeader k code f)
   if f != found.row.function then return none
+  if found.row.claim == ``Floats.exported_refines then
+    let some k := found.row.member? | return none
+    return ← floatTotal? f code k
   if let some total ← conversionTotal? f step code then return some total
   if found.row.claim == ``intNonneg_refines then
     let proof := mkConst ``nonnegative

@@ -536,10 +536,24 @@ info: "#[] | generated-main data runtime with the assumed big-number contracts, 
 without fields. -/
 def nilTable : CertiLean.Simulation.Concrete.Heap.TypeTable := [[(⟨0, 0, 0, 0⟩, [])]]
 
+-- The reporter inspects the head constant. Keep these statement patterns
+-- expanded when varying the argument types and constructor layouts.
+open CertiLeanTest.Certify.ContractTail.allLt5.certified in
+local notation "LtClaim(" t ")" =>
+    CertiLean.EndToEnd.HeaderContractTypedCallRefines program t (fun _ => some 0)
+      function declaration code
+
+open CertiLean.Tactic.ShapedTableTests.andAt.certified in
+local notation "AndClaim(" t ", " i ")" =>
+    CertiLean.CompCert.V318.Concrete.Runtime.CountedTableTypedCallRefines
+      (input.headerProgram inline_closure) (input.headerRuntime inline_closure)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      CertiLean.Source.Model.prims t (fun _ => some i) function declaration code
+
 /-- The typed claim of `ContractTail.allLt5` at `nilTable`, with the type `0` for every local: its
 premise `ParametersOfTypes nilTable` says that the argument is the empty list, more than its
 typing. -/
-def allLt5AtNil :=
+theorem allLt5AtNil : LtClaim(nilTable) :=
   CertiLean.EndToEnd.HeaderContractShapedCallRefines.typed nilTable (fun _ => some 0)
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
@@ -576,7 +590,7 @@ info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerRuntime | initial fa
 /-- The typed claim of `ShapedTableTests.andAt` at `nilTable`, with the type `0` for every local:
 its premise `ParametersOfTypes nilTable` says that the argument is the empty list, more than its
 typing. -/
-def andAtNil :=
+theorem andAtNil : AndClaim(nilTable, 0) :=
   CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedCallRefines.tableTyped nilTable
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
@@ -594,7 +608,7 @@ def EmptyTable.table : CertiLean.Simulation.Concrete.Heap.TypeTable := []
 /-- The typed claim of `ContractTail.allLt5` at the empty table, with the type `0` for every
 local: the cover check holds over the zero entries of the type, and the premise
 `ParametersOfTypes EmptyTable.table` holds of no argument. -/
-def allLt5AtEmpty :=
+theorem allLt5AtEmpty : LtClaim(EmptyTable.table) :=
   CertiLean.EndToEnd.HeaderContractShapedCallRefines.typed EmptyTable.table (fun _ => some 0)
     (by decide +kernel) CertiLeanTest.Certify.ContractTail.allLt5.certified.refines
 
@@ -605,7 +619,7 @@ info: "#[ParametersOfTypes entry, CountsReady caller, MpzTied caller] | generate
 #eval claimText ``allLt5AtEmpty
 
 /-- The typed claim of `ShapedTableTests.andAt` at the empty table. -/
-def andAtEmpty :=
+theorem andAtEmpty : AndClaim(EmptyTable.table, 0) :=
   CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedCallRefines.tableTyped EmptyTable.table
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
@@ -618,7 +632,7 @@ info: "#[ParametersOfTypes entry, CountsReady entry] | runtime CertiLean.EndToEn
 /-- The typed claim of `ShapedTableTests.andAt` at its own table `andAt.certified.table`, with the
 theorem `andAt.certified.table_constructors_1`, but with the type index `1`, past the end of the
 table, for every local: the type `1` has no layout, so its premise holds of no argument. -/
-def andAtOutside :=
+theorem andAtOutside : AndClaim(ShapedTableTests.andAt.certified.table, 1) :=
   CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedCallRefines.tableTyped
     ShapedTableTests.andAt.certified.table (fun _ => some 1) (by decide +kernel)
     ShapedTableTests.andAt.certified.refines
@@ -651,7 +665,7 @@ theorem ExtraChild.table_constructors_1 :
 
 /-- The typed claim of `ShapedTableTests.andAt` at `ExtraChild.table`, with the type `0` for every
 local: its premise excludes the argument `[true]`. -/
-def andAtExtraChild :=
+theorem andAtExtraChild : AndClaim(ExtraChild.table, 0) :=
   CertiLean.CompCert.V318.Concrete.Runtime.CountedShapedCallRefines.tableTyped ExtraChild.table
     (fun _ => some 0) (by decide +kernel) ShapedTableTests.andAt.certified.refines
 
@@ -826,9 +840,19 @@ info: "#[ParametersShaped entry] | runtime CertiLean.EndToEnd.Closing.Input.head
 tag `0` without fields. -/
 def okTypes : CertiLean.Simulation.Concrete.Heap.TypeContext := fun _ => some [⟨0, 0, 0, 0⟩]
 
+open CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified in
+local notation "BothClaim(" ctx ")" =>
+    CertiLean.CompCert.V318.Concrete.Runtime.TypedModuleCallRefines
+      (input.headerProgram inline_closure) (input.headerRuntime inline_closure)
+      CertiLean.CompCert.V318.Concrete.Program.GeneratedMainInlineHeader.identifiers.projection
+      CertiLean.Source.Model.prims ctx
+      (List.map CertiLean.EndToEnd.Closing.Input.declaration
+        [callee.CertiLeanTest.Certify.MemberArguments.Status.isOk.input])
+      function declaration code
+
 /-- The typed claim of `Status.bothOk` at `okTypes`: its premise `ParametersRepresent okTypes`
 says that both arguments are `Status.ok`, more than their typing. -/
-def bothOkAtOk :=
+theorem bothOkAtOk : BothClaim(okTypes) :=
   CertiLean.CompCert.V318.Concrete.Runtime.ShapedModuleCallRefines.typed okTypes (by decide +kernel)
     CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.refines
 
@@ -845,7 +869,7 @@ def nullaryTypes : CertiLean.Simulation.Concrete.Heap.TypeContext :=
 
 /-- The typed claim of `Status.bothOk` at `nullaryTypes`: its premise
 `ParametersRepresent nullaryTypes` says that neither argument is `Status.other`. -/
-def bothOkAtNullary :=
+theorem bothOkAtNullary : BothClaim(nullaryTypes) :=
   CertiLean.CompCert.V318.Concrete.Runtime.ShapedModuleCallRefines.typed nullaryTypes
     (by decide +kernel) CertiLeanTest.Certify.MemberArguments.Status.bothOk.certified.refines
 

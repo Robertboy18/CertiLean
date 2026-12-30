@@ -12,6 +12,7 @@ public import CertiLean.Tactic.Certify.Comparison
 public import CertiLean.Tactic.Certify.CompareTree
 public import CertiLean.Tactic.Certify.CompareField
 public import CertiLean.Tactic.Certify.NaturalOperation
+public import CertiLean.Tactic.Certify.MeasureReturn
 public import CertiLean.Tactic.Certify.MeasuredFields
 public import CertiLean.Tactic.Certify.StoredOperand
 public import CertiLean.Tactic.Certify.NaturalPair
@@ -206,7 +207,9 @@ private def forwardedTest (spec : Name) (d : Decl .impure) (recording : Recordin
   let wrapper : NaturalCall.Forward := ⟨target, d.params.size, index⟩
   let result ← NaturalCall.total spec worker recording result (some wrapper)
   if result.total?.isSome then return result
-  MeasureCall.total spec worker recording result (some wrapper)
+  let result ← MeasureCall.total spec worker recording result (some wrapper)
+  if result.total?.isSome then return result
+  MeasureReturn.total spec worker result (some wrapper)
 
 /-- Select the family of a direct call with an available checked entry. -/
 def directCallTotal (spec root : Name) (recording : Recording) (result : Certified) :
@@ -223,6 +226,9 @@ def directCallTotal (spec root : Name) (recording : Recording) (result : Certifi
   if result.total?.isSome then return result
   let result ← LiteralCall.total spec d recording result
   if result.total?.isSome then return result
+  unless (measureKind? d).isSome do
+    let measured ← MeasureReturn.total spec d result
+    if measured.total?.isSome then return measured
   let .code (.let v (.return _)) := d.value | do
     let result ← PlatformWord.total spec recording d result
     if result.total?.isSome then return result

@@ -83,7 +83,7 @@ theorem definedChecks_of_definedGlobalsTest {cfg : Config} {facts : cfg.Facts} {
     e.DefinedChecks facts r ∧
       facts.header.definesOnly LP64ClightContext.context e.lowered.definitions
         Closing.definableHeaderNames = true := by
-  simp only [definedGlobalsTest, ↓all_not_hasNumber_ofNumbers, hasNumber_ofNumbers_eq_any,
+  simp only [definedGlobalsTest, ↓all_not_hasNumber_ofNumbers,
     nodupCheck_eq_natNodupCheck,
     Clight.Positive.number_eq_toNat, Bool.and_eq_true, decide_eq_true_eq] at checked
   exact ⟨⟨render_eq, nodup_of_natNodupCheck_map _ checked.1.1.1,

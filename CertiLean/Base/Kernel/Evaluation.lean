@@ -656,22 +656,6 @@ def addValuePartwise (splitSize : Nat) (reuse? : Option (Name → Bool))
   addValueUsing evalQuoted splitSize reuse? declName equationName type term doc? compile transform
 
 /--
-Evaluate `term` with the interpreter and prove `equationName : term = <result>`
-by one kernel definitional equality (`Eq.refl term`), checked synchronously,
-where `<result>` is a constant holding the quoted result, passed through
-`transform` (the identity by default): when `reuse?` is `some reuse`, a
-definition of the current module that `reuse` accepts, of type `type` and with
-that value, if there is one, and otherwise the new definition `declName : type`
-(compiled when `compile`, noncomputable otherwise). Returns the name of that
-constant, the heartbeats the kernel used on the equation, in the thousands that
-`maxHeartbeats` counts, and the milliseconds of that check.
--/
-def addValueReusing (reuse? : Option (Name → Bool)) (declName equationName : Name)
-    (type term : Expr) (doc? : Option String) (compile : Bool)
-    (transform : Expr → Expr := id) : TermElabM (Name × Nat × Nat) :=
-  addValuePartwise 0 reuse? declName equationName type term doc? compile transform
-
-/--
 Evaluate `term` with the interpreter, add `declName : type` defined as the
 quoted result (compiled when `compile`, noncomputable otherwise), and prove
 `equationName : term = <result>` by kernel definitional equality, checked

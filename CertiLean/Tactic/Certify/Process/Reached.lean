@@ -63,14 +63,15 @@ def Reached (file : CheckedTable.File input) (member : Closing.Input)
 
 /-- Each reached state supplies counts and the blocks used to register
 its own fixed tasks. The ordinary reached tie supplies all other objects. -/
-theorem Verified.reached (v : Verified file member ordinary) : Reached file member ordinary := by
+theorem Reader.reached {strings : Prop} (v : Reader file member ordinary strings) : Reached file member ordinary := by
   intro gives cls slots base runtime value typed codes pointers
     args s bound result final types params execution reserved allocation memory values
     reached holds related casted caller locals temps continuation temporary
   obtain ⟨⟨warm, filled⟩, physical⟩ := holds
   obtain ⟨⟨relation, counts, _⟩, valid⟩ := ClosureStaticReached.ready reached
     Program.GeneratedMainInlineHeader.identifiers.projection
-  have tie : file.tie codes allocation s.heap allocation s memory :=
+  have tie : RouteTie file.need codes strings (MpzGhost.withMalloc allocation s.heap).headed
+      allocation allocation s memory :=
     ClosureStaticReached.routeTie reached (fun _ => filled)
   have registered := FixedTask.register relation physical
   obtain ⟨word, lastMemory, lastAllocation, traces, steps, extension, frame, last, _, answer, type⟩ :=
@@ -78,5 +79,9 @@ theorem Verified.reached (v : Verified file member ordinary) : Reached file memb
       reserved allocation memory values caller locals temps continuation temporary
       relation ⟨counts, tie, physical.holds relation⟩ valid warm related casted
   exact ⟨word, lastMemory, lastAllocation, traces, steps, extension, frame, last, answer, type⟩
+
+/-- Every complete collector runs under the same reached conditions. -/
+theorem Verified.reached {strings : Prop} (v : Verified file member ordinary strings) : Reached file member ordinary :=
+  v.reader.reached
 
 end CertiLean.CompCert.V318.Concrete.Runtime.ChildProcess

@@ -35,8 +35,6 @@ def Prepared.coversFile (p : Prepared) (more : Expr) : MetaM Expr := do
 /-- Specialize a checked reader's graph proof to the file's own entries.
 The same implication on storage switches serves fresh and installed code maps. -/
 def Prepared.readerStep (p : Prepared) (ns rule : Name) (more ids : Expr) : MetaM Expr := do
-  return mkAppN (mkConst rule)
-    #[p.first, p.file, p.first, p.targets.askedE, mkConst (ns ++ `verified),
-      more, ids, ← p.coversFile more]
+  mkAppM rule #[mkConst (ns ++ `verified), more, ids, ← p.coversFile more]
 
 end CertiLean.Tactic.Certify.TableRoute

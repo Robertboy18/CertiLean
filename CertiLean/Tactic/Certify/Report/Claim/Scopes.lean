@@ -488,7 +488,7 @@ when no once read follows it, `Tactic.Certify.Once.refinesColdClaim`) or
 no once read follows it, `Tactic.Certify.Once.refinesObjectColdClaim`), and none otherwise. -/
 def claimCold? (env : Environment) (refines : Name) (rename : Name → Name := id) :
     Option (Name × String × Array String) :=
-  let cold := refines.getPrefix ++ `refines_cold
+  let cold := refines.modifyBase Name.getPrefix ++ `refines_cold
   match env.find? cold with
   | some info =>
       match info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? with
@@ -505,7 +505,7 @@ premise): the theorem `refines_initial` next to it when its statement is
 `Tactic.Certify.Once.addInitialClaim`), and none otherwise. -/
 def claimOnceInitial? (env : Environment) (refines : Name) (rename : Name → Name := id) :
     Option (Name × Array String) :=
-  let initial := refines.getPrefix ++ `refines_initial
+  let initial := refines.modifyBase Name.getPrefix ++ `refines_initial
   match env.find? initial with
   | some info =>
       if info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName? ==
