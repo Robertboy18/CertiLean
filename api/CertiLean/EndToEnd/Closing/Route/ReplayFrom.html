@@ -19,11 +19,11 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Route.ReplayFrom</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Route.ReplayFrom</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Replaying filled cells</h3><p>A replay of ground static initializers supplies the cell runs required by a reader.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Route/RunCells.html"><code>CertiLean.EndToEnd.Closing.Route.RunCells</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Built/Claim.html"><code>CertiLean.Tactic.Certify.Built.Claim</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.FilledCellRuns.replayGround">EndToEnd.FilledCellRuns.replayGround</a></li><li><a href="#d-CertiLean.EndToEnd.FilledCellRuns.replayFrom">EndToEnd.FilledCellRuns.replayFrom</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.FilledCellRuns.replayGround" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.FilledCellRuns.replayGround"><code>CertiLean.EndToEnd.FilledCellRuns.replayGround</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean#L32-L61">Source ↗</a></h2><div class="lean-doc"><p>Every occupied address in the initial world occurs in the static
+<article id="d-CertiLean.EndToEnd.FilledCellRuns.replayGround" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.FilledCellRuns.replayGround"><code>CertiLean.EndToEnd.FilledCellRuns.replayGround</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean#L32-L61">Source ↗</a></h2><div class="lean-doc"><p>Every occupied address in the initial world occurs in the static
 pointer table. Replaying once for each possible heap frontier therefore
 covers the actual one even if several pointers alias the same object.
 Object contents and the table of results remain arbitrary.</p></div><pre class="type"><code>CertiLean.EndToEnd.FilledCellRuns.replayGround
@@ -61,7 +61,7 @@ Object contents and the table of results remain arbitrary.</p></div><pre class="
               units).isSome) =
         Bool.true) :
   <a href="../../../../../api/CertiLean/EndToEnd/Closing/FilledCells.html#d-CertiLean.EndToEnd.EvaluatedCellRuns">CertiLean.EndToEnd.EvaluatedCellRuns</a> base program projectionIds declarations strings
-    members pointers units inits ownMembers ownPointers own after</code></pre></article><article id="d-CertiLean.EndToEnd.FilledCellRuns.replayFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.FilledCellRuns.replayFrom"><code>CertiLean.EndToEnd.FilledCellRuns.replayFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean#L63-L73">Source ↗</a></h2><div class="lean-doc"><p>Ground statics keep their addresses when source replay computes the
+    members pointers units inits ownMembers ownPointers own after</code></pre></article><article id="d-CertiLean.EndToEnd.FilledCellRuns.replayFrom" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.FilledCellRuns.replayFrom"><code>CertiLean.EndToEnd.FilledCellRuns.replayFrom</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Closing/Route/ReplayFrom.lean#L63-L73">Source ↗</a></h2><div class="lean-doc"><p>Ground statics keep their addresses when source replay computes the
 remaining cell values uniformly over starting states and pointer tables.</p></div><pre class="type"><code>CertiLean.EndToEnd.FilledCellRuns.replayFrom
   {base :
     <a href="../../../../../api/CertiLean/Simulation/Contract.html#d-CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost">CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost</a> →
@@ -95,8 +95,8 @@ remaining cell values uniformly over starting states and pointer tables.</p></di
     members pointers units inits ownMembers ownPointers own after</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

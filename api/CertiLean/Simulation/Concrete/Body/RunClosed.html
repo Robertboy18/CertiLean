@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Body/RunClosed.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Simulation/Concrete/Body/RunClosed.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Body.RunClosed</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Body.RunClosed</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Run call targets of the closed model of a module</h3><p><code>RunCallTarget.ofClosed</code>: for every program, list <code>P</code> of declarations with distinct names and
@@ -30,7 +30,7 @@ calls are the body runs of <code>callee</code> (<code>RunCallTarget.bodyRuns</co
 <code>Body/RunTarget.lean</code>: <code>closed_covers</code>, <code>bodyRuns_callRun</code>, <code>bodyRuns_keeps</code> and
 <code>bodyRuns_persistent</code> (with <code>closeCallsAt_heapBelowNext</code>). The run check of a caller in the same
 model takes such targets as its call table.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Body/RunTarget.html"><code>CertiLean.Simulation.Concrete.Body.RunTarget</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Tagged/RunClosed.html"><code>CertiLean.EndToEnd.Closing.Tagged.RunClosed</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/RunCheck.html"><code>CertiLean.Tactic.Certify.RunCheck</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed">CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed"><code>CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Body/RunClosed.lean#L32-L108">Source ↗</a></h2><div class="lean-doc"><p>**The run call target of a function of the module.** For a generated function <code>callee</code> whose
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed"><code>CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.ofClosed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Simulation/Concrete/Body/RunClosed.lean#L32-L108">Source ↗</a></h2><div class="lean-doc"><p>**The run call target of a function of the module.** For a generated function <code>callee</code> whose
 declaration is a member of a list <code>P</code> of declarations with distinct names, whose name the base
 primitives answer only on no arguments, and whose body passes the strict run check on its
 parameters from <code>headroom</code> to <code>finalHeadroom</code> in the closed model `Source.Model.prims.closeCallsAt
@@ -106,8 +106,8 @@ fields are <code>closed_covers</code>, <code>bodyRuns_callRun</code>, <code>body
     (<a href="../../../../../api/CertiLean/Simulation/Concrete/Call/Module.html#d-CertiLean.Runtime.Primitives.closeCallsAt">CertiLean.Runtime.Primitives.closeCallsAt</a> globals P <a href="../../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.prims">CertiLean.Source.Model.prims</a>)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

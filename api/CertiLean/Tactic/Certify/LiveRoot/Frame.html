@@ -19,12 +19,12 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/LiveRoot/Frame.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/LiveRoot/Frame.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.LiveRoot.Frame</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.LiveRoot.Frame</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Resolving an external global during allocation</h3><p>When in-place linking replaces one external declaration, the initializers
 of all other blocks see the same symbols and keep their original contents.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Link.html"><code>CertiLean.CompCert.V318.Concrete.Link</code></a></li><li><a href="../../../../../api/CertiLean/Program/InitMem/Preserved.html"><code>CertiLean.Program.InitMem.Preserved</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/LiveRoot/Link.html"><code>CertiLean.Tactic.Certify.LiveRoot.Link</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.LiveRoot.allocate_replacement">EndToEnd.LiveRoot.allocate_replacement</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.LiveRoot.allocate_replacement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.LiveRoot.allocate_replacement"><code>CertiLean.EndToEnd.LiveRoot.allocate_replacement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/LiveRoot/Frame.lean#L137-L200">Source ↗</a></h2><div class="lean-doc"><p>The link may replace a single definition with one whose initializers are
+<article id="d-CertiLean.EndToEnd.LiveRoot.allocate_replacement" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.LiveRoot.allocate_replacement"><code>CertiLean.EndToEnd.LiveRoot.allocate_replacement</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/LiveRoot/Frame.lean#L137-L200">Source ↗</a></h2><div class="lean-doc"><p>The link may replace a single definition with one whose initializers are
 valid. The original allocation witnesses every other initialization.</p></div><pre class="type"><code>CertiLean.EndToEnd.LiveRoot.allocate_replacement
   {m n : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
   {e f : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Global.Environment">CertiLean.CompCert.V318.Concrete.Global.Environment</a>}
@@ -69,8 +69,8 @@ valid. The original allocation witnesses every other initialization.</p></div><p
           result.validBlock b → b ≠ slot → result.AgreesAt later b</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

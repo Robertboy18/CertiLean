@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="288" viewBox="0 0 800 288" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>Compilation checks across Init, Std, Lean, Lake and tools</title>
-<desc>Level 1 · Optimized Lean → C covers 52,560 of 52,560 Lean bodies. Level 2 · Lean source → C covers 5,300 of 53,595 compilation targets. External calls with proofs covers 499 of 1,035 external declarations. 8,659 Level 1 proofs require implementations of imported operations.</desc>
+<desc>Level 1 · Optimized Lean → C covers 52,560 of 52,560 Lean bodies. Level 2 · Lean source → C covers 10,321 of 53,595 compilation targets. External calls with proofs covers 499 of 1,035 external declarations. 8,659 Level 1 proofs require implementations of imported operations.</desc>
 <rect width="100%" height="100%" rx="14" fill="#f6f9fa"/>
 <text x="24" y="36" font-size="22" fill="#152e38" text-anchor="start" font-weight="700">Compilation checks across Init, Std, Lean, Lake and tools</text>
 <text x="24" y="76" font-size="17" fill="#152e38" text-anchor="start" font-weight="600">Level 1 · Optimized Lean → C</text>
@@ -8,9 +8,9 @@
 <rect x="24" y="86" width="752" height="10" rx="5" fill="#dce5eb"/>
 <rect x="24" y="86" width="752.00" height="10" rx="5" fill="#08664f"/>
 <text x="24" y="136" font-size="17" fill="#152e38" text-anchor="start" font-weight="600">Level 2 · Lean source → C</text>
-<text x="776" y="136" font-size="16" fill="#152e38" text-anchor="end" font-weight="400">5,300 of 53,595 compilation targets</text>
+<text x="776" y="136" font-size="16" fill="#152e38" text-anchor="end" font-weight="400">10,321 of 53,595 compilation targets</text>
 <rect x="24" y="146" width="752" height="10" rx="5" fill="#dce5eb"/>
-<rect x="24" y="146" width="74.37" height="10" rx="5" fill="#08664f"/>
+<rect x="24" y="146" width="144.82" height="10" rx="5" fill="#08664f"/>
 <text x="24" y="196" font-size="17" fill="#152e38" text-anchor="start" font-weight="600">External calls with proofs</text>
 <text x="776" y="196" font-size="16" fill="#152e38" text-anchor="end" font-weight="400">499 of 1,035 external declarations</text>
 <rect x="24" y="206" width="752" height="10" rx="5" fill="#dce5eb"/>

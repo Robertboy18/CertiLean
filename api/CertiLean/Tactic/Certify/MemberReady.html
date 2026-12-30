@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/MemberReady.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/MemberReady.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.MemberReady</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.MemberReady</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The readiness theorem of a member of a module</h3><p><code>addMemberReady</code> adds the input and the readiness theorem of one member of the module of a function
@@ -28,12 +28,12 @@
 for, the line route after partial applications (<code>Closing.Input.PapLineCalleeReady</code>). Each theorem is
 a corollary of a soundness theorem for all inputs at the kernel&#x27;s reduction of a Boolean check of
 the input.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/PapLine.html"><code>CertiLean.EndToEnd.Closing.PapLine</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Module.html"><code>CertiLean.Tactic.Certify.Module</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Counted/Module.html"><code>CertiLean.Tactic.Certify.Counted.Module</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.Module.checkMemberBodies">Tactic.Certify.Module.checkMemberBodies</a></li><li><a href="#d-CertiLean.Tactic.Certify.Module.addMemberReady">Tactic.Certify.Module.addMemberReady</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.Module.checkMemberBodies" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Module.checkMemberBodies"><code>CertiLean.Tactic.Certify.Module.checkMemberBodies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/MemberReady.lean#L32-L49">Source ↗</a></h2><div class="lean-doc"><p>Check all callee bodies before asking the kernel to prove readiness for the first one.
+<article id="d-CertiLean.Tactic.Certify.Module.checkMemberBodies" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Module.checkMemberBodies"><code>CertiLean.Tactic.Certify.Module.checkMemberBodies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/MemberReady.lean#L32-L49">Source ↗</a></h2><div class="lean-doc"><p>Check all callee bodies before asking the kernel to prove readiness for the first one.
 Each alternative tests a necessary part of the corresponding <code>Closing.Input</code> check. A late
 rejection would otherwise discard every proof built so far, once per attempted route. Success
 only admits the candidates to <code>addMemberReady</code>, which checks the full proof as usual.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Module.checkMemberBodies
   (ctx : <a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Context">CertiLean.Tactic.Certify.Module.Context</a>) (papLine : Bool) :
-  Lean.Elab.Term.TermElabM Unit</code></pre></article><article id="d-CertiLean.Tactic.Certify.Module.addMemberReady" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Module.addMemberReady"><code>CertiLean.Tactic.Certify.Module.addMemberReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/MemberReady.lean#L51-L99">Source ↗</a></h2><div class="lean-doc"><p>The input <code>f.certified.callee.g.input</code> of the member <code>g</code> at the index <code>j</code> of the evaluation of the
+  Lean.Elab.Term.TermElabM Unit</code></pre></article><article id="d-CertiLean.Tactic.Certify.Module.addMemberReady" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.Module.addMemberReady"><code>CertiLean.Tactic.Certify.Module.addMemberReady</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/MemberReady.lean#L51-L99">Source ↗</a></h2><div class="lean-doc"><p>The input <code>f.certified.callee.g.input</code> of the member <code>g</code> at the index <code>j</code> of the evaluation of the
 recording of <code>f</code> (<code>addMemberInput</code>, at the inline-closure header when <code>inline</code> holds) and
 its readiness theorem <code>f.certified.callee.g.ready</code>: of the line route
 (<code>Closing.Input.LineCalleeReady</code>, <code>addLineReady</code>); else of the validator route,
@@ -51,8 +51,8 @@ routes.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.Module.addMemb
   Lean.Elab.Term.TermElabM (<a href="../../../../api/CertiLean/Tactic/Certify/Module.html#d-CertiLean.Tactic.Certify.Module.Member">CertiLean.Tactic.Certify.Module.Member</a> × Lean.Name × Nat)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

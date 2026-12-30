@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Evaluation.NamedGlobal · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Evaluation.NamedGlobal · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedGlobal.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.NamedGlobal</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.NamedGlobal</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Reading a named Lean value from a global</h3><p>A getter can erase a wrapper around a different declaration without
+evaluating that declaration. Check the binding in the program&#x27;s function
+table and the equation in Lean. The Clight proof works for *every* object
+word in the slot. A separate proof about the producer can then supply
+any functional representation of the named value.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Closing/Pack/Assign.html"><code>CertiLean.EndToEnd.Closing.Pack.Assign</code></a></li><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/GroundLoad.html"><code>CertiLean.EndToEnd.Evaluation.GroundLoad</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/GroundLoad.html"><code>CertiLean.Tactic.Certify.GroundLoad</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.GroundLoad.store">EmitC.GroundLoad.store</a></li><li><a href="#d-CertiLean.EmitC.GroundLoad.exactWord">EmitC.GroundLoad.exactWord</a></li><li><a href="#d-CertiLean.EmitC.GroundLoad.Reads">EmitC.GroundLoad.Reads</a></li><li><a href="#d-CertiLean.EmitC.GroundLoad.Checked.reads">EmitC.GroundLoad.Checked.reads</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.GroundLoad.store" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GroundLoad.store"><code>CertiLean.EmitC.GroundLoad.store</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedGlobal.lean#L27-L42">Source ↗</a></h2><div class="lean-doc"><p>Starting in the program&#x27;s initial memory, the slot can receive any object word.
+This constructs a caller independently of the getter&#x27;s intended result.</p></div><pre class="type"><code>CertiLean.EmitC.GroundLoad.store (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (key : String)
+  (writable :
+    <a href="../../../../api/CertiLean/EndToEnd/Closing/Pack/Assign.html#d-CertiLean.EndToEnd.Closing.Pack.globalDefinedCheck">CertiLean.EndToEnd.Closing.Pack.globalDefinedCheck</a> i.evaluation.lowered.definitions
+        (<a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> key) =
+      Bool.true)
+  (w : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) (word : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/PartialExecution.html#d-CertiLean.EmitC.Partial.Word">CertiLean.EmitC.Partial.Word</a> w) :
+  ∃ m,
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/GroundLoad.html#d-CertiLean.EmitC.GroundLoad.Stored">CertiLean.EmitC.GroundLoad.Stored</a> i
+      (<a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> key) m w</code></pre></article><article id="d-CertiLean.EmitC.GroundLoad.exactWord" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GroundLoad.exactWord"><code>CertiLean.EmitC.GroundLoad.exactWord</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedGlobal.lean#L44-L47">Source ↗</a></h2><div class="lean-doc"><p>Reading the word itself requires no interpretation of the object or its fields.</p></div><pre class="type"><code>CertiLean.EmitC.GroundLoad.exactWord :
+  <a href="../../../../api/CertiLean/Source/Claim/Represent.html#d-CertiLean.Source.Claim.MemRep">CertiLean.Source.Claim.MemRep</a> <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a></code></pre></article><article id="d-CertiLean.EmitC.GroundLoad.Reads" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.GroundLoad.Reads"><code>CertiLean.EmitC.GroundLoad.Reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedGlobal.lean#L49-L63">Source ↗</a></h2><div class="lean-doc"><p>The getter returns exactly the word in the named global, for any contents.
+When the global holds the named Lean value, the result also represents the
+source wrapper. Initialization is a separate obligation on the producer.</p></div><pre class="type"><code>CertiLean.EmitC.GroundLoad.Reads {A B : Type} (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (key : String) (target : Lean.Name) (value : B) (view : A → B) (result : A) : Prop</code></pre></article><article id="d-CertiLean.EmitC.GroundLoad.Checked.reads" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.GroundLoad.Checked.reads"><code>CertiLean.EmitC.GroundLoad.Checked.reads</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedGlobal.lean#L65-L82">Source ↗</a></h2><div class="lean-doc"><p>Resolve the same name that the C body loads. Both conclusions use the
+complete checked body, including the absence of calls and other writes.</p></div><pre class="type"><code>CertiLean.EmitC.GroundLoad.Checked.reads {i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {key : String} {l : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/GroundLoad.html#d-CertiLean.EmitC.GroundLoad.Layout">CertiLean.EmitC.GroundLoad.Layout</a>} {A B : Type}
+  (ok : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/GroundLoad.html#d-CertiLean.EmitC.GroundLoad.Checked">CertiLean.EmitC.GroundLoad.Checked</a> i l key) (target : Lean.Name) (value : B)
+  (view : A → B) (inj : Function.Injective view) (result : A)
+  (binding :
+    Option.map (fun entry =&gt; (entry.declarationCName, entry.signature.params.size))
+        (i.resolved.functions.lookup target) =
+      Option.some (key, 0))
+  (writable :
+    <a href="../../../../api/CertiLean/EndToEnd/Closing/Pack/Assign.html#d-CertiLean.EndToEnd.Closing.Pack.globalDefinedCheck">CertiLean.EndToEnd.Closing.Pack.globalDefinedCheck</a> i.evaluation.lowered.definitions
+        (<a href="../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> key) =
+      Bool.true)
+  (eq : view result = value) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedGlobal.html#d-CertiLean.EmitC.GroundLoad.Reads">CertiLean.EmitC.GroundLoad.Reads</a> i key target value view result</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

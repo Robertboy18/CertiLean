@@ -19,22 +19,22 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLeanCertify">CertiLeanCertify</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/Claim/Generalize.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanCertify/Claim/Generalize.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLeanCertify.Claim.Generalize</code></h1>
 <div class="api-import"><code>import CertiLeanCertify.Claim.Generalize</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Refinement for every argument predicate</h3><p>A call first proved under a representation assumption can later acquire a proof
 for all inputs. Keep every generated name and all the caller&#x27;s binders. Replace
 the restricted corollary by a theorem quantified over *any* predicate, and
 check its specialization at the original type before publishing the change.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/Tactic/Certify/Declaration.html"><code>CertiLean.Tactic.Certify.Declaration</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLeanCertify/Generate.html"><code>CertiLeanCertify.Generate</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLeanCertify.generalizeClaims">CertiLeanCertify.generalizeClaims</a></li></ul></details></div>
-<article id="d-CertiLeanCertify.generalizeClaims" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.generalizeClaims"><code>CertiLeanCertify.generalizeClaims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/Claim/Generalize.lean#L95-L134">Source ↗</a></h2><div class="lean-doc"><p>Apply the unrestricted proof within the unused portion of the counted
+<article id="d-CertiLeanCertify.generalizeClaims" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.generalizeClaims"><code>CertiLeanCertify.generalizeClaims</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanCertify/Claim/Generalize.lean#L95-L134">Source ↗</a></h2><div class="lean-doc"><p>Apply the unrestricted proof within the unused portion of the counted
 claim budget. A failed replay, including a failed specialization at the original
 type, keeps the entire original certificate and its assumption report.</p></div><pre class="type"><code>CertiLeanCertify.generalizeClaims (base : Lean.Environment) (ns : Lean.Name)
   (result : <a href="../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a>) :
   Lean.Elab.Term.TermElabM <a href="../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

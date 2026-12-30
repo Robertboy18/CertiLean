@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../api.html">Lean API</a> / <a href="../../../api.html#CertiLean.Quote">CertiLean.Quote</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Quote/Segments.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Quote/Segments.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Quote.Segments</code></h1>
 <div class="api-import"><code>import CertiLean.Quote.Segments</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Compiling long lists of closed quotations</h3><p>Lean&#x27;s compiler puts constructor applications in let bindings. A list of
@@ -29,13 +29,13 @@ prefix on an arbitrary tail. The thunk keeps the compiler from inlining
 all the builders into the function that assembles the recording.</p><p>The kernel sees only applications of constructors after unfolding
 <code>Thunk.get</code> and reducing the two lambdas. No append or traversal of the
 tails is needed.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../api/CertiLean/Quote/LCNF.html"><code>CertiLean.Quote.LCNF</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../api/CertiLean/Tactic/Certify/Record.html"><code>CertiLean.Tactic.Certify.Record</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Quote.mkSegmentedList">Tactic.Quote.mkSegmentedList</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Quote.mkSegmentedList" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Quote.mkSegmentedList"><code>CertiLean.Tactic.Quote.mkSegmentedList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Quote/Segments.lean#L29-L45">Source ↗</a></h2><div class="lean-doc"><p>Quote a list of closed expressions of <code>type : Type</code> in segments of
+<article id="d-CertiLean.Tactic.Quote.mkSegmentedList" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Quote.mkSegmentedList"><code>CertiLean.Tactic.Quote.mkSegmentedList</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Quote/Segments.lean#L29-L45">Source ↗</a></h2><div class="lean-doc"><p>Quote a list of closed expressions of <code>type : Type</code> in segments of
 at most <code>width</code> entries. A width of zero selects singleton segments.</p></div><pre class="type"><code>CertiLean.Tactic.Quote.mkSegmentedList (type : Lean.Expr) (xs : Array Lean.Expr)
   (width : Nat) : Lean.Expr</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -37,8 +37,8 @@
 <li><a href="start.html#function"><code>#certilean</code></a> checks your function and reports its proofs.</li>
 <li><a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> proved most sampled goals without trusting the native result.</li>
 <li><a href="source.html">Source-to-C proofs</a> carry properties of Lean functions to C.</li>
-<li><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/docs/TOOLCHAIN.md#lean-itself">Verify Lean with Lean.</a> Check functions in the compiler, elaborator and tactics.</li>
-<li><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/docs/TOOLCHAIN.md#which-modules-can-an-edit-affect">Which imports can an edit affect?</a> See when the proof lets you stop at an unchanged interface.</li>
+<li><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/docs/TOOLCHAIN.md#lean-itself">Verify Lean with Lean.</a> Check functions in the compiler, elaborator and tactics.</li>
+<li><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/docs/TOOLCHAIN.md#which-modules-can-an-edit-affect">Which imports can an edit affect?</a> See when the proof lets you stop at an unchanged interface.</li>
 <li><a href="start.html#lake">Check Lake’s build decisions.</a> See when reusing saved files agrees with a clean build.</li>
 <li><a href="assembly.html">x86-64 proofs</a> cover selected calls. Our goal is to extend them to arbitrary programs.</li>
 </ul>
@@ -68,7 +68,7 @@
 <p>We proved exactly when Lake reports a hash hit and what files it looks for. Across a dependency graph, reuse agrees with a clean build when each decision covers all inputs, hashes distinguish the inputs compared and saved outputs are intact.</p></article>
 </div>
 <p><a href="start.html#kernel">Check a proof with an external kernel</a>. For example, export the theorem that compiled addition wraps around correctly for every <code>UInt32</code>. Replay it with any verified kernel that supports the export format and the Lean features used in the proof. The second checker verifies the same statement with the same assumptions.</p>
-<p class="sample-links"><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/docs/TOOLCHAIN.md">Read the specifications</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/Lake/Replay.lean">Lake replay</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/Lake/Dependencies.lean">Dependency graphs</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/Compiler.lean">Compiler proof</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/docs/ISSUES.md">Follow open issues</a></p>
+<p class="sample-links"><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/docs/TOOLCHAIN.md">Read the specifications</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/Lake/Replay.lean">Lake replay</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/Lake/Dependencies.lean">Dependency graphs</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/Compiler.lean">Compiler proof</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/docs/ISSUES.md">Follow open issues</a></p>
 </section>
 
 <section class="sort" aria-labelledby="sort-title">
@@ -84,7 +84,7 @@
 <h3>Before CertiLean</h3>
 <p class="scope">We proved the Lean function correct</p>
 <div class="code"><pre><code><span class="kw">#eval</span> bubbleSort [4, 2, 7, 2, 1]</code></pre></div>
-<p>Run the function and you get the list above. Our <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanExamples/BubbleSort.lean">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
+<p>Run the function and you get the list above. Our <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanExamples/BubbleSort.lean">Lean proof</a> covers every list of <code>UInt32</code> values. The result is in order and each value appears just as often as it did in the input.</p>
 <p>That proof ends at the definition. Can the compiler reuse list cells without losing a value?</p>
 </article>
 <article>
@@ -92,10 +92,10 @@
 <p class="scope">The proof reaches the generated C</p>
 <div class="code"><pre><code><span class="kw">#certilean</span> bubbleSort</code></pre></div>
 <p>The command checks the optimized loop against C. To reach the Lean definition we also proved how the loops read, copy and reuse cells. For every list of <code>UInt32</code> values built in the program’s initial memory, the C terminates in the tree runtime model and returns the same list as Lean.</p>
-<p>We can <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanExamples/BubbleSort/Correctness.lean">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
+<p>We can <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanExamples/BubbleSort/Correctness.lean">apply the sorting proof to C</a>. The output is in order, and both copies of <code>2</code> are there.</p>
 </article>
 </div>
-<p class="takeaway"><strong>One proof covers lists of any length.</strong> We connect the loop to the Lean definition with <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
+<p class="takeaway"><strong>One proof covers lists of any length.</strong> We connect the loop to the Lean definition with <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Claim/TaggedList/Sweep.lean">general proofs about list traversal</a>. This last step is what lets us carry the sorting guarantee through compilation.</p>
 <p class="sample-links"><a href="start.html#sort">Run bubble sort</a> · <a href="start.html#use-proof">Use a certificate in a proof</a> · <a href="start.html#retry">HTTP retries</a> · <a href="start.html#float">FloatLib</a></p>
 </section>
 
@@ -124,7 +124,7 @@
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
 <span class="kw">#certilean</span> addOne</code></pre></div>
-<p class="say"><code>#certilean addOne</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+<p class="say"><code>#certilean addOne</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -153,15 +153,15 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <section id="applications">
 <h2 id="what-does-certified_decide-prove">Can I replace <code>native_decide</code>?</h2>
 <p><code>certified_decide</code> proved every sampled goal at <strong><data value="290" data-k="src:replaced">290</data> of <data value="344" data-k="src:uses">344</data> locations</strong>. Lean’s kernel checked the proofs without taking the compiled result as an axiom. This benchmark measures proof automation separately from compiler coverage.</p>
-<p>Most remaining uses rely on partial or opaque operations. Others exceeded the time limit or needed proofs the tactic could not find. Two propositions are <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#goals-that-do-not-count">false under their Lean definitions</a>.</p>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/comparator/README.md">Comparator</a> lets you check exported proofs with independent kernels, including <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/"><code>con-leche</code> and Lean4Lean</a>. All six checkers accepted the <data value="122" data-k="src:comparator_proofs">122</data> proofs in each mode of our separate replacement test.</p>
+<p>Most remaining uses rely on partial or opaque operations. Others exceeded the time limit or needed proofs the tactic could not find. Two propositions are <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#goals-that-do-not-count">false under their Lean definitions</a>.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/comparator/README.md">Comparator</a> lets you check exported proofs with independent kernels, including <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/"><code>con-leche</code> and Lean4Lean</a>. All six checkers accepted the <data value="122" data-k="src:comparator_proofs">122</data> proofs in each mode of our separate replacement test.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : (4294967295 : UInt32) + 1 = 0 := <span class="kw">by</span>
   certified_decide</code></pre></div>
 <p>The kernel can evaluate this example directly. The tactic can also use symbolic evaluation or rewriting. If those fail, it tries to certify the compiled decision. Use <code>certified_decide +fast</code> to skip the C step.</p>
 <h3>How often did it find a proof?</h3>
-<p>In <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong><data value="296" data-k="src:proved">296</data> of <data value="312" data-k="src:eligible">312</data> eligible goals</strong>.</p>
+<p>In <data value="350" data-k="src:public">350</data> public goals accepted by <code>native_decide</code>, we found both false statements and computations with partial or opaque operations for which we know of no proof. After <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#goals-that-do-not-count">setting those aside</a>, the default tactic proved <strong><data value="296" data-k="src:proved">296</data> of <data value="312" data-k="src:eligible">312</data> eligible goals</strong>.</p>
 <figure class="fig plot" id="plot-goals"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="318" viewBox="0 0 800 318" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>How many public goals did each tactic prove?</title>
 <desc>decide +kernel proved 216 of 312. certified_decide proved 296 of 312. certified_decide +fast proved 296 of 312. Through C only proved 128 of 312. Default proof routes. Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</desc>
@@ -193,7 +193,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="24" y="295" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Direct check 204   ·   Symbolic evaluation 65   ·   Rewriting 27   ·   Via C 0</text>
 </svg>
 </div></figure>
-<p>Lean proved all <data value="296" data-k="src:proved">296</data> of these goals without using C. In a <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md">separate test</a>, forcing the compiler route with <code>(share := 0)</code> proved <data value="128" data-k="src:compiled">128</data> of the eligible goals.</p>
+<p>Lean proved all <data value="296" data-k="src:proved">296</data> of these goals without using C. In a <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md">separate test</a>, forcing the compiler route with <code>(share := 0)</code> proved <data value="128" data-k="src:compiled">128</data> of the eligible goals.</p>
 <h3>What if a single use has several goals?</h3>
 <p>We count a location only if every sampled goal there passes. A location may have other goals outside the sample. To check a replacement in your project, change the tactic and rebuild the whole file.</p>
 <figure class="fig plot" id="plot-replacement"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="499" viewBox="0 0 800 499" role="img" font-family="DejaVu Sans, Arial, sans-serif">
@@ -261,11 +261,11 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="24" y="475" font-size="15" fill="#455e6b" text-anchor="start" font-weight="400">Projects with fewer than ten sampled uses are grouped. Counts include excluded goals.</text>
 </svg>
 </div></figure>
-<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#every-goal">Every goal</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/comparator/README.md">Check with Comparator</a></div>
+<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#replacement-by-project">Results by project</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#every-goal">Every goal</a><a class="btn" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/comparator/README.md">Check with Comparator</a></div>
 <h3>How fast is it compared with <code>native_decide</code>?</h3>
 <p>For each goal we ran the three tactics on the same processor. Median elapsed time on the <data value="296" data-k="src:timed">296</data> goals all three solved was <strong><data value="8.70" data-k="src:elapsed_native">8.70</data> ms</strong> with <code>native_decide</code>, <strong><data value="86.71" data-k="src:elapsed_default">86.71</data> ms</strong> with <code>certified_decide</code> and <strong><data value="86.35" data-k="src:elapsed_fast">86.35</data> ms</strong> with <code>+fast</code>. The median final kernel check for <code>certified_decide</code> took <data value="0.34" data-k="src:elapsed_kernel">0.34</data> ms.</p>
 <p>The default tactic was faster on <data value="3" data-k="src:elapsed_wins">3</data> goals. For <code>countdown 100000000 = 0</code>, it proved the result by induction in <strong><data value="25" data-k="src:loop_default">25</data> ms</strong>. Running all the iterations with <code>native_decide</code> took <strong><data value="14.10" data-k="src:loop_native">14.10</data> seconds</strong>.</p>
-<p>On the same <data value="296" data-k="src:timed">296</data> public goals solved by all three tactics, median CPU time was <strong><data value="10.0" data-k="src:native_ms">10.0</data> ms</strong> for <code>native_decide</code>, <strong><data value="89.3" data-k="src:default_ms">89.3</data> ms</strong> for <code>certified_decide</code> and <strong><data value="90.0" data-k="src:fast_ms">90.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#cost">failed attempts</a>.</p>
+<p>On the same <data value="296" data-k="src:timed">296</data> public goals solved by all three tactics, median CPU time was <strong><data value="10.0" data-k="src:native_ms">10.0</data> ms</strong> for <code>native_decide</code>, <strong><data value="89.3" data-k="src:default_ms">89.3</data> ms</strong> for <code>certified_decide</code> and <strong><data value="90.0" data-k="src:fast_ms">90.0</data> ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#cost">failed attempts</a>.</p>
 <figure class="fig plot" id="plot-timing"><div class="scroll" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" width="800" height="475" viewBox="0 0 800 475" role="img" font-family="DejaVu Sans, Arial, sans-serif">
 <title>What share of goals finished within each time?</title>
 <desc>Share of 296 matched goals by CPU time. native_decide median 10.0 ms. certified_decide median 89.3 ms. +fast median 90.0 ms. CPU time includes kernel checking. Each tick takes ten times as long.</desc>
@@ -359,10 +359,10 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <text x="380.14" y="464" font-size="14" fill="#152e38" text-anchor="start" font-weight="400">48.93 ms</text>
 </svg>
 </div></figure>
-<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
+<p>In a <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/paired.md">separate timing run</a>, both certified modes proved <data value="45" data-k="src:paired_solved">45</data> of <data value="45" data-k="src:paired_total">45</data> public goals, including <data value="25" data-k="src:heldout_solved">25</data> of <data value="25" data-k="src:heldout_total">25</data> held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
 <p>Across the sample, median elapsed time was <data value="8.41" data-k="src:paired_native">8.41</data> ms for <code>native_decide</code>, <data value="75.87" data-k="src:paired_default">75.87</data> ms for <code>certified_decide</code> and <data value="76.34" data-k="src:paired_fast">76.34</data> ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>
 <p>Median elapsed time per held-out goal was <data value="8.51" data-k="src:heldout_native">8.51</data> ms for <code>native_decide</code>, <data value="77.98" data-k="src:heldout_default">77.98</data> ms for <code>certified_decide</code> and <data value="77.66" data-k="src:heldout_fast">77.66</data> ms with <code>+fast</code>. These times include proof checking and exclude imports. The larger benchmark above measures CPU time on a different sample.</p>
-<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
+<p>Both certified modes stopped on the separate JSON controls. Parsing and pretty-printing reach partial definitions that the kernel cannot unfold. <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/audit/decide/native/results.md#every-goal">Look up a goal in the full benchmark</a>.</p>
 </section>
 
 <h2>Where does this lead?</h2>
@@ -374,8 +374,8 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

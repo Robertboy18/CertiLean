@@ -19,13 +19,13 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.Rows.Inline.ByteHash.Loop</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.Rows.Inline.ByteHash.Loop</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Traversal of the complete byte blocks</h3><p>The pointer runs from the first byte to the aligned end of the last
 complete block. The original length stays in its parameter block,
 so its low three bits select the remaining individual bytes.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ByteHash/Tail.html"><code>CertiLean.Contract.Rows.Inline.ByteHash.Tail</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ByteHash/Helper.html"><code>CertiLean.Contract.Rows.Inline.ByteHash.Helper</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_block">Tactic.Header.Inline.ByteHash.run_block</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_words">Tactic.Header.Inline.ByteHash.run_words</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Header.Inline.ByteHash.run_block" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_block"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_block</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean#L28-L58">Source ↗</a></h2><div class="lean-doc"><p>One copy, pointer increment, and block mix. The stop pointer does
+<article id="d-CertiLean.Tactic.Header.Inline.ByteHash.run_block" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_block"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_block</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean#L28-L58">Source ↗</a></h2><div class="lean-doc"><p>One copy, pointer increment, and block mix. The stop pointer does
 not change.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_block
   {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
@@ -62,7 +62,7 @@ not change.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.Byte
                 (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ByteHash/Body.html#d-CertiLean.Tactic.Header.Inline.ByteHash.mix">CertiLean.Tactic.Header.Inline.ByteHash.mix</a> h
                   (UInt64.ofNat
                     (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.natOfBytes">CertiLean.CompCert.V318.Concrete.Memory.natOfBytes</a>
-                      (List.take 8 xs)))))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.ByteHash.run_words" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_words"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_words</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean#L60-L93">Source ↗</a></h2><div class="lean-doc"><p>Run the pointer loop and the final switch. The stop pointer is
+                      (List.take 8 xs)))))</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.ByteHash.run_words" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.ByteHash.run_words"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_words</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Contract/Rows/Inline/ByteHash/Loop.lean#L60-L93">Source ↗</a></h2><div class="lean-doc"><p>Run the pointer loop and the final switch. The stop pointer is
 computed once before the loop, even when the buffer is empty.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.ByteHash.run_words
   {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
@@ -115,8 +115,8 @@ computed once before the loop, even when the buffer is empty.</p></div><pre clas
               (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ByteHash/Body.html#d-CertiLean.Tactic.Header.Inline.ByteHash.words">CertiLean.Tactic.Header.Inline.ByteHash.words</a> xs h))</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

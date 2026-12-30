@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Once/ObjectCases.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Closing/Once/ObjectCases.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Once.ObjectCases</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Once.ObjectCases</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Object once reads in the arms of byte <code>cases</code>, from the initial memory</h3><p>The cold claim of a body that is a tree of <code>cases</code> on byte locals whose leaves start with object
@@ -27,7 +27,7 @@ once reads, at depth 1 for initializers that refine their source runs
 (<code>Closing.Input.CalleeEntryReady.onceObjectInitCasesCallRefinesAt</code>), from the initial memory:</p><p>* <code>Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines</code>: <code>OnceObjectNestedRefines</code> at
   depth 1 over the cells of the reads at every stored object, with the initializers looked up in a
   list and the kernel&#x27;s check <code>OnceStatics.cellsDefinedCheck</code> of the cells.</p><p>This holds for every program certify accepts.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Once/ObjectNested.html"><code>CertiLean.EndToEnd.Closing.Once.ObjectNested</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/CasesInitial.html"><code>CertiLean.Tactic.Certify.CasesInitial</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines">EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Once/ObjectCases.lean#L39-L75">Source ↗</a></h2><div class="lean-doc"><p>**The object cold claim at byte cases trees of reads, from the initial memory.** With the
+<article id="d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines"><code>CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.onceObjectInitCasesNestedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Closing/Once/ObjectCases.lean#L39-L75">Source ↗</a></h2><div class="lean-doc"><p>**The object cold claim at byte cases trees of reads, from the initial memory.** With the
 initializers of the reads looked up in the list <code>runs</code> (whose names are the names of the reads),
 each satisfying <code>ObjectInitRefines</code> at its source runs, and the check
 <code>OnceStatics.cellsDefinedCheck</code> of the cells of the reads at the 64-bit chunk,
@@ -83,8 +83,8 @@ of their IR types. This holds for every program certify accepts.</p></div><pre c
     (fun x name =&gt; List.lookup name runs) input.function input.declaration input.code</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

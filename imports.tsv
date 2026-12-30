@@ -2416,6 +2416,10 @@ CertiLean.Contract.RunsBeside	CertiLean.Simulation.Concrete.Data.GetRc
 CertiLean.Contract.RunsBeside	CertiLean.Simulation.Concrete.Data.Release
 CertiLean.Contract.RunsBeside	CertiLean.Simulation.Concrete.Heap.Counts
 CertiLean.Contract.RunsBeside	Init
+CertiLean.Contract.Runtime.CallIndex	CertiLean.Base.KernelForm
+CertiLean.Contract.Runtime.CallIndex	CertiLean.Contract.Runtime.CalledExternalsKey
+CertiLean.Contract.Runtime.CallIndex	CertiLean.EmitC.NumberTrie
+CertiLean.Contract.Runtime.CallIndex	Init
 CertiLean.Contract.Runtime.CalledExternals	CertiLean.CompCert.V318.Concrete.Link
 CertiLean.Contract.Runtime.CalledExternals	CertiLean.Source.ClaimExternal
 CertiLean.Contract.Runtime.CalledExternals	Init
@@ -4220,6 +4224,10 @@ CertiLean.EndToEnd.Evaluation	CertiLean.EndToEnd.Config
 CertiLean.EndToEnd.Evaluation	CertiLean.EndToEnd.Recording
 CertiLean.EndToEnd.Evaluation	CertiLean.Program.Assembled
 CertiLean.EndToEnd.Evaluation	Init
+CertiLean.EndToEnd.Evaluation.ArgumentSetup	CertiLean.EndToEnd.Evaluation.Cached.Reader
+CertiLean.EndToEnd.Evaluation.ArgumentSetup	CertiLean.EndToEnd.Evaluation.CallArguments
+CertiLean.EndToEnd.Evaluation.ArgumentSetup	CertiLean.EndToEnd.Evaluation.GroundLoad
+CertiLean.EndToEnd.Evaluation.ArgumentSetup	Init
 CertiLean.EndToEnd.Evaluation.Arithmetic	CertiLean.Contract.Rows.Inline.Step
 CertiLean.EndToEnd.Evaluation.Arithmetic	CertiLean.EndToEnd.Claim.IntegerHeader
 CertiLean.EndToEnd.Evaluation.Arithmetic	CertiLean.EndToEnd.Evaluation.CallArguments
@@ -4353,6 +4361,8 @@ CertiLean.EndToEnd.Evaluation.ForwardingTest	CertiLean.EndToEnd.Evaluation.Compa
 CertiLean.EndToEnd.Evaluation.ForwardingTest	Init
 CertiLean.EndToEnd.Evaluation.ForwardingUnary	CertiLean.EndToEnd.Evaluation.ForwardingTest
 CertiLean.EndToEnd.Evaluation.ForwardingUnary	Init
+CertiLean.EndToEnd.Evaluation.GlobalArguments	CertiLean.EndToEnd.Evaluation.ArgumentSetup
+CertiLean.EndToEnd.Evaluation.GlobalArguments	Init
 CertiLean.EndToEnd.Evaluation.Globals	CertiLean.CompCert.V318.PositiveNumber
 CertiLean.EndToEnd.Evaluation.Globals	CertiLean.EmitC.NumberTrie
 CertiLean.EndToEnd.Evaluation.Globals	CertiLean.EndToEnd.Config
@@ -4394,6 +4404,11 @@ CertiLean.EndToEnd.Evaluation.MeasureReturn	CertiLean.EndToEnd.Evaluation.WordPa
 CertiLean.EndToEnd.Evaluation.MeasureReturn	Init
 CertiLean.EndToEnd.Evaluation.MeasuredFields	CertiLean.EndToEnd.Evaluation.ForwardComparison
 CertiLean.EndToEnd.Evaluation.MeasuredFields	Init
+CertiLean.EndToEnd.Evaluation.NamedCall	CertiLean.EndToEnd.Evaluation.GlobalArguments
+CertiLean.EndToEnd.Evaluation.NamedCall	Init
+CertiLean.EndToEnd.Evaluation.NamedGlobal	CertiLean.EndToEnd.Closing.Pack.Assign
+CertiLean.EndToEnd.Evaluation.NamedGlobal	CertiLean.EndToEnd.Evaluation.GroundLoad
+CertiLean.EndToEnd.Evaluation.NamedGlobal	Init
 CertiLean.EndToEnd.Evaluation.NarrowCall	CertiLean.Contract.Exact.Scalar
 CertiLean.EndToEnd.Evaluation.NarrowCall	CertiLean.Contract.Rows.Inline.OfNat
 CertiLean.EndToEnd.Evaluation.NarrowCall	CertiLean.EndToEnd.Closing.OfBitVec
@@ -9090,7 +9105,7 @@ CertiLean.Tactic.Certify.Cached.StorageStart	Init
 CertiLean.Tactic.Certify.Cached.WithoutStatics	CertiLean.Tactic.Certify.Cached.Claim
 CertiLean.Tactic.Certify.Cached.WithoutStatics	Init
 CertiLean.Tactic.Certify.Call.Graph	CertiLean.Contract.Rows.ClaimDispatcher
-CertiLean.Tactic.Certify.Call.Graph	CertiLean.Contract.Runtime.CalledExternalsKey
+CertiLean.Tactic.Certify.Call.Graph	CertiLean.Contract.Runtime.CallIndex
 CertiLean.Tactic.Certify.Call.Graph	CertiLean.Tactic.Certify.Instruction.Nodes
 CertiLean.Tactic.Certify.Call.Graph	Init
 CertiLean.Tactic.Certify.Call.Route	CertiLean.Simulation.Contract.Counted
@@ -9110,12 +9125,12 @@ CertiLean.Tactic.Certify.CallArguments	CertiLean.EndToEnd.Evaluation.CallArgumen
 CertiLean.Tactic.Certify.CallArguments	CertiLean.Tactic.Certify.Contract.Nodes
 CertiLean.Tactic.Certify.CallArguments	CertiLean.Tactic.Certify.Retain
 CertiLean.Tactic.Certify.CallArguments	Init
+CertiLean.Tactic.Certify.CallArguments	Lean.Meta.ArgsPacker
 CertiLean.Tactic.Certify.Callback	CertiLean.EndToEnd.Evaluation.Callback
 CertiLean.Tactic.Certify.Callback	CertiLean.Tactic.Certify.CallArguments
 CertiLean.Tactic.Certify.Callback	CertiLean.Tactic.Certify.Discharge
 CertiLean.Tactic.Certify.Callback	CertiLean.Tactic.Certify.Fresh
 CertiLean.Tactic.Certify.Callback	Init
-CertiLean.Tactic.Certify.Callback	Lean.Meta.ArgsPacker
 CertiLean.Tactic.Certify.Calls	CertiLean.Contract.FilteredInput
 CertiLean.Tactic.Certify.Calls	CertiLean.EndToEnd.Certify.Payload
 CertiLean.Tactic.Certify.Calls	CertiLean.Runtime.Header.Inline.CallSite
@@ -9934,6 +9949,7 @@ CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.GroundLoad
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.GroundVerdict
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.Independent
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.JoinedModule
+CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.NamedCall
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.OwnAccount
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.Partial
 CertiLean.Tactic.Certify.Declaration	CertiLean.Tactic.Certify.Project
@@ -10156,6 +10172,7 @@ CertiLean.Tactic.Certify.Ground	CertiLean.Tactic.Certify.Reuse
 CertiLean.Tactic.Certify.Ground	CertiLean.ToClight.Identifier
 CertiLean.Tactic.Certify.Ground	Init
 CertiLean.Tactic.Certify.GroundLoad	CertiLean.EndToEnd.Evaluation.GroundLoad
+CertiLean.Tactic.Certify.GroundLoad	CertiLean.EndToEnd.Evaluation.NamedGlobal
 CertiLean.Tactic.Certify.GroundLoad	CertiLean.Tactic.Certify.Ground
 CertiLean.Tactic.Certify.GroundLoad	CertiLean.Tactic.Certify.Partial
 CertiLean.Tactic.Certify.GroundLoad	Init
@@ -10372,6 +10389,12 @@ CertiLean.Tactic.Certify.Module	CertiLean.EndToEnd.Closing.Shaped.Self
 CertiLean.Tactic.Certify.Module	CertiLean.EndToEnd.Closing.Words
 CertiLean.Tactic.Certify.Module	CertiLean.Tactic.Certify.Place
 CertiLean.Tactic.Certify.Module	Init
+CertiLean.Tactic.Certify.NamedCall	CertiLean.EndToEnd.Evaluation.NamedCall
+CertiLean.Tactic.Certify.NamedCall	CertiLean.Tactic.Certify.Call.Graph
+CertiLean.Tactic.Certify.NamedCall	CertiLean.Tactic.Certify.CallArguments
+CertiLean.Tactic.Certify.NamedCall	CertiLean.Tactic.Certify.Discharge
+CertiLean.Tactic.Certify.NamedCall	CertiLean.Tactic.Certify.ObjectIndexRoute
+CertiLean.Tactic.Certify.NamedCall	Init
 CertiLean.Tactic.Certify.Nat.AbsCalls	CertiLean.Contract.Nat.Abs
 CertiLean.Tactic.Certify.Nat.AbsCalls	CertiLean.Contract.Rows.Nat.AbsClosing
 CertiLean.Tactic.Certify.Nat.AbsCalls	CertiLean.Tactic.Certify.Calls.IntArith

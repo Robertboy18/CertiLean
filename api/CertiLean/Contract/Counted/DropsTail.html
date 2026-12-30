@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Counted/DropsTail.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Contract/Counted/DropsTail.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.Counted.DropsTail</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.Counted.DropsTail</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The counted claim of a self tail recursive body with checked drops</h3><p><code>SelfTailCallee.countedDropsCallRefinesAt</code> is the claim at arguments that are big numbers at the
 locals that the body drops or passes to a call of the declaration (<code>countedBigArguments</code>), on the
 states below the heap frontier with big numbers at those locals: the instance at the module of one
 member of <code>SelfTailCallee.countedDropsMembersCallRefinesAt</code>. It holds for every program.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Counted/DropsMembers.html"><code>CertiLean.Contract.Counted.DropsMembers</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../api/CertiLean/Contract/Deep/SetsTail.html"><code>CertiLean.Contract.Deep.SetsTail</code></a></li><li><a href="../../../../api/CertiLean/Contract/Rows/Nat/ArithDropsTail.html"><code>CertiLean.Contract.Rows.Nat.ArithDropsTail</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt">CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Counted/DropsTail.lean#L45-L148">Source ↗</a></h2><div class="lean-doc"><p>**The counted claim of a self tail recursive body with checked drops, at a call table.** A body
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt"><code>CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsCallRefinesAt</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Contract/Counted/DropsTail.lean#L45-L148">Source ↗</a></h2><div class="lean-doc"><p>**The counted claim of a self tail recursive body with checked drops, at a call table.** A body
 of the generated function of <code>f</code> certified at <code>counted = true</code>, with self tail calls and at any
 <code>drops</code> (<code>bodyReady</code>), for the module <code>[f.callee.declaration]</code> over <code>primitives</code> with the partial
 applications at its arity, that passes <code>ContractLine.checkCountedWith drops</code> (<code>line</code>), over
@@ -195,8 +195,8 @@ every program.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete
             state (<a href="../../../../api/CertiLean/Source/Model.html#d-CertiLean.Source.Model.leave">CertiLean.Source.Model.leave</a> state bodyState) result</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

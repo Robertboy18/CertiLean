@@ -12,14 +12,14 @@ Across all installed modules, **99.00%** of compilation targets have a proof. **
 
 | Library | Modules | Entries | With a proof | Level 1 | Level 2 | Green | Blocked |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Init | 678 | 7,927 | 7,730 | 7,453 | 1,616 | 7,729 | 197 |
-| Std | 504 | 7,411 | 7,309 | 7,309 | 1,339 | 7,300 | 102 |
-| Lean | 1,302 | 34,050 | 33,814 | 33,813 | 1,894 | 13,791 | 236 |
-| Lake | 166 | 4,121 | 4,120 | 4,120 | 447 | 2,139 | 1 |
-| Tools | 7 | 86 | 86 | 86 | 4 | 43 | 0 |
-| All | 2,657 | 53,595 | 53,059 | 52,781 | 5,300 | 31,002 | 536 |
+| Init | 678 | 7,927 | 7,730 | 7,453 | 1,701 | 7,729 | 197 |
+| Std | 504 | 7,411 | 7,309 | 7,309 | 1,701 | 7,300 | 102 |
+| Lean | 1,302 | 34,050 | 33,814 | 33,813 | 6,387 | 13,791 | 236 |
+| Lake | 166 | 4,121 | 4,120 | 4,120 | 527 | 2,139 | 1 |
+| Tools | 7 | 86 | 86 | 86 | 5 | 43 | 0 |
+| All | 2,657 | 53,595 | 53,059 | 52,781 | 10,321 | 31,002 | 536 |
 
-Each module comes from the installed toolchain. Tools includes the standalone drivers and exporters. Each entry has a compilation target. The two proof columns overlap. 278 source proofs have no separate Level 1 theorem. Of the 5,300 source proofs, 2,302 apply at every runtime interface. The others name a runtime in their statements.
+Each module comes from the installed toolchain. Tools includes the standalone drivers and exporters. Each entry has a compilation target. The two proof columns overlap. 278 source proofs have no separate Level 1 theorem. Of the 10,321 source proofs, 2,604 apply at every runtime interface. The others name a runtime in their statements.
 
 ### Lean bodies and external calls
 
@@ -46,4 +46,4 @@ The reports also list 16,622 names with no separate code to check. They are sear
 
 Among green results, 19,888 have extra memory conditions and 8,387 require caller-supplied callbacks to run correctly. Both apply to 8,289. Neither flag appears on 11,016. Check input domains and runtime requirements separately.
 
-[Measured source](https://github.com/Robertboy18/CertiLean/tree/fff7d3e78864a49471372a479e298e2ed69def1c) · [Download the table](https://robertboy18.github.io/CertiLean/census.tsv)
+[Measured source](https://github.com/Robertboy18/CertiLean/tree/20654aeb26f245364ce8ea33295f92ad7b4aed5f) · [Download the table](https://robertboy18.github.io/CertiLean/census.tsv)

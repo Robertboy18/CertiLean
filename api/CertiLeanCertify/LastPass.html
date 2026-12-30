@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../api.html">Lean API</a> / <a href="../../api.html#CertiLeanCertify">CertiLeanCertify</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanCertify/LastPass.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLeanCertify.LastPass</code></h1>
 <div class="api-import"><code>import CertiLeanCertify.LastPass</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Last passes and separate certification of callers</h3><p>By default, try the ordinary decisions and their linked alternatives first. If a
@@ -27,9 +27,9 @@ call still has no implementation, check the whole caller and its local
 callees under explicit obligations for the imported declarations. This
 attempt uses a separate allowance. For a caller with no existing certificate,
 a saved plan can try an import proof, a closure section or a reader and its initializer first.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../api/CertiLeanCertify/Generate.html"><code>CertiLeanCertify.Generate</code></a></li><li><a href="../../api/CertiLeanCertify/Plan.html"><code>CertiLeanCertify.Plan</code></a></li><li><a href="../../api/CertiLeanCertify/Supplier.html"><code>CertiLeanCertify.Supplier</code></a></li><li><a href="../../api/CertiLeanCertify/Work.html"><code>CertiLeanCertify.Work</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../api/CertiLeanCertify/Main.html"><code>CertiLeanCertify.Main</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLeanCertify.decisionLimit%3F">CertiLeanCertify.decisionLimit?</a></li><li><a href="#d-CertiLeanCertify.decideLast">CertiLeanCertify.decideLast</a></li></ul></details></div>
-<article id="d-CertiLeanCertify.decisionLimit?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decisionLimit%3F"><code>CertiLeanCertify.decisionLimit?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean#L28-L34">Source ↗</a></h2><div class="lean-doc"><p>Recognize limits at the boundary of one decision. Lean&#x27;s <code>CoreM.toIO</code> renders kernel
+<article id="d-CertiLeanCertify.decisionLimit?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decisionLimit%3F"><code>CertiLeanCertify.decisionLimit?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanCertify/LastPass.lean#L28-L34">Source ↗</a></h2><div class="lean-doc"><p>Recognize limits at the boundary of one decision. Lean&#x27;s <code>CoreM.toIO</code> renders kernel
 exceptions as ordinary user errors, without the runtime tag. Match the exact diagnostics from
-the running kernel so all other errors (including invalid declarations) still propagate.</p></div><pre class="type"><code>CertiLeanCertify.decisionLimit? (error : IO.Error) : IO (Option String)</code></pre></article><article id="d-CertiLeanCertify.decideLast" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decideLast"><code>CertiLeanCertify.decideLast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean#L142-L516">Source ↗</a></h2><div class="lean-doc"><p>The verdict of <code>name</code> with the last passes (<code>certifyRecordedWithMembers</code>) after its whole old
+the running kernel so all other errors (including invalid declarations) still propagate.</p></div><pre class="type"><code>CertiLeanCertify.decisionLimit? (error : IO.Error) : IO (Option String)</code></pre></article><article id="d-CertiLeanCertify.decideLast" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decideLast"><code>CertiLeanCertify.decideLast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLeanCertify/LastPass.lean#L176-L558">Source ↗</a></h2><div class="lean-doc"><p>The verdict of <code>name</code> with the last passes (<code>certifyRecordedWithMembers</code>) after its whole old
 verdict: <code>old seen</code>, the decision of <code>name</code> at <code>.old seen</code> with every fallback of the caller after
 it (the rerun with the module&#x27;s proof of the residual in <code>generateVerdict</code>, and for a function of
 the report the linked retry); only
@@ -67,14 +67,14 @@ choice falls back to the ordinary search. <code>timings</code> reports the passe
         IO
           (<a href="../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Verdict">CertiLean.Tactic.Certify.Verdict</a> ×
             Option Lean.Environment × <a href="../../api/CertiLeanCertify/LinkedPass.html#d-CertiLeanCertify.LinkReport">CertiLeanCertify.LinkReport</a>))
-  (plan? : Option <a href="../../api/CertiLeanCertify/Plan.html#d-CertiLeanCertify.RecordingChoice">CertiLeanCertify.RecordingChoice</a> := Option.none) :
+  (plan? : Option <a href="../../api/CertiLeanCertify/Plan.html#d-CertiLeanCertify.RecordingPlan">CertiLeanCertify.RecordingPlan</a> := Option.none) :
   IO
     (<a href="../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Verdict">CertiLean.Tactic.Certify.Verdict</a> ×
       Option Lean.Environment × <a href="../../api/CertiLeanCertify/LinkedPass.html#d-CertiLeanCertify.LinkReport">CertiLeanCertify.LinkReport</a>)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

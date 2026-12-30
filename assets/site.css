@@ -166,6 +166,13 @@ a.card:hover { border-color: var(--accent); background: var(--panel); color: var
 table.t { border-collapse: collapse; width: 100%; margin: 1em 0 1.5em; font-size: 15px; }
 table.t th, table.t td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.t th { font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: 0.02em; }
+table.level-share { margin-bottom: 1em; font-size: 18px; }
+table.level-share th { font-size: 16px; color: var(--ink); }
+table.level-share th[scope="col"] { vertical-align: bottom; }
+table.level-share th:first-child { white-space: nowrap; }
+table.level-share th[scope="col"]:not(:first-child) { text-align: right; width: 28%; }
+table.level-share th span { display: block; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+table.level-share tbody tr:last-child { background: var(--accent-soft); font-weight: 700; color: var(--accent); }
 table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 650; color: var(--accent); }
 .note { border-left: 3px solid var(--open); background: var(--open-soft); padding: 11px 16px; border-radius: 0 10px 10px 0; margin: 1.3em 0; font-size: 15.5px; }
 .note p:last-child { margin-bottom: 0; }
@@ -301,6 +308,8 @@ main [id] { scroll-margin-top: 6rem; }
   .page-title { font-size: 29px; margin-top: 25px; }
   table.t th, table.t td { padding: 6px 5px; }
   table.t { font-size: 14px; }
+  table.level-share th, table.level-share td { padding: 8px 3px; font-size: 14px; }
+  table.level-share th span { font-size: 11px; line-height: 1.3; margin-top: 4px; }
   .scroll table.t { min-width: 600px; overflow-wrap: normal; }
   .tabs .labels { gap: 3px; }
   .tabs .labels label { font-size: 13px; padding: 7px 8px; }

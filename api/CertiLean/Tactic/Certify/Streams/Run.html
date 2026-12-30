@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Streams/Run.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/Streams/Run.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Streams.Run</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Streams.Run</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Running a checked file over the streams of the calling thread</h3><p>The file&#x27;s unmodified calls, including those to the string tables, still
@@ -27,7 +27,7 @@ use the ordinary contracts. The three getters additionally have the current
 thread&#x27;s fixed slots. The code of all applications must satisfy the standard
 counted callback premise at the chosen nesting depth. In particular, the
 callee loaded from a stream must be available in the linked program.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/CheckedTable/Applications.html"><code>CertiLean.Tactic.Certify.CheckedTable.Applications</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Streams/Check.html"><code>CertiLean.Tactic.Certify.Streams.Check</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Streams/Endpoint.html"><code>CertiLean.Tactic.Certify.Streams.Endpoint</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Streams/File.html"><code>CertiLean.Tactic.Certify.Streams.File</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate">CompCert.V318.Concrete.Runtime.StdStream.separate</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember">CompCert.V318.Concrete.Runtime.StdStream.runMember</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate"><code>CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Streams/Run.lean#L38-L47">Source ↗</a></h2><div class="lean-doc"><p>No call of the ordinary primitive model, including its warm reads, has
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate"><code>CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/Streams/Run.lean#L38-L47">Source ↗</a></h2><div class="lean-doc"><p>No call of the ordinary primitive model, including its warm reads, has
 the name of any getter in an accepted layout.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.StdStream.separate
   {roots :
     <a href="../../../../../api/CertiLean/Tactic/Certify/Streams/Access.html#d-CertiLean.Source.Model.StreamChannel">CertiLean.Source.Model.StreamChannel</a> →
@@ -39,7 +39,7 @@ the name of any getter in an accepted layout.</p></div><pre class="type"><code>C
   {apply : <a href="../../../../../api/CertiLean/Tactic/Certify/CheckedTable/File.html#d-CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Application">CertiLean.CompCert.V318.Concrete.Runtime.CheckedTable.Application</a>}
   (ch : <a href="../../../../../api/CertiLean/Tactic/Certify/Streams/Access.html#d-CertiLean.Source.Model.StreamChannel">CertiLean.Source.Model.StreamChannel</a>) (args : List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>)
   (s t : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>) (v : <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a>) :
-  ¬((file.base value apply).withPartialApply file.globals).call ch.name args s t v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember"><code>CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Streams/Run.lean#L49-L90">Source ↗</a></h2><div class="lean-doc"><p>Run a checked member, allowing callbacks from any source, including
+  ¬((file.base value apply).withPartialApply file.globals).call ch.name args s t v</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember"><code>CertiLean.CompCert.V318.Concrete.Runtime.StdStream.runMember</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/Streams/Run.lean#L49-L90">Source ↗</a></h2><div class="lean-doc"><p>Run a checked member, allowing callbacks from any source, including
 a redirected stream. The callbacks apply to exactly the missing arguments.
 The placement and runtime contracts keep the same slot for every getter
 in the invocation. No caller supplies a proof of any getter or file body
@@ -108,8 +108,8 @@ execution on the C side.</p></div><pre class="type"><code>CertiLean.CompCert.V31
     args s bound result final</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

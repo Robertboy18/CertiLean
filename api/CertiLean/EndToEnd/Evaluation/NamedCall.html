@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Evaluation.NamedCall · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Evaluation.NamedCall · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.NamedCall</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.NamedCall</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Calling a named function through a wrapper</h3><p>A wrapper may load constants, erase or reorder arguments and change the source type
+by wrapping a value with proofs. The Clight proof checks the call instruction,
+its destination and the return, independently of what the callee computes.
+The source result is conditional on the callee&#x27;s own implementation contract.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html"><code>CertiLean.EndToEnd.Evaluation.GlobalArguments</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/NamedCall.html"><code>CertiLean.Tactic.Certify.NamedCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.DirectCall.target%3F">EmitC.DirectCall.target?</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.OperandRelation">EmitC.DirectCall.OperandRelation</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements">EmitC.DirectCall.Implements</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.mk">EmitC.DirectCall.Implements.mk</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.arguments">EmitC.DirectCall.Implements.arguments</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.holds">EmitC.DirectCall.Implements.holds</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.unique">EmitC.DirectCall.Implements.unique</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.casted">EmitC.DirectCall.Implements.casted</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Implements.runs">EmitC.DirectCall.Implements.runs</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Resolves">EmitC.DirectCall.Resolves</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Resolves.member">EmitC.DirectCall.Resolves.member</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Supplies">EmitC.DirectCall.Supplies</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.incoming">EmitC.DirectCall.incoming</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Delegates">EmitC.DirectCall.Delegates</a></li><li><a href="#d-CertiLean.EmitC.DirectCall.Prepared.delegates">EmitC.DirectCall.Prepared.delegates</a></li></ul></details></div>
+<article id="d-CertiLean.EmitC.DirectCall.target?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.target%3F"><code>CertiLean.EmitC.DirectCall.target?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L29-L33">Source ↗</a></h2><div class="lean-doc"><p>Identify the actual function at the address referenced by a direct call.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.target? (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (ops : List (Option Lean.Name)) : Option <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a></code></pre></article><article id="d-CertiLean.EmitC.DirectCall.OperandRelation" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.OperandRelation"><code>CertiLean.EmitC.DirectCall.OperandRelation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L35-L38">Source ↗</a></h2><div class="lean-doc"><p>Representation of the tuple passed to a direct call. In order, the
+memories are those on entry to the wrapper, just after allocating its
+frame and at the call. This distinguishes globals from fresh closures.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.OperandRelation : Type</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements" class="decl" data-kind="structure"><h2><span>structure</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements"><code>CertiLean.EmitC.DirectCall.Implements</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L40-L55">Source ↗</a></h2><div class="lean-doc"><p>A contract for the callee alone. Its entry can be internal or external.
+The result relation sees the output type, memory and word, never the input
+or the caller. Callee-owned objects may change, but the new caller frame
+must survive the call.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.{u, v} {A : Sort u} {B : A → Sort v}
+  (p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>)
+  (rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) (n : Nat) (f : (a : A) → B a) :
+  Sort (max u (v + 1))</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.mk"><code>CertiLean.EmitC.DirectCall.Implements.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L44">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.mk.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (arguments : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (holds :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop)
+  (unique :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds m b v → holds m b&#x27; v → b = b&#x27;)
+  (casted :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v)
+  (runs :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.arguments" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.arguments"><code>CertiLean.EmitC.DirectCall.Implements.arguments</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L46">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.arguments.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) :
+  A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a></code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.holds" class="decl" data-kind="field"><h2><span>field</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.holds"><code>CertiLean.EmitC.DirectCall.Implements.holds</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L47">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.holds.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) {T : Sort v} :
+  <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+    T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.unique" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.unique"><code>CertiLean.EmitC.DirectCall.Implements.unique</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L48">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.unique.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) {T : Sort v}
+  (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+  (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  self.holds m b v → self.holds m b&#x27; v → b = b&#x27;</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.casted" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.casted"><code>CertiLean.EmitC.DirectCall.Implements.casted</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L49">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.casted.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) (a : A)
+  (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  self.arguments a m initial body vs →
+    ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      v ∈ vs →
+        <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+          <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.runs" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.runs"><code>CertiLean.EmitC.DirectCall.Implements.runs</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L51">Source ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.runs.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (self : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) (a : A)
+  (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) :
+  self.arguments a m initial body vs →
+    n = vs.length →
+      ∃ exit v,
+        <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+            (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+          <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+            (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                  self.holds final (f a) v) ∧
+              <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Resolves" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Resolves"><code>CertiLean.EmitC.DirectCall.Resolves</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L60-L67">Source ↗</a></h2><div class="lean-doc"><p>Resolve the very declaration named in the report, even when the
+compiled entry is a worker with fewer arguments than the source.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Resolves (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (entry : Lean.Name) (id : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Resolves.member" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Resolves.member"><code>CertiLean.EmitC.DirectCall.Resolves.member</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L69-L73">Source ↗</a></h2><div class="lean-doc"><p>The resolved name identifies a definition of this program.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Resolves.member {i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {entry : Lean.Name}
+  {id : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  (found : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Resolves">CertiLean.EmitC.DirectCall.Resolves</a> i entry id target) :
+  (id, <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.GlobDef.function">CertiLean.CompCert.V318.Clight.GlobDef.function</a> target) ∈
+    i.program.input.definitions</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Supplies" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Supplies"><code>CertiLean.EmitC.DirectCall.Supplies</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L75-L84">Source ↗</a></h2><div class="lean-doc"><p>The input must supply the argument tuple actually consumed by the
+callee. Its argument relation must work for *every* realization of the
+prefix, independently of the result of the callee.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Supplies {n : Nat} (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (ls : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArgumentSetup.html#d-CertiLean.EmitC.DirectCall.Load">CertiLean.EmitC.DirectCall.Load</a>) (s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CallArguments.html#d-CertiLean.EmitC.DirectCall.Slots">CertiLean.EmitC.DirectCall.Slots</a> n)
+  (rep : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+  (xs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>) : Prop</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.incoming" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.incoming"><code>CertiLean.EmitC.DirectCall.incoming</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L86-L94">Source ↗</a></h2><div class="lean-doc"><p>Supply a witness independently of the execution, so an empty input
+relation can never establish total correctness.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.incoming {n : Nat} (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
+  (rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>)
+  (ls : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArgumentSetup.html#d-CertiLean.EmitC.DirectCall.Load">CertiLean.EmitC.DirectCall.Load</a>) (s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CallArguments.html#d-CertiLean.EmitC.DirectCall.Slots">CertiLean.EmitC.DirectCall.Slots</a> n)
+  (rep : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (cover : ∃ m xs, <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Supplies">CertiLean.EmitC.DirectCall.Supplies</a> i ls s rep m xs) :
+  <a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.Inputs">CertiLean.Source.Claim.Inputs</a> Unit (<a href="../../../../api/CertiLean/Source/Claim.html#d-CertiLean.Source.Claim.ClightCall">CertiLean.Source.Claim.ClightCall</a> i.program rt)</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Delegates" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Delegates"><code>CertiLean.EmitC.DirectCall.Delegates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L96-L114">Source ↗</a></h2><div class="lean-doc"><p>Every call on represented arguments terminates and every result
+uniquely determines the source answer. The source equation and the symbol
+check are unconditional. Execution needs the callee contract
+and, for a closure operand, the semantics of the allocation primitive.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Delegates.{u, v, w, z} {A : Sort u} {B : A → Sort v} {n : Nat}
+  (i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>) (entry : Lean.Name)
+  (id : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>)
+  (target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>)
+  (ls : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArgumentSetup.html#d-CertiLean.EmitC.DirectCall.Load">CertiLean.EmitC.DirectCall.Load</a>) (s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CallArguments.html#d-CertiLean.EmitC.DirectCall.Slots">CertiLean.EmitC.DirectCall.Slots</a> n)
+  (helpers : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>) (f : (a : A) → B a) (a : A)
+  {C : Sort w} {D : Sort z} (observe : B a → D) (view : C → D) (result : C) : Prop</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Prepared.delegates" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Prepared.delegates"><code>CertiLean.EmitC.DirectCall.Prepared.delegates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean#L116-L145">Source ↗</a></h2><div class="lean-doc"><p>Compose the implementation of a named function with the checked C
+wrapper. The parameter map is the same for every implementation of the
+callee, and the equality of the Lean applications is checked separately.</p></div><pre class="type"><code>CertiLean.EmitC.DirectCall.Prepared.delegates.{u, v, w, z} {A : Sort u} {B : A → Sort v}
+  {n : Nat} {i : <a href="../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>} {l : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Layout">CertiLean.EmitC.DirectCall.Layout</a>}
+  {s : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/CallArguments.html#d-CertiLean.EmitC.DirectCall.Slots">CertiLean.EmitC.DirectCall.Slots</a> n}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>}
+  {helpers : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {ls : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArgumentSetup.html#d-CertiLean.EmitC.DirectCall.Load">CertiLean.EmitC.DirectCall.Load</a>}
+  (ok : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.Prepared">CertiLean.EmitC.DirectCall.Prepared</a> i l ls s target helpers) (entry : Lean.Name)
+  (resolved : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Resolves">CertiLean.EmitC.DirectCall.Resolves</a> i entry l.callee target)
+  (f : (a : A) → B a) (a : A) {C : Sort w} {D : Sort z} (observe : B a → D)
+  (faithful : Function.Injective observe) (view : C → D) (inj : Function.Injective view)
+  (result : C) (source : observe (f a) = view result) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Delegates">CertiLean.EmitC.DirectCall.Delegates</a> i entry l.callee target ls s helpers f a observe
+    view result</code></pre></article><details class="api-generated"><summary>Generated declarations <code>5</code></summary><article id="d-CertiLean.EmitC.DirectCall.Implements.ctorIdx" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.ctorIdx"><code>CertiLean.EmitC.DirectCall.Implements.ctorIdx</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.ctorIdx.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a} :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f → Nat</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.mk.inj" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.mk.inj"><code>CertiLean.EmitC.DirectCall.Implements.mk.inj</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.mk.inj.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  {arguments : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>}
+  {holds :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop}
+  {unique :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds m b v → holds m b&#x27; v → b = b&#x27;}
+  {casted :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v}
+  {runs :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v}
+  {arguments✝ : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>}
+  {holds✝ :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop}
+  {unique✝ :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds✝ m b v → holds✝ m b&#x27; v → b = b&#x27;}
+  {casted✝ :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments✝ a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v}
+  {runs✝ :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments✝ a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds✝ final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v} :
+  { arguments := arguments, holds := holds, unique := unique, casted := casted,
+        runs := runs } =
+      { arguments := arguments✝, holds := holds✝, unique := unique✝, casted := casted✝,
+        runs := runs✝ } →
+    arguments = arguments✝ ∧ holds = holds✝</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.mk.injEq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.mk.injEq"><code>CertiLean.EmitC.DirectCall.Implements.mk.injEq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.mk.injEq.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (arguments : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (holds :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop)
+  (unique :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds m b v → holds m b&#x27; v → b = b&#x27;)
+  (casted :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v)
+  (runs :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v)
+  (arguments✝ : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (holds✝ :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop)
+  (unique✝ :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds✝ m b v → holds✝ m b&#x27; v → b = b&#x27;)
+  (casted✝ :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments✝ a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v)
+  (runs✝ :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments✝ a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds✝ final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v) :
+  ({ arguments := arguments, holds := holds, unique := unique, casted := casted,
+        runs := runs } =
+      { arguments := arguments✝, holds := holds✝, unique := unique✝, casted := casted✝,
+        runs := runs✝ }) =
+    (arguments = arguments✝ ∧ holds = holds✝)</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.mk.sizeOf_spec" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.mk.sizeOf_spec"><code>CertiLean.EmitC.DirectCall.Implements.mk.sizeOf_spec</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.mk.sizeOf_spec.{u, v} {A : Sort u} {B : A → Sort v}
+  {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  [SizeOf A] [(a : A) → SizeOf (B a)]
+  (arguments : A → <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.OperandRelation">CertiLean.EmitC.DirectCall.OperandRelation</a>)
+  (holds :
+    {T : Sort v} →
+      <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> →
+        T → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a> → Prop)
+  (unique :
+    ∀ {T : Sort v} (m : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) (b b&#x27; : T)
+      (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>), holds m b v → holds m b&#x27; v → b = b&#x27;)
+  (casted :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        ∀ (v : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+          v ∈ vs →
+            <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+              (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+              <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v)
+  (runs :
+    ∀ (a : A) (m initial body : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>)
+      (vs : List <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>),
+      arguments a m initial body vs →
+        n = vs.length →
+          ∃ exit v,
+            <a href="../../../../api/CertiLean/Runtime/Header/Inline/FrameOwned.html#d-CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside">CertiLean.CompCert.V318.Concrete.Memory.State.PreservesBlocksOutside</a>
+                (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/GlobalArguments.html#d-CertiLean.EmitC.DirectCall.OutsideFrame">CertiLean.EmitC.DirectCall.OutsideFrame</a> m initial) body exit ∧
+              <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.CastedValue">CertiLean.CompCert.V318.ClightSemantics.CastedValue</a>
+                  (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)
+                  <a href="../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.object">CertiLean.Tactic.Header.Inline.ObjectBody.object</a> v ∧
+                (∀ (final : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>),
+                    <a href="../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Leaves">CertiLean.Runtime.Header.Inline.Leaves</a> m initial exit final →
+                      holds final (f a) v) ∧
+                  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/DirectCall.html#d-CertiLean.EmitC.DirectCall.Resume">CertiLean.EmitC.DirectCall.Resume</a> p rt target vs body exit v) :
+  SizeOf.sizeOf
+      { arguments := arguments, holds := holds, unique := unique, casted := casted,
+        runs := runs } =
+    1</code></pre></article><article id="d-CertiLean.EmitC.DirectCall.Implements.noConfusionType" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EmitC.DirectCall.Implements.noConfusionType"><code>CertiLean.EmitC.DirectCall.Implements.noConfusionType</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/NamedCall.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EmitC.DirectCall.Implements.noConfusionType.{u_1, u, v} (P : Sort u_1)
+  {A : Sort u} {B : A → Sort v} {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n : Nat} {f : (a : A) → B a}
+  (t : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p rt target n f) {A&#x27; : Sort u}
+  {B&#x27; : A&#x27; → Sort v} {p&#x27; : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt&#x27; : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {target&#x27; : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Fundef">CertiLean.CompCert.V318.Clight.Fundef</a>} {n&#x27; : Nat} {f&#x27; : (a : A&#x27;) → B&#x27; a}
+  (t&#x27; : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/NamedCall.html#d-CertiLean.EmitC.DirectCall.Implements">CertiLean.EmitC.DirectCall.Implements</a> p&#x27; rt&#x27; target&#x27; n&#x27; f&#x27;) : Sort u_1</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

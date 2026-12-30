@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/PlatformWord.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/PlatformWord.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.PlatformWord</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.PlatformWord</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Scalar calls with a target-width condition</h3><p>A scalar wrapper may use a header proved only on a 64-bit target.
 The same call derivation works with the target equation in scope.
 It becomes an explicit hypothesis of the source theorem, and does
 not change the C signature or restrict its arguments.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Call/Graph.html"><code>CertiLean.Tactic.Certify.Call.Graph</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/ObjectIndexRoute.html"><code>CertiLean.Tactic.Certify.ObjectIndexRoute</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/DirectCall.html"><code>CertiLean.Tactic.Certify.DirectCall</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.PlatformWord.total">Tactic.Certify.PlatformWord.total</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.PlatformWord.total" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.PlatformWord.total"><code>CertiLean.Tactic.Certify.PlatformWord.total</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/PlatformWord.lean#L32-L58">Source ↗</a></h2><div class="lean-doc"><p>Run after the unconditional rules. Check the same actual call and
+<article id="d-CertiLean.Tactic.Certify.PlatformWord.total" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.PlatformWord.total"><code>CertiLean.Tactic.Certify.PlatformWord.total</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/Tactic/Certify/PlatformWord.lean#L32-L58">Source ↗</a></h2><div class="lean-doc"><p>Run after the unconditional rules. Check the same actual call and
 source equation, including any intermediate operations of the body.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.PlatformWord.total (spec : Lean.Name)
   (recording : <a href="../../../../api/CertiLean/EndToEnd/Recording.html#d-CertiLean.EndToEnd.Recording">CertiLean.EndToEnd.Recording</a>)
   (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
@@ -34,8 +34,8 @@ source equation, including any intermediate operations of the body.</p></div><pr
   <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

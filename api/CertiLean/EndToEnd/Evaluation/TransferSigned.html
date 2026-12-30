@@ -19,12 +19,12 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/TransferSigned.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/TransferSigned.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.TransferSigned</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.TransferSigned</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Signed operations consuming an intermediate</h3><p>This covers both signed division conventions and their remainders.
 Only the intermediate may be returned with an extra reference.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/TransferRemainder.html"><code>CertiLean.EndToEnd.Evaluation.TransferRemainder</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArithmeticTripleSource.html"><code>CertiLean.EndToEnd.Evaluation.ArithmeticTripleSource</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ArithmeticChain.Transfer.signed">EmitC.ArithmeticChain.Transfer.signed</a></li></ul></details></div>
-<article id="d-CertiLean.EmitC.ArithmeticChain.Transfer.signed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ArithmeticChain.Transfer.signed"><code>CertiLean.EmitC.ArithmeticChain.Transfer.signed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/TransferSigned.lean#L27-L67">Source ↗</a></h2><div class="lean-doc"><p>Ordinary arithmetic is valid in either order. For a remainder the
+<article id="d-CertiLean.EmitC.ArithmeticChain.Transfer.signed" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ArithmeticChain.Transfer.signed"><code>CertiLean.EmitC.ArithmeticChain.Transfer.signed</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/CertiLean/EndToEnd/Evaluation/TransferSigned.lean#L27-L67">Source ↗</a></h2><div class="lean-doc"><p>Ordinary arithmetic is valid in either order. For a remainder the
 first intermediate must supply the numerator, including at divisor zero.</p></div><pre class="type"><code>CertiLean.EmitC.ArithmeticChain.Transfer.signed
   {p : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {l : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArithmeticSuffix.html#d-CertiLean.EmitC.ArithmeticChain.Layout">CertiLean.EmitC.ArithmeticChain.Layout</a>} {k : <a href="../../../../api/CertiLean/Runtime/Header/Inline/IntDivDefinitions.html#d-CertiLean.EmitC.IntArithClight.Kind">CertiLean.EmitC.IntArithClight.Kind</a>}
@@ -46,8 +46,8 @@ first intermediate must supply the numerator, including at divisor zero.</p></di
     (<a href="../../../../api/CertiLean/Contract/Rows/Int/ArithRoute.html#d-CertiLean.Tactic.Header.IntArithRun.lp64Function">CertiLean.Tactic.Header.IntArithRun.lp64Function</a> k) l a b r</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/20654aeb26f245364ce8ea33295f92ad7b4aed5f"><code>20654aeb26f2</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/20654aeb26f245364ce8ea33295f92ad7b4aed5f/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
