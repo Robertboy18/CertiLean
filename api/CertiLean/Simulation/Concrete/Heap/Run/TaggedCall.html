@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Simulation/Concrete/Heap/Run/TaggedCall.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Heap/Run/TaggedCall.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Heap.Run.TaggedCall</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Heap.Run.TaggedCall</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>A run body that begins with a call from a fact the call does not keep</h3><p><code>LocalsRunReady</code> takes a call <code>let y := f xs; next</code> whose callee runs from every caller world on
@@ -33,7 +33,7 @@ of a body, where the entry fact still holds:</p><p>* <code>LocalsRunReady.counte
   premise <code>warm</code> with a <code>WarmRoot</code> at the root, as a counted run of the generated function, and
   whose <code>next</code> is <code>LocalsRunReady</code>, has the counted simulation (<code>CountedReturnRecursive</code>) at the
   fact of <code>LocalsRunReady.countedReturnRecursiveWith</code> and <code>extra</code>.</p><p>Every program, function, fact <code>extra</code>, premise <code>warm</code>, table and code.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Heap/Counted/Cascade.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Cascade</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean/Simulation/Concrete/Body/TaggedRunTarget.html"><code>CertiLean.Simulation.Concrete.Body.TaggedRunTarget</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove">CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Simulation/Concrete/Heap/Run/TaggedCall.lean#L45-L252">Source ↗</a></h2><div class="lean-doc"><p>**The counted simulation of a body that begins with a call from a fact, for all programs.** For a
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove"><code>CertiLean.CompCert.V318.Concrete.Runtime.LocalsRunReady.countedReturnRecursiveCallAbove</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Heap/Run/TaggedCall.lean#L45-L252">Source ↗</a></h2><div class="lean-doc"><p>**The counted simulation of a body that begins with a call from a fact, for all programs.** For a
 body <code>let y := f xs; next</code> with the facts of <code>LocalsRunReady.call</code> about the call, except that the
 calls of <code>calls</code> run as counted runs of <code>function</code> only from the source states of <code>extra</code>, on
 arguments that are values of locals, and from the caller worlds of <code>warm</code> (<code>callRun</code>), and <code>next</code>
@@ -283,8 +283,8 @@ the counted simulation from <code>headroom</code> to <code>finalHeadroom</code> 
     (Lean.Compiler.LCNF.Code.let declaration next) root</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

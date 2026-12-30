@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLeanCertify.LastPass · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLeanCertify.LastPass · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/reference.css">
+<script defer src="../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../index.html">Overview</a><a href="../../start.html">Get started</a><a href="../../how.html">How it works</a><a href="../../progress.html">Coverage</a><a href="../../assembly.html">Assembly</a><a href="../../compare.html">Comparison</a><a href="../../roadmap.html">Roadmap</a><a href="../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../api.html">Lean API</a> / <a href="../../api.html#CertiLeanCertify">CertiLeanCertify</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLeanCertify.LastPass</code></h1>
+<div class="api-import"><code>import CertiLeanCertify.LastPass</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Last passes and separate certification of callers</h3><p>By default, try the ordinary decisions and their linked alternatives first. If a
+call still has no implementation, check the whole caller and its local
+callees under explicit obligations for the imported declarations. This
+attempt uses a separate allowance. For a caller with no existing certificate,
+a saved plan can try an import proof, a closure section or a reader and its initializer first.</p></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../api/CertiLeanCertify/Generate.html"><code>CertiLeanCertify.Generate</code></a></li><li><a href="../../api/CertiLeanCertify/Plan.html"><code>CertiLeanCertify.Plan</code></a></li><li><a href="../../api/CertiLeanCertify/Supplier.html"><code>CertiLeanCertify.Supplier</code></a></li><li><a href="../../api/CertiLeanCertify/Work.html"><code>CertiLeanCertify.Work</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../api/CertiLeanCertify/Main.html"><code>CertiLeanCertify.Main</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLeanCertify.decisionLimit%3F">CertiLeanCertify.decisionLimit?</a></li><li><a href="#d-CertiLeanCertify.decideLast">CertiLeanCertify.decideLast</a></li></ul></details></div>
+<article id="d-CertiLeanCertify.decisionLimit?" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decisionLimit%3F"><code>CertiLeanCertify.decisionLimit?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean#L28-L34">Source ↗</a></h2><div class="lean-doc"><p>Recognize limits at the boundary of one decision. Lean&#x27;s <code>CoreM.toIO</code> renders kernel
+exceptions as ordinary user errors, without the runtime tag. Match the exact diagnostics from
+the running kernel so all other errors (including invalid declarations) still propagate.</p></div><pre class="type"><code>CertiLeanCertify.decisionLimit? (error : IO.Error) : IO (Option String)</code></pre></article><article id="d-CertiLeanCertify.decideLast" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.decideLast"><code>CertiLeanCertify.decideLast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLeanCertify/LastPass.lean#L142-L516">Source ↗</a></h2><div class="lean-doc"><p>The verdict of <code>name</code> with the last passes (<code>certifyRecordedWithMembers</code>) after its whole old
+verdict: <code>old seen</code>, the decision of <code>name</code> at <code>.old seen</code> with every fallback of the caller after
+it (the rerun with the module&#x27;s proof of the residual in <code>generateVerdict</code>, and for a function of
+the report the linked retry); only
+when that verdict is a rejection and <code>seen</code> marks a pass whose test holds, <code>decideFunction</code> at
+<code>.passes seen</code> from <code>certifying</code> with the names copied and adapted before <code>old</code>, in its own
+heartbeats (<code>Context.run</code>). When these passes reject <code>name</code> too and the linked retry of <code>old</code> marked
+the pass <code>counted</code> or <code>applied</code> in its second list, these two alone decide <code>name</code> with the functions
+of other modules linked (<code>linking?</code>: the context, source and publication budget of a linked
+retry). When a limit of heartbeats stopped the pass <code>counted</code> there, that pass alone decides <code>name</code>
+again, as <code>furtherAttempts</code> says, and each of these attempts keeps its reasons (<code>tryFurther</code>). A
+local proof that needs warm cells can also improve by linking
+the counted pass, subject to the same budget and preservation check as a publication. A local
+claim that needs the runs of built closures can gain another claim from both linked passes,
+with every earlier claim kept (<code>addLinkedClosures</code>). A certificate
+of the linked retry of <code>old</code> that needs them can improve by the same decision with more
+initializers (<code>improveLinked</code>), on a budget of its own (<code>LinkedPass.improvements</code>), and so can a
+local one when the linked decision that should close it left them out. The result is
+the first certification, with any such improvement and its linked functions. A failed local counted
+pass can also check just the reader before linking, keeping only a full graph proof with at most
+the argument closure premise. When no pass succeeds and an import is missing,
+try a caller proof over an explicit import table. If that also fails, return the verdict of <code>old</code> with
+the names <code>old</code> copied and adapted and with the reasons of the passes (<code>Rejection.passes</code>), of those
+with linked functions too (<code>PassRejection.linked</code>). So a function that <code>old</code> certifies keeps its
+verdict. With an explicit search plan and no existing declarations to protect, try the
+suggested caller proof first. It must pass the same kernel and axiom checks. A stale
+choice falls back to the ordinary search. <code>timings</code> reports the passes tried and
+<code>work</code> records each decision and the fate of its certificate.</p></div><pre class="type"><code>CertiLeanCertify.decideLast (context : <a href="../../api/CertiLeanCertify/Context.html#d-CertiLeanCertify.Context">CertiLeanCertify.Context</a>)
+  (moduleEnv : Lean.Environment) (provenance : <a href="../../api/CertiLeanCertify/Preparation.html#d-CertiLeanCertify.Provenance">CertiLeanCertify.Provenance</a>)
+  (certifying : Option Lean.Environment) (copied adapted : IO.Ref Lean.NameSet)
+  (existing : Array Lean.Name) (name : Lean.Name) (timings : Bool)
+  (work : <a href="../../api/CertiLeanCertify/Work.html#d-CertiLeanCertify.Ledger">CertiLeanCertify.Ledger</a>) (linking? : Option <a href="../../api/CertiLeanCertify/LinkedPass.html#d-CertiLeanCertify.LinkedPass">CertiLeanCertify.LinkedPass</a>)
+  (old :
+    <a href="../../api/CertiLean/Tactic/Certify/Verdict/Steps.html#d-CertiLean.Tactic.Certify.Verdict.Last.Seen">CertiLean.Tactic.Certify.Verdict.Last.Seen</a> →
+      <a href="../../api/CertiLean/Tactic/Certify/Verdict/Steps.html#d-CertiLean.Tactic.Certify.Verdict.Last.Seen">CertiLean.Tactic.Certify.Verdict.Last.Seen</a> →
+        IO
+          (<a href="../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Verdict">CertiLean.Tactic.Certify.Verdict</a> ×
+            Option Lean.Environment × <a href="../../api/CertiLeanCertify/LinkedPass.html#d-CertiLeanCertify.LinkReport">CertiLeanCertify.LinkReport</a>))
+  (plan? : Option <a href="../../api/CertiLeanCertify/Plan.html#d-CertiLeanCertify.RecordingChoice">CertiLeanCertify.RecordingChoice</a> := Option.none) :
+  IO
+    (<a href="../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Verdict">CertiLean.Tactic.Certify.Verdict</a> ×
+      Option Lean.Environment × <a href="../../api/CertiLeanCertify/LinkedPass.html#d-CertiLeanCertify.LinkReport">CertiLeanCertify.LinkReport</a>)</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Closing/Closure/Counted.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Closure/Counted.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Closing.Closure.Counted</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Closing.Closure.Counted</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The counted claim over closure applications</h3><p><code>EntryCountedRefinesWith … applyClosure</code> states the counted claim in the model whose closure
@@ -33,7 +33,7 @@ application (<code>LocatedEntryRelation.countedClosureApplicationLetRecursive</c
 * <code>EntryCountedRefinesWith.entryClosureCountedRefines</code>: the counted claim gives it at
   <code>dispatcher program</code>, <code>dispatcherIds</code> and every <code>code</code>, so no present claim weakens.</p><p>At <code>applyClosure := MatchedApplyClosure call</code> the closure applications of the model are the
 matched saturating applications of <code>lean_apply_n</code> whose runs call <code>call</code>.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/EndToEnd/Closing/Counted.html"><code>CertiLean.EndToEnd.Closing.Counted</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/ApplicationLet.html"><code>CertiLean.Simulation.Concrete.Closure.ApplicationLet</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.EntryClosureCountedRefines">EndToEnd.EntryClosureCountedRefines</a></li><li><a href="#d-CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines">EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.EntryClosureCountedRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryClosureCountedRefines"><code>CertiLean.EndToEnd.EntryClosureCountedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Closing/Closure/Counted.lean#L43-L75">Source ↗</a></h2><div class="lean-doc"><p>`EntryClosureCountedRefines program runtime projectionIds function declaration body code headroom
+<article id="d-CertiLean.EndToEnd.EntryClosureCountedRefines" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryClosureCountedRefines"><code>CertiLean.EndToEnd.EntryClosureCountedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Closure/Counted.lean#L43-L75">Source ↗</a></h2><div class="lean-doc"><p>`EntryClosureCountedRefines program runtime projectionIds function declaration body code headroom
 globals applyClosure`: in the model of the top-half primitives with the partial applications at the
 arities <code>globals</code> and the closure applications <code>applyClosure</code>
 (<code>(Source.Model.prims.withPartialApply globals).withApplyClosure applyClosure</code>), every terminating
@@ -56,7 +56,7 @@ has the generated type of the result type of <code>declaration</code>. Compiler 
       List <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> →
         <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> →
           <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.Value">CertiLean.Runtime.Value</a> → Prop) :
-  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines"><code>CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Closing/Closure/Counted.lean#L77-L93">Source ↗</a></h2><div class="lean-doc"><p>**No present claim weakens.** The counted claim <code>EntryCountedRefinesWith</code> gives
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines"><code>CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Closing/Closure/Counted.lean#L77-L93">Source ↗</a></h2><div class="lean-doc"><p>**No present claim weakens.** The counted claim <code>EntryCountedRefinesWith</code> gives
 <code>EntryClosureCountedRefines</code> at <code>dispatcher program</code>, <code>dispatcherIds</code> and every code map
 (<code>EntryCountedCallRun.closureCountedCallRun</code>).</p></div><pre class="type"><code>CertiLean.EndToEnd.EntryCountedRefinesWith.entryClosureCountedRefines
   {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
@@ -78,8 +78,8 @@ has the generated type of the result type of <code>declaration</code>. Compiler 
     declaration body code headroom globals applyClosure</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

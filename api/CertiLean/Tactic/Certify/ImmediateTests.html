@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/ImmediateTests.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/ImmediateTests.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.ImmediateTests</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.ImmediateTests</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Decode immediate results of an object switch</h3><p>Use natural readback for bounded naturals and the checked constructor
 decoder for nullary alternatives. A branch returning its input must
 receive the actual tagged immediate, including when other alternatives
 are allocated objects with scalar fields.</p></div><div class="api-edges"><details><summary>Imports <code>6</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/FieldSwitch.html"><code>CertiLean.Tactic.Certify.FieldSwitch</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Fresh.html"><code>CertiLean.Tactic.Certify.Fresh</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/Route/ImmediateTest.html"><code>CertiLean.Tactic.Certify.Route.ImmediateTest</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/SiblingTests.html"><code>CertiLean.Tactic.Certify.SiblingTests</code></a></li><li><a href="../../../../api/CertiLean/Tactic/Certify/TagCases.html"><code>CertiLean.Tactic.Certify.TagCases</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/ProjectTest.html"><code>CertiLean.Tactic.Certify.ProjectTest</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Certify.ImmediateTests.total">Tactic.Certify.ImmediateTests.total</a></li></ul></details></div>
-<article id="d-CertiLean.Tactic.Certify.ImmediateTests.total" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ImmediateTests.total"><code>CertiLean.Tactic.Certify.ImmediateTests.total</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/ImmediateTests.lean#L97-L114">Source ↗</a></h2><div class="lean-doc"><p>Check literal, nullary and immediate self returns of a shaped switch.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ImmediateTests.total
+<article id="d-CertiLean.Tactic.Certify.ImmediateTests.total" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.Tactic.Certify.ImmediateTests.total"><code>CertiLean.Tactic.Certify.ImmediateTests.total</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/ImmediateTests.lean#L97-L114">Source ↗</a></h2><div class="lean-doc"><p>Check literal, nullary and immediate self returns of a shaped switch.</p></div><pre class="type"><code>CertiLean.Tactic.Certify.ImmediateTests.total
   (signature : <a href="../../../../api/CertiLean/Tactic/Certify/FieldSwitch.html#d-CertiLean.Tactic.Certify.ScalarPath.CheckSignature">CertiLean.Tactic.Certify.ScalarPath.CheckSignature</a>)
   (normalize : Lean.Expr → Lean.Expr → Lean.Expr → Lean.Elab.Term.TermElabM Lean.Expr)
   (spec : Lean.Name) (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
@@ -34,8 +34,8 @@ are allocated objects with scalar fields.</p></div><div class="api-edges"><detai
   <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.DecisionM">CertiLean.Tactic.Certify.DecisionM</a> <a href="../../../../api/CertiLean/Tactic/Certify/Decision.html#d-CertiLean.Tactic.Certify.Certified">CertiLean.Tactic.Certify.Certified</a></code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

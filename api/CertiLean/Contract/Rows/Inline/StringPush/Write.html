@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.Contract.Rows.Inline.StringPush.Write · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.Contract.Rows.Inline.StringPush.Write · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../../../assets/reference.css">
+<script defer src="../../../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../../../index.html">Overview</a><a href="../../../../../../start.html">Get started</a><a href="../../../../../../how.html">How it works</a><a href="../../../../../../progress.html">Coverage</a><a href="../../../../../../assembly.html">Assembly</a><a href="../../../../../../compare.html">Comparison</a><a href="../../../../../../roadmap.html">Roadmap</a><a href="../../../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../../../api.html">Lean API</a> / <a href="../../../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.Contract.Rows.Inline.StringPush.Write</code></h1>
+<div class="api-import"><code>import CertiLean.Contract.Rows.Inline.StringPush.Write</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Executing the byte stores</h3></div><div class="api-edges"><details><summary>Imports <code>5</code></summary><ul><li><a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/ByteStore.html"><code>CertiLean.CompCert.V318.Concrete.Memory.ByteStore</code></a></li><li><a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectUpdates.html"><code>CertiLean.Contract.Rows.Inline.ObjectUpdates</code></a></li><li><a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Bits.html"><code>CertiLean.Contract.Rows.Inline.StringPush.Bits</code></a></li><li><a href="../../../../../../api/CertiLean/Contract/Scalar/Append.html"><code>CertiLean.Contract.Scalar.Append</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Fast.html"><code>CertiLean.Contract.Rows.Inline.StringPush.Fast</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.Tactic.Header.Inline.StringPush.destination">Tactic.Header.Inline.StringPush.destination</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.StringPush.byteCast">Tactic.Header.Inline.StringPush.byteCast</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.StringPush.write_updates">Tactic.Header.Inline.StringPush.write_updates</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.StringPush.emit_updates">Tactic.Header.Inline.StringPush.emit_updates</a></li><li><a href="#d-CertiLean.Tactic.Header.Inline.StringPush.safe_parts">Tactic.Header.Inline.StringPush.safe_parts</a></li></ul></details></div>
+<article id="d-CertiLean.Tactic.Header.Inline.StringPush.destination" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.StringPush.destination"><code>CertiLean.Tactic.Header.Inline.StringPush.destination</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean#L28-L53">Source ↗</a></h2><div class="lean-doc"><p>Both a literal subscript and the final unsigned width index bytes.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.StringPush.destination
+  {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {m : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {vars : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>}
+  {temps :
+    <a href="../../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {b : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {base : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>} {i : Nat}
+  {e : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Expr">CertiLean.CompCert.V318.Clight.Expr</a>}
+  {sg : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Signedness">CertiLean.CompCert.V318.Clight.Signedness</a>}
+  (start :
+    temps <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.t4">CertiLean.Tactic.Header.Inline.ObjectBody.t4</a> =
+      Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> b base))
+  (small : i &lt; 2 ^ 31) (fits : UInt64.toNat base + i &lt; 2 ^ 64)
+  (index :
+    <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.HasValue">CertiLean.Runtime.Header.Inline.HasValue</a> p rt m vars temps e
+      (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> i.toUInt32))
+  (ty :
+    e.typeOf =
+      <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.CType.int">CertiLean.CompCert.V318.Clight.CType.int</a> <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.IntSize.i32">CertiLean.CompCert.V318.Clight.IntSize.i32</a>
+        sg <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.noAttr">CertiLean.CompCert.V318.Clight.noAttr</a>) :
+  <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.HasPlace">CertiLean.Runtime.Header.Inline.HasPlace</a> p rt m vars temps
+    (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Body.html#d-CertiLean.Tactic.Header.Inline.StringPush.dest">CertiLean.Tactic.Header.Inline.StringPush.dest</a> e)
+    (b, UInt64.ofNat (UInt64.toNat base + i),
+      <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Layout.html#d-CertiLean.CompCert.V318.Concrete.Bitfield.full">CertiLean.CompCert.V318.Concrete.Bitfield.full</a>)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.StringPush.byteCast" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.StringPush.byteCast"><code>CertiLean.Tactic.Header.Inline.StringPush.byteCast</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean#L55-L58">Source ↗</a></h2><div class="lean-doc"><p>The byte cast on an already narrowed unsigned char is idempotent.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.StringPush.byteCast
+  {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>} (x : UInt8)
+  (mem : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>) :
+  (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt).cast
+      (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> x.toUInt32)
+      <a href="../../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a> <a href="../../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.uint8Type">CertiLean.EmitC.ScalarClight.uint8Type</a> mem =
+    Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> x.toUInt32)</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.StringPush.write_updates" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.StringPush.write_updates"><code>CertiLean.Tactic.Header.Inline.StringPush.write_updates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean#L60-L89">Source ↗</a></h2><div class="lean-doc"><p>Every list of bounded byte expressions writes exactly the byte range.
+The induction carries the byte position and the width assigned on exit.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.StringPush.write_updates
+  {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {m out : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {vars : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>}
+  {temps :
+    <a href="../../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {c : UInt32} {b : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {f : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {after : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {v : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {todo : List <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {base : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>} {i : Nat}
+  {xs : List <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part">CertiLean.Tactic.Header.Inline.StringPush.Part</a>}
+  (arg :
+    vars (<a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;c&quot;)
+        <a href="../../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> =
+      Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> c))
+  (ptr :
+    temps <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.t4">CertiLean.Tactic.Header.Inline.ObjectBody.t4</a> =
+      Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> b base))
+  (live : m.validBlock b) (small : i + xs.length &lt; 2 ^ 31)
+  (fits : UInt64.toNat base + (i + xs.length) &lt; 2 ^ 64)
+  (safe : xs.all <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Bits.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part.valid">CertiLean.Tactic.Header.Inline.StringPush.Part.valid</a> = Bool.true)
+  (stores :
+    m.storeBytes b (↑(UInt64.toNat base + i))
+        (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.injectBytes">CertiLean.CompCert.V318.Concrete.Memory.injectBytes</a>
+          (List.map
+            (fun x =&gt; (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part.word">CertiLean.Tactic.Header.Inline.StringPush.Part.word</a> c x).toUInt8)
+            xs)) =
+      Option.some out)
+  (rest :
+    <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.BodyUpdates">CertiLean.Runtime.Header.Inline.BodyUpdates</a> p rt f after v
+      <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> todo out vars
+      (temps.set <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.t5">CertiLean.Tactic.Header.Inline.ObjectBody.t5</a>
+        (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> (i + xs.length).toUInt32))) :
+  <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.BodyUpdates">CertiLean.Runtime.Header.Inline.BodyUpdates</a> p rt f after v
+    (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Body.html#d-CertiLean.Tactic.Header.Inline.StringPush.write">CertiLean.Tactic.Header.Inline.StringPush.write</a> i xs) todo m vars temps</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.StringPush.emit_updates" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.StringPush.emit_updates"><code>CertiLean.Tactic.Header.Inline.StringPush.emit_updates</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean#L91-L124">Source ↗</a></h2><div class="lean-doc"><p>Execute the selected UTF-8 arm. Only the selected arm needs a store.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.StringPush.emit_updates
+  {p : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {rt : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {m out : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {vars : <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Run.html#d-CertiLean.Runtime.Header.Inline.Reader">CertiLean.Runtime.Header.Inline.Reader</a>}
+  {temps :
+    <a href="../../../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.TempEnvironment">CertiLean.CompCert.V318.ClightSemantics.TempEnvironment</a>
+      (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> p rt)}
+  {c : UInt32} {b : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a>}
+  {f : <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Function">CertiLean.CompCert.V318.Clight.Function</a>}
+  {after : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>}
+  {v : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {todo : List <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {base : <a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Offset">CertiLean.CompCert.V318.Concrete.Offset</a>}
+  {bs : List <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.Branch">CertiLean.Tactic.Header.Inline.StringPush.Branch</a>}
+  (arg :
+    vars (<a href="../../../../../../api/CertiLean/Runtime/Lowering/LP64Names.html#d-CertiLean.EmitC.LP64ClightContext.sourceIdentifier">CertiLean.EmitC.LP64ClightContext.sourceIdentifier</a> &quot;c&quot;)
+        <a href="../../../../../../api/CertiLean/Runtime/Lowering/Scalar.html#d-CertiLean.EmitC.ScalarClight.uint32Type">CertiLean.EmitC.ScalarClight.uint32Type</a> =
+      Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a> c))
+  (ptr :
+    temps <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.t4">CertiLean.Tactic.Header.Inline.ObjectBody.t4</a> =
+      Option.some (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.pointer">CertiLean.CompCert.V318.Concrete.Value.pointer</a> b base))
+  (live : m.validBlock b)
+  (small : (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.select">CertiLean.Tactic.Header.Inline.StringPush.select</a> c bs).length &lt; 2 ^ 31)
+  (fits :
+    UInt64.toNat base + (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.select">CertiLean.Tactic.Header.Inline.StringPush.select</a> c bs).length &lt;
+      2 ^ 64)
+  (safe :
+    (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.select">CertiLean.Tactic.Header.Inline.StringPush.select</a> c bs).all
+        <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Bits.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part.valid">CertiLean.Tactic.Header.Inline.StringPush.Part.valid</a> =
+      Bool.true)
+  (stores :
+    m.storeBytes b (↑(UInt64.toNat base))
+        (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.injectBytes">CertiLean.CompCert.V318.Concrete.Memory.injectBytes</a>
+          (List.map
+            (fun x =&gt; (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part.word">CertiLean.Tactic.Header.Inline.StringPush.Part.word</a> c x).toUInt8)
+            (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.select">CertiLean.Tactic.Header.Inline.StringPush.select</a> c bs))) =
+      Option.some out)
+  (rest :
+    <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.BodyUpdates">CertiLean.Runtime.Header.Inline.BodyUpdates</a> p rt f after v
+      <a href="../../../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement.skip">CertiLean.CompCert.V318.Clight.Statement.skip</a> todo out vars
+      (temps.set <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/ObjectBodies.html#d-CertiLean.Tactic.Header.Inline.ObjectBody.t5">CertiLean.Tactic.Header.Inline.ObjectBody.t5</a>
+        (<a href="../../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value.int">CertiLean.CompCert.V318.Concrete.Value.int</a>
+          (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.select">CertiLean.Tactic.Header.Inline.StringPush.select</a> c bs).length.toUInt32))) :
+  <a href="../../../../../../api/CertiLean/Runtime/Header/Inline/Read.html#d-CertiLean.Runtime.Header.Inline.BodyUpdates">CertiLean.Runtime.Header.Inline.BodyUpdates</a> p rt f after v
+    (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Body.html#d-CertiLean.Tactic.Header.Inline.StringPush.emit">CertiLean.Tactic.Header.Inline.StringPush.emit</a> bs) todo m vars temps</code></pre></article><article id="d-CertiLean.Tactic.Header.Inline.StringPush.safe_parts" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.Tactic.Header.Inline.StringPush.safe_parts"><code>CertiLean.Tactic.Header.Inline.StringPush.safe_parts</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Rows/Inline/StringPush/Write.lean#L126-L131">Source ↗</a></h2><div class="lean-doc"><p>A selected sequence is short and every shift count is defined.</p></div><pre class="type"><code>CertiLean.Tactic.Header.Inline.StringPush.safe_parts (c : UInt32) :
+  (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.parts">CertiLean.Tactic.Header.Inline.StringPush.parts</a> c).length ≤ 4 ∧
+    (<a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Encoded.html#d-CertiLean.Tactic.Header.Inline.StringPush.parts">CertiLean.Tactic.Header.Inline.StringPush.parts</a> c).all
+        <a href="../../../../../../api/CertiLean/Contract/Rows/Inline/StringPush/Bits.html#d-CertiLean.Tactic.Header.Inline.StringPush.Part.valid">CertiLean.Tactic.Header.Inline.StringPush.Part.valid</a> =
+      Bool.true</code></pre></article></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

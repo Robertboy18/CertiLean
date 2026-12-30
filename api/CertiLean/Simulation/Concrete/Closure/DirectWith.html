@@ -19,14 +19,14 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Simulation">CertiLean.Simulation</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Simulation/Concrete/Closure/DirectWith.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Closure/DirectWith.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Simulation.Concrete.Closure.DirectWith</code></h1>
 <div class="api-import"><code>import CertiLean.Simulation.Concrete.Closure.DirectWith</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Prefix allocation in the root frame</h3><p>When the caller has reserved blocks outside the heap, a fresh closure
 must preserve those blocks too. The allocation proof preserves every
 existing block. The caller predicate and the frame therefore survive
 the same allocation for different reasons.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/CalleeRuns.html"><code>CertiLean.Simulation.Concrete.Closure.CalleeRuns</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/DirectApplications.html"><code>CertiLean.Simulation.Concrete.Closure.DirectApplications</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>3</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Contract/Route/DirectApplications.html"><code>CertiLean.Contract.Route.DirectApplications</code></a></li><li><a href="../../../../../api/CertiLean/Simulation/Concrete/Closure/DirectDepth.html"><code>CertiLean.Simulation.Concrete.Closure.DirectDepth</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation">CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Simulation/Concrete/Closure/DirectWith.lean#L28-L34">Source ↗</a></h2><div class="lean-doc"><p>The root frame survives a prefix allocation by extension of its
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Simulation/Concrete/Closure/DirectWith.lean#L28-L34">Source ↗</a></h2><div class="lean-doc"><p>The root frame survives a prefix allocation by extension of its
 world and preservation of every existing block.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RootFrame.WarmWithin.keepsPrefixAllocation
   {program : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
   {runtime : <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
@@ -46,8 +46,8 @@ world and preservation of every existing block.</p></div><pre class="type"><code
       rootMemory returnType targetLocals rootAllocation)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

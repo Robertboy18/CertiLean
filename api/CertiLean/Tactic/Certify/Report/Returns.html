@@ -19,7 +19,7 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Report/Returns.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Report/Returns.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Report.Returns</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Report.Returns</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>The scalar return claims, as certify reports them</h3><p>The return claims of a scalar function, <code>f.certified.returns</code>, <code>returnsValue</code> and
@@ -29,9 +29,9 @@ scalar arguments returns a scalar: <code>EndToEnd.Returns</code> at every runtim
 of such statements (<code>returns</code>, one per way through the <code>cases</code> blocks of the body). <code>returnsForm?</code>
 reads the premises and the scope of such a claim from its statement, which has no head of
 <code>claimForm?</code>; <code>runtimeText</code> names the runtime interface of a statement for both.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><code>Init</code></li><li><code>Lean</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Report/Claim/Premises.html"><code>CertiLean.Tactic.Certify.Report.Claim.Premises</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLeanCertify.runtimeText">CertiLeanCertify.runtimeText</a></li><li><a href="#d-CertiLeanCertify.returnsForm%3F">CertiLeanCertify.returnsForm?</a></li></ul></details></div>
-<article id="d-CertiLeanCertify.runtimeText" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.runtimeText"><code>CertiLeanCertify.runtimeText</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Report/Returns.lean#L31-L38">Source ↗</a></h2><div class="lean-doc"><p>The runtime interface <code>runtime</code> of a statement, as the report names it: `every runtime
+<article id="d-CertiLeanCertify.runtimeText" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLeanCertify.runtimeText"><code>CertiLeanCertify.runtimeText</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Report/Returns.lean#L31-L38">Source ↗</a></h2><div class="lean-doc"><p>The runtime interface <code>runtime</code> of a statement, as the report names it: `every runtime
 interface<code> when the statement binds it, </code>EndToEnd.dispatcher<code> at </code>dispatcher program`, else
-<code>runtime &lt;head&gt;</code>.</p></div><pre class="type"><code>CertiLeanCertify.runtimeText (runtime : Lean.Expr) : String</code></pre></article><article id="d-CertiLeanCertify.returnsForm?" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLeanCertify.returnsForm%3F"><code>CertiLeanCertify.returnsForm?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Report/Returns.lean#L40-L62">Source ↗</a></h2><div class="lean-doc"><p>The premises and the scope of the scalar return claim with the statement <code>type</code>, none for
+<code>runtime &lt;head&gt;</code>.</p></div><pre class="type"><code>CertiLeanCertify.runtimeText (runtime : Lean.Expr) : String</code></pre></article><article id="d-CertiLeanCertify.returnsForm?" class="decl" data-kind="opaque"><h2><span>opaque</span><a class="decl-name" href="#d-CertiLeanCertify.returnsForm%3F"><code>CertiLeanCertify.returnsForm?</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Report/Returns.lean#L40-L62">Source ↗</a></h2><div class="lean-doc"><p>The premises and the scope of the scalar return claim with the statement <code>type</code>, none for
 another statement or when <code>accepts</code> refuses a binder, given its type and what follows it, also of one
 inside a conjunction. The report passes <code>isClaimVariable</code>, so a claim with a binder that may be a
 hypothesis, or that has no value and is no argument of the function, is no return claim, and the others have no
@@ -42,8 +42,8 @@ scope.</p></div><pre class="type"><code>CertiLeanCertify.returnsForm? (accepts :
   (type : Lean.Expr) : Option (Array String × String)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

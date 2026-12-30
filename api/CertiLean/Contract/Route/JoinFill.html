@@ -19,19 +19,57 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.Contract">CertiLean.Contract</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Route/JoinFill.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Contract.Route.JoinFill</code></h1>
 <div class="api-import"><code>import CertiLean.Contract.Route.JoinFill</code><button hidden type="button">Copy import</button></div>
-<div class="lean-doc"><h3>Filling a fresh constructor at a join point</h3><p>When reuse fails, Lean can pass the new constructor to a join before storing its scalar
-fields. Binding the single parameter changes its local name and preserves the heap.
-The ordinary setter proof at that parameter then checks every uninitialized slot.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Route/Unpacked.html"><code>CertiLean.Contract.Route.Unpacked</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counted/Join.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Join</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Route/Body.html"><code>CertiLean.Contract.Route.Body</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CompCert.V318.Concrete.Runtime.JoinFill</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk">CompCert.V318.Concrete.Runtime.JoinFill.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith">CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith</a></li></ul></details></div>
-<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Route/JoinFill.lean#L28-L36">Source ↗</a></h2><div class="lean-doc"><p>The new object passes straight to a unary join. The body initializes every
-full word before the continuation <code>tail</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill
-  (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+<div class="lean-doc"><h3>Filling a fresh constructor at a join point</h3><p>When reuse fails, Lean can initialize the unchanged fields in the allocation arm
+and the changed fields at a shared join. The jump renames the pending object and
+preserves the heap. A single mask tracks the fields initialized on either side.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Route/Unpacked.html"><code>CertiLean.Contract.Route.Unpacked</code></a></li><li><a href="../../../../api/CertiLean/Simulation/Concrete/Heap/Counted/Join.html"><code>CertiLean.Simulation.Concrete.Heap.Counted.Join</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/Contract/Route/Body.html"><code>CertiLean.Contract.Route.Body</code></a></li><li><a href="../../../../api/CertiLean/Contract/Route/FillCheck.html"><code>CertiLean.Contract.Route.FillCheck</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CompCert.V318.Concrete.Runtime.FillPrefix</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.done">CompCert.V318.Concrete.Runtime.FillPrefix.done</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.scalar">CompCert.V318.Concrete.Runtime.FillPrefix.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.usize">CompCert.V318.Concrete.Runtime.FillPrefix.usize</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CompCert.V318.Concrete.Runtime.JoinFill</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk">CompCert.V318.Concrete.Runtime.JoinFill.mk</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith">CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith">CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.done">CompCert.V318.Concrete.Runtime.FillPrefix.below.done</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar">CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar</a></li><li><a href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.usize">CompCert.V318.Concrete.Runtime.FillPrefix.below.usize</a></li></ul></details></div>
+<article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L28-L39">Source ↗</a></h2><div class="lean-doc"><p>Stores on a single pending constructor. The last mask <code>after</code> records the
+writes so far, with no requirement that they already cover the entire payload.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix (x : Lean.FVarId)
+  (info : Lean.Compiler.LCNF.CtorInfo)
+  (after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>)
   (tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) :
-  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Route/JoinFill.lean#L31-L36">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk
-  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a> →
+    Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.done" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.done"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.done</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L32">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.done {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail after tail</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L33-L36">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.scalar {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
   {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {m : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {w k : Nat}
+  {y : Lean.FVarId} {ty : Lean.Expr} (fit : 8 * w + k &lt; UInt32.size)
+  (aligned :
+    Int.ofNat (8 + 8 * w + k) %
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Data/ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.storeAlignment">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.storeAlignment</a> ty =
+      0)
+  (rest :
+    <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail
+      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar</a> k ty info m) next) :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail m
+    (Lean.Compiler.LCNF.Code.sset x w k y ty next
+      CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix._proof_1)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.usize" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.usize"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.usize</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L37-L39">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.usize {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {m : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {i : Nat}
+  {y : Lean.FVarId} (fit : i &lt; UInt32.size)
+  (rest :
+    <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail
+      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize</a> i info m) next) :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail m
+    (Lean.Compiler.LCNF.Code.uset x i y next
+      CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix._proof_1)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L41-L53">Source ↗</a></h2><div class="lean-doc"><p>After zero or more stores the fresh object passes to a unary join. The body
+may unpack scalar fields while filling every full word before the continuation <code>tail</code>.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill
+  (decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure)
+  (tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) (loads boxes : Bool) :
+  Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure → Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L45-L53">Source ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.JoinFill.mk
+  {decl : Lean.Compiler.LCNF.FunDecl Lean.Compiler.LCNF.Purity.impure}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {loads boxes : Bool}
   {d : Lean.Compiler.LCNF.LetDecl Lean.Compiler.LCNF.Purity.impure}
   {p : Lean.Compiler.LCNF.Param Lean.Compiler.LCNF.Purity.impure}
   {info : Lean.Compiler.LCNF.CtorInfo}
@@ -40,18 +78,93 @@ full word before the continuation <code>tail</code>.</p></div><pre class="type">
   (shape :
     d.value =
       Lean.Compiler.LCNF.LetValue.ctor info args
-        CertiLean.CompCert.V318.Concrete.Runtime.JoinFill._proof_1)
+        CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix._proof_1)
   (reference :
     ¬(Decidable.decide (info.size = 0) &amp;&amp; Decidable.decide (info.usize = 0) &amp;&amp;
           Decidable.decide (info.ssize = 0)) =
         Bool.true)
+  {code : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {m : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  (stores :
+    <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> d.fvarId info m
+      (Lean.Compiler.LCNF.Code.jmp decl.fvarId #[Lean.Compiler.LCNF.Arg.fvar d.fvarId])
+      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</a> info.ssize) code)
   (chain :
-    <a href="../../../../api/CertiLean/Contract/Route/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillChain">CertiLean.CompCert.V318.Concrete.Runtime.FillChain</a> p.fvarId info tail
-      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.initial</a> info.ssize)
-      decl.value) :
-  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</a> decl tail
-    (Lean.Compiler.LCNF.Code.let d
-      (Lean.Compiler.LCNF.Code.jmp decl.fvarId #[Lean.Compiler.LCNF.Arg.fvar d.fvarId]))</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Contract/Route/JoinFill.lean#L117-L173">Source ↗</a></h2><div class="lean-doc"><p>The simulation crosses the jump with a partial readback of the new object.
+    <a href="../../../../api/CertiLean/Contract/Route/Unpacked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPath">CertiLean.CompCert.V318.Concrete.Runtime.FillPath</a> loads p.fvarId info tail m
+      decl.value boxes) :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</a> decl tail loads boxes
+    (Lean.Compiler.LCNF.Code.let d code)</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L143-L157">Source ↗</a></h2><div class="lean-doc"><p>Carry the pending readback through a prefix of stores without closing the mask.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.fillPrefixWith {moduleName : Lean.Name}
+  {declarationNames : Array Lean.Name} {output : String}
+  {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
+  {runtimeBoundary : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.RuntimeBoundary">CertiLean.EmitC.Resolve.RuntimeBoundary</a>}
+  {runtimeHeader : <a href="../../../../api/CertiLean/Program/Assemble.html#d-CertiLean.EmitC.Program.HeaderBoundary">CertiLean.EmitC.Program.HeaderBoundary</a>}
+  {<a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a> : <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Ident">CertiLean.CompCert.V318.Clight.Ident</a>}
+  {certified :
+    <a href="../../../../api/CertiLean/Program/Certificate.html#d-CertiLean.EmitC.Program.Certificate">CertiLean.EmitC.Program.Certificate</a> moduleName declarationNames output resolved
+      runtimeBoundary <a href="../../../../api/CertiLean/Runtime/Lowering/LP64.html#d-CertiLean.EmitC.LP64ClightContext.context">CertiLean.EmitC.LP64ClightContext.context</a> runtimeHeader <a href="../../../../api/CertiLeanExamples/ExitSeven/Source.html#d-main">main</a>}
+  {program : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.CheckedProgram">CertiLean.CompCert.V318.Concrete.CheckedProgram</a>}
+  {runtime : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Interface">CertiLean.CompCert.V318.Concrete.Runtime.Interface</a>}
+  {primitives : <a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.Primitives">CertiLean.Runtime.Primitives</a>}
+  {projectionIds : <a href="../../../../api/CertiLean/Runtime/Header/Inline/DecDefinitions.html#d-CertiLean.EmitC.ProjectionHeaderClight.Identifiers">CertiLean.EmitC.ProjectionHeaderClight.Identifiers</a>}
+  {functionDeclaration : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure}
+  {directContext : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {lowered : <a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.LoweredFunction">CertiLean.EmitC.ToClight.LoweredFunction</a>}
+  {functionContinuation executionContinuation :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.Continuation">CertiLean.CompCert.V318.ClightSemantics.Continuation</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {targetLocals :
+    <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Model.html#d-CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment">CertiLean.CompCert.V318.ClightSemantics.LocalEnvironment</a>
+      (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime)}
+  {rootAllocation : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>}
+  {reserved : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop}
+  {rootMemory : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>} {returnType : Lean.Expr}
+  {sourceJoins : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.JoinEnv">CertiLean.JoinEnv</a>}
+  {sourceResult : <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives)}
+  {resultRelation :
+    <a href="../../../../api/CertiLean/Impure/Semantics.html#d-CertiLean.ExecResult">CertiLean.ExecResult</a> (<a href="../../../../api/CertiLean/Runtime/Model.html#d-CertiLean.Runtime.model">CertiLean.Runtime.model</a> primitives) →
+      <a href="../../../../api/CertiLean/CompCert/V318/Semantics/Eval.html#d-CertiLean.CompCert.V318.ClightSemantics.State">CertiLean.CompCert.V318.ClightSemantics.State</a>
+          (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
+        Prop}
+  {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {fieldReads : <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteGuard.html#d-CertiLean.Runtime.DeleteReads">CertiLean.Runtime.DeleteReads</a>}
+  {codes : Lean.Name → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
+  {good :
+    <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
+      <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop}
+  {x : Lean.FVarId} {info : Lean.Compiler.LCNF.CtorInfo}
+  {m after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {code tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (environment :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Let/Edge.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment">CertiLean.CompCert.V318.Concrete.Runtime.ErasedLetProgramEnvironment</a> certified program
+      runtime functionDeclaration directContext lowered.function)
+  (includes :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Layers/ScalarSet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.Includes</a> runtime
+      program)
+  (setters : <a href="../../../../api/CertiLean/Simulation/Concrete/Data/ScalarSetInternal.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters</a> program runtimeHeader)
+  (little : primitives.byteOrder = <a href="../../../../api/CertiLean/Runtime/Scalar.html#d-CertiLean.Runtime.ByteOrder.little">CertiLean.Runtime.ByteOrder.little</a>)
+  (stores : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail m code)
+  (child :
+    <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+      (Option.some
+        { reserved := reserved, rootMemory := rootMemory, returnType := returnType })
+      (Option.some fun s =&gt; <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteGuard.html#d-CertiLean.Runtime.InPlaceAtWith">CertiLean.Runtime.InPlaceAtWith</a> fieldReads sourceJoins s tail)
+      program runtime primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+      resultRelation tail clightTail root
+      [<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+          (<a href="../../../../api/CertiLean/Contract/Route/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Filling">CertiLean.CompCert.V318.Concrete.Runtime.Filling</a> projectionIds codes good x
+            info after)]) :
+  <a href="../../../../api/CertiLean/Simulation/Concrete/Recursive.html#d-CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith">CertiLean.CompCert.V318.Concrete.Runtime.LocatedRecursiveWith</a>
+    (Option.some
+      { reserved := reserved, rootMemory := rootMemory, returnType := returnType })
+    (Option.some fun s =&gt; <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteGuard.html#d-CertiLean.Runtime.InPlaceAtWith">CertiLean.Runtime.InPlaceAtWith</a> fieldReads sourceJoins s code)
+    program runtime primitives projectionIds directContext lowered functionContinuation
+    executionContinuation targetLocals rootAllocation sourceJoins sourceResult
+    resultRelation code clightTail root
+    [<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0
+        (<a href="../../../../api/CertiLean/Contract/Route/Steps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.Filling">CertiLean.CompCert.V318.Concrete.Runtime.Filling</a> projectionIds codes good x info
+          m)]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith"><code>CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean#L159-L220">Source ↗</a></h2><div class="lean-doc"><p>The simulation crosses the jump with a partial readback of the new object.
 It resumes with the ordinary heap relation once the join has filled every word.</p></div><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.RouteStep.joinFillWith {moduleName : Lean.Name}
   {declarationNames : Array Lean.Name} {output : String}
   {resolved : <a href="../../../../api/CertiLean/EmitC/Resolve.html#d-CertiLean.EmitC.Resolve.FunctionSection">CertiLean.EmitC.Resolve.FunctionSection</a>}
@@ -85,7 +198,8 @@ It resumes with the ordinary heap relation once the join has filled every word.<
           (<a href="../../../../api/CertiLean/CompCert/V318/Concrete/Model.html#d-CertiLean.CompCert.V318.Concrete.clightModel">CertiLean.CompCert.V318.Concrete.clightModel</a> program runtime) →
         Prop}
   {clightTail : List <a href="../../../../api/CertiLean/CompCert/V318/Clight.html#d-CertiLean.CompCert.V318.Clight.Statement">CertiLean.CompCert.V318.Clight.Statement</a>}
-  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>} {fieldReads scalars : Bool}
+  {root : Option <a href="../../../../api/CertiLean/Simulation/Lexical/Spine.html#d-CertiLean.EmitC.Simulation.LexicalRoot">CertiLean.EmitC.Simulation.LexicalRoot</a>}
+  {fieldReads : <a href="../../../../api/CertiLean/Simulation/Concrete/Heap/DeleteGuard.html#d-CertiLean.Runtime.DeleteReads">CertiLean.Runtime.DeleteReads</a>} {scalars : Bool}
   {codes : Lean.Name → <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Value">CertiLean.CompCert.V318.Concrete.Value</a>}
   {good :
     <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
@@ -115,8 +229,22 @@ It resumes with the ordinary heap relation once the join has filled every word.<
   (keeps :
     <a href="../../../../api/CertiLean/Contract/Route/Keeps.html#d-CertiLean.CompCert.V318.Concrete.Runtime.KeepsRouteStep">CertiLean.CompCert.V318.Concrete.Runtime.KeepsRouteStep</a> scalars projectionIds codes
       good)
-  (place : primitives.KeepsInPlace) (found : sourceJoins decl.fvarId = Option.some decl)
-  (fill : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</a> decl tail code)
+  (place : primitives.KeepsInPlace) {loads boxes : Bool}
+  (support :
+    loads = Bool.true →
+      <a href="../../../../api/CertiLean/Contract/Route/Unpacked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillSupport">CertiLean.CompCert.V318.Concrete.Runtime.FillSupport</a> program runtime projectionIds
+        runtimeHeader primitives)
+  (helpers :
+    <a href="../../../../api/CertiLean/Contract/Route/Unpacked.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BoxSupport">CertiLean.CompCert.V318.Concrete.Runtime.BoxSupport</a> program runtime scalars boxes)
+  (scalarHeap :
+    boxes = Bool.true →
+      scalars = Bool.true →
+        ∀ ⦃a : <a href="../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a>⦄
+          ⦃s : <a href="../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a>⦄
+          ⦃mem : <a href="../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a>⦄,
+          good a s mem → <a href="../../../../api/CertiLean/Simulation/Concrete/Data/ScalarProjLet.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady">CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady</a> a s mem)
+  (found : sourceJoins decl.fvarId = Option.some decl)
+  (fill : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.JoinFill">CertiLean.CompCert.V318.Concrete.Runtime.JoinFill</a> decl tail loads boxes code)
   (child :
     ∀
       ⦃k :
@@ -141,11 +269,93 @@ It resumes with the ordinary heap relation once the join has filled every word.<
     program runtime primitives projectionIds directContext lowered functionContinuation
     executionContinuation targetLocals rootAllocation sourceJoins sourceResult
     resultRelation code clightTail root
-    [<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good]</code></pre></article></div>
+    [<a href="../../../../api/CertiLean/Contract/Counted/Run.html#d-CertiLean.CompCert.V318.Concrete.Runtime.WithCounts">CertiLean.CompCert.V318.Concrete.Runtime.WithCounts</a> 0 good]</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.done" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.done"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.done</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.done {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {motive :
+    (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1 →
+          Prop} :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.scalar {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {motive :
+    (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1 →
+          Prop}
+  {m : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {w k : Nat}
+  {y : Lean.FVarId} {ty : Lean.Expr} (fit : 8 * w + k &lt; UInt32.size)
+  (aligned :
+    Int.ofNat (8 + 8 * w + k) %
+        <a href="../../../../api/CertiLean/Simulation/Concrete/Data/ScalarStore.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.storeAlignment">CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetRuntimeLayer.storeAlignment</a> ty =
+      0)
+  (rest :
+    <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail
+      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar</a> k ty info m) next) :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> rest →
+    ∀
+      (rest_ih :
+        motive (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.scalar</a> k ty info m)
+          next rest),
+      <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> ⋯</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.usize" class="decl" data-kind="constructor"><h2><span>constructor</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.usize"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.usize</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below.usize {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {motive :
+    (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1 →
+          Prop}
+  {m : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {next : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure} {i : Nat}
+  {y : Lean.FVarId} (fit : i &lt; UInt32.size)
+  (rest :
+    <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail
+      (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize</a> i info m) next) :
+  <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> rest →
+    ∀
+      (rest_ih :
+        motive (<a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask.usize</a> i info m) next
+          rest),
+      <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> ⋯</code></pre></article><details class="api-generated"><summary>Generated declarations <code>2</code></summary><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below" class="decl" data-kind="inductive"><h2><span>inductive</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {motive :
+    (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1 →
+          Prop}
+  {a✝ : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a✝ a✝¹) :
+  Prop</code></pre></article><article id="d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.brecOn" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.brecOn"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.brecOn</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Contract/Route/JoinFill.lean">File ↗</a></h2><pre class="type"><code>CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.brecOn {x : Lean.FVarId}
+  {info : Lean.Compiler.LCNF.CtorInfo}
+  {after : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {tail : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  {motive :
+    (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>) →
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure) →
+        <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1 →
+          Prop}
+  {a✝ : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>}
+  {a✝¹ : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure}
+  (t : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a✝ a✝¹)
+  (F_1 :
+    ∀ (a : <a href="../../../../api/CertiLean/Contract/Route/Filled.html#d-CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask">CertiLean.CompCert.V318.Concrete.Runtime.ScalarMask</a>)
+      (a_1 : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure)
+      (t : <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix</a> x info after tail a a_1),
+      <a href="../../../../api/CertiLean/Contract/Route/JoinFill.html#d-CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below">CertiLean.CompCert.V318.Concrete.Runtime.FillPrefix.below</a> t → motive a a_1 t) :
+  motive a✝ a✝¹ t</code></pre></article></details></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

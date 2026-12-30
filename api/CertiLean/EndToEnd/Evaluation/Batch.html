@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CertiLean.EndToEnd.Evaluation.Batch · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="CertiLean.EndToEnd.Evaluation.Batch · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../../assets/reference.css">
+<script defer src="../../../../assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="../../../../assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="../../../../index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="../../../../index.html">Overview</a><a href="../../../../start.html">Get started</a><a href="../../../../how.html">How it works</a><a href="../../../../progress.html">Coverage</a><a href="../../../../assembly.html">Assembly</a><a href="../../../../compare.html">Comparison</a><a href="../../../../roadmap.html">Roadmap</a><a href="../../../../api.html" class="here" aria-current="page">API</a></nav><a class="open-search" href="../../../../search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<div class="api-module">
+<p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">Source ↗</a></p>
+<h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.Batch</code></h1>
+<div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.Batch</code><button hidden type="button">Copy import</button></div>
+<div class="lean-doc"><h3>Checking the emitted functions in parts</h3><p>Lowering a function can allocate string globals. A later part must start
+with the table produced by the preceding part, even across declarations
+which emit no definition. Both equations are checked on the original input.
+For an individual large declaration, we can instead check emission and
+lowering independently. The surface definition connects the two proofs.</p></div><div class="api-edges"><details><summary>Imports <code>3</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html"><code>CertiLean.EndToEnd.Evaluation.KernelForm</code></a></li><li><a href="../../../../api/CertiLean/ToClight/KernelForm.html"><code>CertiLean.ToClight.KernelForm</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/Tactic/Certify/Verdict/Phases.html"><code>CertiLean.Tactic.Certify.Verdict.Phases</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.stringsAfter">EndToEnd.stringsAfter</a></li><li><a href="#d-CertiLean.EndToEnd.evaluateFunctions_append">EndToEnd.evaluateFunctions_append</a></li><li><a href="#d-CertiLean.EndToEnd.declarationCut">EndToEnd.declarationCut</a></li><li><a href="#d-CertiLean.EndToEnd.evaluateFunctionsInKernel_split">EndToEnd.evaluateFunctionsInKernel_split</a></li><li><a href="#d-CertiLean.EndToEnd.Emission">EndToEnd.Emission</a></li><li><a href="#d-CertiLean.EndToEnd.emissions">EndToEnd.emissions</a></li><li><a href="#d-CertiLean.EndToEnd.lowerEmissions">EndToEnd.lowerEmissions</a></li><li><a href="#d-CertiLean.EndToEnd.lowerEmissionsInKernel">EndToEnd.lowerEmissionsInKernel</a></li><li><a href="#d-CertiLean.EndToEnd.lowerEmissionsInKernel_eq">EndToEnd.lowerEmissionsInKernel_eq</a></li><li><a href="#d-CertiLean.EndToEnd.evaluateFunctions_of_emissions">EndToEnd.evaluateFunctions_of_emissions</a></li><li><a href="#d-CertiLean.EndToEnd.evaluateFunctionsInKernel_of_pair">EndToEnd.evaluateFunctionsInKernel_of_pair</a></li></ul></details></div>
+<article id="d-CertiLean.EndToEnd.stringsAfter" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.stringsAfter"><code>CertiLean.EndToEnd.stringsAfter</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L23-L26">Source ↗</a></h2><div class="lean-doc"><p>The string table left by the last lowered function, or the incoming table.</p></div><pre class="type"><code>CertiLean.EndToEnd.stringsAfter (initial : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>) : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a></code></pre></article><article id="d-CertiLean.EndToEnd.evaluateFunctions_append" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateFunctions_append"><code>CertiLean.EndToEnd.evaluateFunctions_append</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L28-L61">Source ↗</a></h2><div class="lean-doc"><p>Compose successful runs of <code>evaluateFunctions</code>, threading precisely
+the string table reached by the first run.</p></div><pre class="type"><code>CertiLean.EndToEnd.evaluateFunctions_append {ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {xs ys : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {initial : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>}
+  {prefixFns suffixFns : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>}
+  (left : <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluateFunctions">CertiLean.EndToEnd.evaluateFunctions</a> ctx base xs initial = Except.ok prefixFns)
+  (right :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluateFunctions">CertiLean.EndToEnd.evaluateFunctions</a> ctx base ys
+        (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.stringsAfter">CertiLean.EndToEnd.stringsAfter</a> initial prefixFns) =
+      Except.ok suffixFns) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluateFunctions">CertiLean.EndToEnd.evaluateFunctions</a> ctx base (xs ++ ys) initial =
+    Except.ok (prefixFns ++ suffixFns)</code></pre></article><article id="d-CertiLean.EndToEnd.declarationCut" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.declarationCut"><code>CertiLean.EndToEnd.declarationCut</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L64-L70">Source ↗</a></h2><div class="lean-doc"><p>Locate the first declaration of the right part. A declaration can
+be skipped, so this index need not be the number of lowered functions.
+A poor choice of index cannot invalidate the theorem below.</p></div><pre class="type"><code>CertiLean.EndToEnd.declarationCut
+  (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>) (n : Nat) : Nat</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateFunctionsInKernel_split" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateFunctionsInKernel_split"><code>CertiLean.EndToEnd.evaluateFunctionsInKernel_split</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L72-L84">Source ↗</a></h2><div class="lean-doc"><p>The kernel may check two smaller equations in place of one. Their
+declarations and expected results concatenate to the complete original
+lists. No assumption about the correspondence at the cut is needed.</p></div><pre class="type"><code>CertiLean.EndToEnd.evaluateFunctionsInKernel_split
+  (ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) (base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (initial : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>) (n : Nat)
+  (left :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html#d-CertiLean.EndToEnd.evaluateFunctionsInKernel">CertiLean.EndToEnd.evaluateFunctionsInKernel</a> ctx base
+        (List.take (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.declarationCut">CertiLean.EndToEnd.declarationCut</a> ds fs n) ds) initial =
+      Except.ok (List.take n fs))
+  (right :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html#d-CertiLean.EndToEnd.evaluateFunctionsInKernel">CertiLean.EndToEnd.evaluateFunctionsInKernel</a> ctx base
+        (List.drop (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.declarationCut">CertiLean.EndToEnd.declarationCut</a> ds fs n) ds)
+        (<a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.stringsAfter">CertiLean.EndToEnd.stringsAfter</a> initial (List.take n fs)) =
+      Except.ok (List.drop n fs)) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html#d-CertiLean.EndToEnd.evaluateFunctionsInKernel">CertiLean.EndToEnd.evaluateFunctionsInKernel</a> ctx base ds initial = Except.ok fs</code></pre></article><article id="d-CertiLean.EndToEnd.Emission" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.Emission"><code>CertiLean.EndToEnd.Emission</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L86-L87">Source ↗</a></h2><div class="lean-doc"><p>The boundary between emitting one definition and lowering it to Clight.</p></div><pre class="type"><code>CertiLean.EndToEnd.Emission : Type</code></pre></article><article id="d-CertiLean.EndToEnd.emissions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions"><code>CertiLean.EndToEnd.emissions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L89-L96">Source ↗</a></h2><div class="lean-doc"><p>Keep all emitted definitions in order, with their original declarations.
+A skipped declaration contributes no definition. Errors reject the check.</p></div><pre class="type"><code>CertiLean.EndToEnd.emissions (base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>) :
+  List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+    Option (List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissions" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissions"><code>CertiLean.EndToEnd.lowerEmissions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L98-L105">Source ↗</a></h2><div class="lean-doc"><p>Check the lowered body and the string tables in the result.</p></div><pre class="type"><code>CertiLean.EndToEnd.lowerEmissions (ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) :
+  List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a> →
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a> →
+      Option (List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissionsInKernel" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissionsInKernel"><code>CertiLean.EndToEnd.lowerEmissionsInKernel</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L107-L111">Source ↗</a></h2><div class="lean-doc"><p>Use the structurally recursive lowering functions in the kernel.</p></div><pre class="type"><code>CertiLean.EndToEnd.lowerEmissionsInKernel (ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) :
+  List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a> →
+    <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a> →
+      Option (List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>)</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissionsInKernel_eq" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissionsInKernel_eq"><code>CertiLean.EndToEnd.lowerEmissionsInKernel_eq</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L107-L111">Source ↗</a></h2><div class="lean-doc"><p>The form of <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions"><code>CertiLean.EndToEnd.lowerEmissions</code></a> for the kernel is <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions"><code>CertiLean.EndToEnd.lowerEmissions</code></a>.</p></div><pre class="type"><code>CertiLean.EndToEnd.lowerEmissionsInKernel_eq :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissionsInKernel">CertiLean.EndToEnd.lowerEmissionsInKernel</a> = <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions">CertiLean.EndToEnd.lowerEmissions</a></code></pre></article><article id="d-CertiLean.EndToEnd.evaluateFunctions_of_emissions" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateFunctions_of_emissions"><code>CertiLean.EndToEnd.evaluateFunctions_of_emissions</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L113-L145">Source ↗</a></h2><div class="lean-doc"><p>Compose the two checks even across skipped declarations.</p></div><pre class="type"><code>CertiLean.EndToEnd.evaluateFunctions_of_emissions {ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>}
+  {base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>}
+  {ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)}
+  {initial : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>}
+  {fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>}
+  {pieces : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>}
+  (emit : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.emissions">CertiLean.EndToEnd.emissions</a> base ds = Option.some pieces)
+  (lower : <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions">CertiLean.EndToEnd.lowerEmissions</a> ctx pieces initial = Option.some fs) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.evaluateFunctions">CertiLean.EndToEnd.evaluateFunctions</a> ctx base ds initial = Except.ok fs</code></pre></article><article id="d-CertiLean.EndToEnd.evaluateFunctionsInKernel_of_pair" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.evaluateFunctionsInKernel_of_pair"><code>CertiLean.EndToEnd.evaluateFunctionsInKernel_of_pair</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean#L147-L156">Source ↗</a></h2><div class="lean-doc"><p>Every intermediate pair is read from the proposed output and checked
+against the actual input. The proof concludes the ordinary stage equation.</p></div><pre class="type"><code>CertiLean.EndToEnd.evaluateFunctionsInKernel_of_pair
+  (ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>) (base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (initial : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (fs : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation.html#d-CertiLean.EndToEnd.FunctionEvaluation">CertiLean.EndToEnd.FunctionEvaluation</a>)
+  (emit :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.emissions">CertiLean.EndToEnd.emissions</a> base ds =
+      Option.some (List.map (fun f =&gt; (f.declaration, f.definition)) fs))
+  (lower :
+    <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissionsInKernel">CertiLean.EndToEnd.lowerEmissionsInKernel</a> ctx
+        (List.map (fun f =&gt; (f.declaration, f.definition)) fs) initial =
+      Option.some fs) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/KernelForm.html#d-CertiLean.EndToEnd.evaluateFunctionsInKernel">CertiLean.EndToEnd.evaluateFunctionsInKernel</a> ctx base ds initial = Except.ok fs</code></pre></article><details class="api-generated"><summary>Generated declarations <code>8</code></summary><article id="d-CertiLean.EndToEnd.emissions.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions.eq_def"><code>CertiLean.EndToEnd.emissions.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.emissions.eq_def (base : <a href="../../../../api/CertiLean/EmitC/Direct/Basic.html#d-CertiLean.EmitC.Direct.Context">CertiLean.EmitC.Direct.Context</a>)
+  (x✝ : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.emissions">CertiLean.EndToEnd.emissions</a> base x✝ =
+    match x✝ with
+    | [] =&gt; Option.some []
+    | d :: ds =&gt; do
+      let __do_lift ← (<a href="../../../../api/CertiLean/EmitC/Direct.html#d-CertiLean.EmitC.Direct.emitFunctionDefinition">CertiLean.EmitC.Direct.emitFunctionDefinition</a> base d).toOption
+      match __do_lift with
+        | Option.none =&gt; <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.emissions">CertiLean.EndToEnd.emissions</a> base ds
+        | Option.some f =&gt; do
+          let __do_lift ← <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.emissions">CertiLean.EndToEnd.emissions</a> base ds
+          Pure.pure ((d, f) :: __do_lift)</code></pre></article><article id="d-CertiLean.EndToEnd.emissions.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions.match_1.congr_eq_1"><code>CertiLean.EndToEnd.emissions.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.emissions.match_1.congr_eq_1.{u_1}
+  (motive : Option <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a> → Sort u_1)
+  (__do_lift✝ : Option <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>)
+  (h_1 : Unit → motive Option.none)
+  (h_2 : (f : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>) → motive (Option.some f))
+  (heq_1 : __do_lift✝ = Option.none) :
+  (match __do_lift✝ with
+    | Option.none =&gt; h_1 ()
+    | Option.some f =&gt; h_2 f) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.EndToEnd.emissions.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions.match_1.congr_eq_2"><code>CertiLean.EndToEnd.emissions.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.emissions.match_1.congr_eq_2.{u_1}
+  (motive : Option <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a> → Sort u_1)
+  (__do_lift✝ : Option <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>)
+  (h_1 : Unit → motive Option.none)
+  (h_2 : (f : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>) → motive (Option.some f))
+  (f : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>) (heq_1 : __do_lift✝ = Option.some f) :
+  (match __do_lift✝ with
+    | Option.none =&gt; h_1 ()
+    | Option.some f =&gt; h_2 f) ≍
+    h_2 f</code></pre></article><article id="d-CertiLean.EndToEnd.emissions.match_3.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions.match_3.congr_eq_1"><code>CertiLean.EndToEnd.emissions.match_3.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.emissions.match_3.congr_eq_1.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+      (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) →
+        motive (d :: ds))
+  (heq_1 : x✝ = []) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | d :: ds =&gt; h_2 d ds) ≍
+    h_1 ()</code></pre></article><article id="d-CertiLean.EndToEnd.emissions.match_3.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.emissions.match_3.congr_eq_2"><code>CertiLean.EndToEnd.emissions.match_3.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.emissions.match_3.congr_eq_2.{u_1}
+  (motive : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) → Sort u_1)
+  (x✝ : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (h_1 : Unit → motive [])
+  (h_2 :
+    (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+      (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)) →
+        motive (d :: ds))
+  (d : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (ds : List (Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure))
+  (heq_1 : x✝ = d :: ds) :
+  (match x✝ with
+    | [] =&gt; h_1 ()
+    | d :: ds =&gt; h_2 d ds) ≍
+    h_2 d ds</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissions.eq_def" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissions.eq_def"><code>CertiLean.EndToEnd.lowerEmissions.eq_def</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.lowerEmissions.eq_def (ctx : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.Context">CertiLean.EmitC.ToClight.Context</a>)
+  (x✝ : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) (x✝¹ : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) :
+  <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions">CertiLean.EndToEnd.lowerEmissions</a> ctx x✝ x✝¹ =
+    match x✝, x✝¹ with
+    | [], x =&gt; Option.some []
+    | (decl, defn) :: rest, start =&gt; do
+      let lowered ←
+        Except.toOption (<a href="../../../../api/CertiLean/ToClight/FunctionBody.html#d-CertiLean.EmitC.ToClight.lowerFunction">CertiLean.EmitC.ToClight.lowerFunction</a> ctx defn start)
+      let tail ← <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.lowerEmissions">CertiLean.EndToEnd.lowerEmissions</a> ctx rest lowered.stringTable
+      Pure.pure
+          ({ declaration := decl, definition := defn, stringTable := start,
+              lowered := lowered } ::
+            tail)</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_1" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_1"><code>CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_1</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_1.{u_1}
+  (motive :
+    List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a> → <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) (x✝¹ : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (h_1 : (x : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) → motive [] x)
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+      (defn : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>) →
+        (rest : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) →
+          (start : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) →
+            motive ((decl, defn) :: rest) start)
+  (x✝² : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) (heq_1 : x✝ = []) (heq_2 : x✝¹ = x✝²) :
+  (match x✝, x✝¹ with
+    | [], x =&gt; h_1 x
+    | (decl, defn) :: rest, start =&gt; h_2 decl defn rest start) ≍
+    h_1 x✝²</code></pre></article><article id="d-CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_2" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_2"><code>CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_2</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/Batch.lean">File ↗</a></h2><pre class="type"><code>CertiLean.EndToEnd.lowerEmissions.match_1.congr_eq_2.{u_1}
+  (motive :
+    List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a> → <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a> → Sort u_1)
+  (x✝ : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) (x✝¹ : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (h_1 : (x : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) → motive [] x)
+  (h_2 :
+    (decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure) →
+      (defn : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>) →
+        (rest : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) →
+          (start : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>) →
+            motive ((decl, defn) :: rest) start)
+  (decl : Lean.Compiler.LCNF.Decl Lean.Compiler.LCNF.Purity.impure)
+  (defn : <a href="../../../../api/CertiLean/EmitC/Surface.html#d-CertiLean.EmitC.Surface.FunctionDefinition">CertiLean.EmitC.Surface.FunctionDefinition</a>)
+  (rest : List <a href="../../../../api/CertiLean/EndToEnd/Evaluation/Batch.html#d-CertiLean.EndToEnd.Emission">CertiLean.EndToEnd.Emission</a>) (start : <a href="../../../../api/CertiLean/Runtime/Lowering/Basic.html#d-CertiLean.EmitC.ToClight.StringTable">CertiLean.EmitC.ToClight.StringTable</a>)
+  (heq_1 : x✝ = (decl, defn) :: rest) (heq_2 : x✝¹ = start) :
+  (match x✝, x✝¹ with
+    | [], x =&gt; h_1 x
+    | (decl, defn) :: rest, start =&gt; h_2 decl defn rest start) ≍
+    h_2 decl defn rest start</code></pre></article></details></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>

@@ -19,12 +19,12 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../api.html">Lean API</a> / <a href="../../../../api.html#CertiLean.EndToEnd">CertiLean.EndToEnd</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/RetainedStep.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/RetainedStep.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.EndToEnd.Evaluation.RetainedStep</code></h1>
 <div class="api-import"><code>import CertiLean.EndToEnd.Evaluation.RetainedStep</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>A retained result in the arithmetic caller</h3><p>Follow the header return, the result assignment and the caller&#x27;s decrement
 in the same program, digit table, local frame and continuation.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/RetainedRelease.html"><code>CertiLean.EndToEnd.Evaluation.RetainedRelease</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>1</code></summary><ul><li><a href="../../../../api/CertiLean/EndToEnd/Evaluation/ArithmeticTransfer.html"><code>CertiLean.EndToEnd.Evaluation.ArithmeticTransfer</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EmitC.ArithmeticChain.retainedStep">EmitC.ArithmeticChain.retainedStep</a></li></ul></details></div>
-<article id="d-CertiLean.EmitC.ArithmeticChain.retainedStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ArithmeticChain.retainedStep"><code>CertiLean.EmitC.ArithmeticChain.retainedStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/EndToEnd/Evaluation/RetainedStep.lean#L31-L142">Source ↗</a></h2><div class="lean-doc"><p>The pointer is assigned to the second destination. Decrementing its
+<article id="d-CertiLean.EmitC.ArithmeticChain.retainedStep" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EmitC.ArithmeticChain.retainedStep"><code>CertiLean.EmitC.ArithmeticChain.retainedStep</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/EndToEnd/Evaluation/RetainedStep.lean#L31-L142">Source ↗</a></h2><div class="lean-doc"><p>The pointer is assigned to the second destination. Decrementing its
 copy in the first local restores the original count and leaves a saved
 result ready for one more arithmetic operation.</p></div><pre class="type"><code>CertiLean.EmitC.ArithmeticChain.retainedStep {A : Type}
   {e : <a href="../../../../api/CertiLean/Contract/Rows/Inline/Numbers.html#d-CertiLean.Tactic.Header.Inline.Numbers.Codec">CertiLean.Tactic.Header.Inline.Numbers.Codec</a> A}
@@ -125,8 +125,8 @@ result ready for one more arithmetic operation.</p></div><pre class="type"><code
               final)</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

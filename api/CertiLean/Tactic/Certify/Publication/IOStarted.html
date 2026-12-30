@@ -19,13 +19,13 @@
 <main id="site-main" class="wide">
 <div class="api-module">
 <p class="crumbs"><a href="../../../../../api.html">Lean API</a> / <a href="../../../../../api.html#CertiLean.Tactic">CertiLean.Tactic</a>
-<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Publication/IOStarted.lean">Source ↗</a></p>
+<a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Publication/IOStarted.lean">Source ↗</a></p>
 <h1 class="page-title"><code>CertiLean.Tactic.Certify.Publication.IOStarted</code></h1>
 <div class="api-import"><code>import CertiLean.Tactic.Certify.Publication.IOStarted</code><button hidden type="button">Copy import</button></div>
 <div class="lean-doc"><h3>Calling the supplier from the initial memory</h3><p>The initializers and the registered function are executed at consecutive
 memories. The function takes no Clight arguments. Its complete return
 postcondition applies to the same memory and world as the Clight trace.</p></div><div class="api-edges"><details><summary>Imports <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean/Tactic/Certify/Publication/IOStartup.html"><code>CertiLean.Tactic.Certify.Publication.IOStartup</code></a></li><li><code>Init</code></li></ul></details><details><summary>Imported by <code>2</code></summary><ul><li><a href="../../../../../api/CertiLean.html"><code>CertiLean</code></a></li><li><a href="../../../../../api/CertiLean/Tactic/Certify/Publication/Supplier.html"><code>CertiLean.Tactic.Certify.Publication.Supplier</code></a></li></ul></details><details class="api-toc"><summary>On this page</summary><ul><li><a href="#d-CertiLean.EndToEnd.IOPublication.Started">EndToEnd.IOPublication.Started</a></li><li><a href="#d-CertiLean.EndToEnd.IOPublication.Startup.call">EndToEnd.IOPublication.Startup.call</a></li></ul></details></div>
-<article id="d-CertiLean.EndToEnd.IOPublication.Started" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.IOPublication.Started"><code>CertiLean.EndToEnd.IOPublication.Started</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Publication/IOStarted.lean#L25-L53">Source ↗</a></h2><div class="lean-doc"><p>Concrete calls of the supplying file and their result. The postcondition
+<article id="d-CertiLean.EndToEnd.IOPublication.Started" class="decl" data-kind="def"><h2><span>def</span><a class="decl-name" href="#d-CertiLean.EndToEnd.IOPublication.Started"><code>CertiLean.EndToEnd.IOPublication.Started</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Publication/IOStarted.lean#L25-L53">Source ↗</a></h2><div class="lean-doc"><p>Concrete calls of the supplying file and their result. The postcondition
 can observe the returned memory, including any subsequent publication.</p></div><pre class="type"><code>CertiLean.EndToEnd.IOPublication.Started (input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>)
   (key : Lean.Name × String)
   (base :
@@ -42,7 +42,7 @@ can observe the returned memory, including any subsequent publication.</p></div>
     (<a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Block">CertiLean.CompCert.V318.Concrete.Block</a> → Prop) →
       <a href="../../../../../api/CertiLean/Runtime/Concrete/Value.html#d-CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation">CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation</a> →
         <a href="../../../../../api/CertiLean/Runtime/Object.html#d-CertiLean.Runtime.State">CertiLean.Runtime.State</a> → <a href="../../../../../api/CertiLean/CompCert/V318/Concrete/Memory/Basic.html#d-CertiLean.CompCert.V318.Concrete.Memory.State">CertiLean.CompCert.V318.Concrete.Memory.State</a> → Prop) :
-  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.IOPublication.Startup.call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.IOPublication.Startup.call"><code>CertiLean.EndToEnd.IOPublication.Startup.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/CertiLean/Tactic/Certify/Publication/IOStarted.lean#L55-L89">Source ↗</a></h2><div class="lean-doc"><p>Compose a call on typed warm tables with their actual establishment.
+  Prop</code></pre></article><article id="d-CertiLean.EndToEnd.IOPublication.Startup.call" class="decl" data-kind="theorem"><h2><span>theorem</span><a class="decl-name" href="#d-CertiLean.EndToEnd.IOPublication.Startup.call"><code>CertiLean.EndToEnd.IOPublication.Startup.call</code></a><a class="api-src" href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/CertiLean/Tactic/Certify/Publication/IOStarted.lean#L55-L89">Source ↗</a></h2><div class="lean-doc"><p>Compose a call on typed warm tables with their actual establishment.
 This removes all caller memory, argument and slot premises.</p></div><pre class="type"><code>CertiLean.EndToEnd.IOPublication.Startup.call {input : <a href="../../../../../api/CertiLean/EndToEnd/Closing.html#d-CertiLean.EndToEnd.Closing.Input">CertiLean.EndToEnd.Closing.Input</a>}
   {key : Lean.Name × String} {more : <a href="../../../../../api/CertiLean/Tactic/Certify/Route/Tie.html#d-CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig">CertiLean.CompCert.V318.Concrete.Runtime.RouteConfig</a>}
   {base :
@@ -110,8 +110,8 @@ This removes all caller memory, argument and slot premises.</p></div><pre class=
     value s t result post</code></pre></article></div>
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/3e6046f49eac29e41cb8602f2028f170e20508c8"><code>3e6046f49eac</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/3e6046f49eac29e41cb8602f2028f170e20508c8/NOTICE">NOTICE</a></span></div></footer>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

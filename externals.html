@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>External calls awaiting proofs · CertiLean</title>
+<meta name="description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:title" content="External calls awaiting proofs · CertiLean">
+<meta property="og:description" content="Check the C that Lean emits for your functions, use the resulting theorems in Lean, and try kernel-checked proofs for goals that use native_decide.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/reference.css">
+<script defer src="assets/search.js" integrity="sha384-y/utMv1gUolnODrGlWtvYOLG/ooF9NVvf/dsjgLUGYXYtN4vtgWobnZWRX3aWukh"></script>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="site"><div class="bar"><a class="brand" href="index.html"><svg class="mark" viewBox="14.5 25.8 71.0 48.5" aria-hidden="true"><path d="M32.86 72.73L36.30 72.73L36.30 69.82L33.71 69.82C28.59 69.82 27.47 68.61 27.47 65.27C27.47 62.16 27.79 59.46 27.79 55.97C27.79 52.43 26.52 50.73 22.82 50.11L22.82 49.89C26.52 49.26 27.79 47.56 27.79 44.03C27.79 40.80 27.47 37.69 27.47 34.72C27.47 31.39 28.59 30.18 33.71 30.18L36.30 30.18L36.30 27.27L32.86 27.27C26.21 27.27 23.09 28.91 23.09 34.46C23.09 38.11 23.56 41.01 23.56 44.34C23.56 46.35 22.14 48.36 16.00 48.41L16.00 51.59C22.14 51.64 23.56 53.64 23.56 55.66C23.56 59.19 23.09 61.74 23.09 65.53C23.09 71.08 26.21 72.73 32.86 72.73Z" fill="#2f6f5e"/><path d="M47.00 46.79L45.79 43.51Q45.25 42.02 44.52 41.48Q43.79 40.93 41.96 40.93L39.77 40.93L39.77 36.35L43.81 36.35Q47.35 36.35 49.27 37.85Q51.19 39.35 52.51 42.89L61.43 66.65L54.46 66.65L50.12 55.20L45.54 66.65L38.57 66.65L47.00 46.79Z" fill="#1d2730"/><path d="M63.70 72.73L67.14 72.73C73.85 72.73 76.91 71.08 76.91 65.53C76.91 61.74 76.44 59.19 76.44 55.66C76.44 53.64 77.86 51.64 84.00 51.59L84.00 48.41C77.86 48.36 76.44 46.35 76.44 44.34C76.44 41.01 76.91 38.11 76.91 34.46C76.91 28.91 73.85 27.27 67.14 27.27L63.70 27.27L63.70 30.18L66.29 30.18C71.41 30.18 72.58 31.39 72.58 34.72C72.58 37.69 72.26 40.80 72.26 44.03C72.26 47.56 73.48 49.26 77.18 49.89L77.18 50.11C73.48 50.73 72.26 52.43 72.26 55.97C72.26 59.46 72.58 62.16 72.58 65.27C72.58 68.61 71.41 69.82 66.29 69.82L63.70 69.82L63.70 72.73Z" fill="#2f6f5e"/></svg>CertiLean</a><nav class="top"><a href="index.html">Overview</a><a href="start.html">Get started</a><a href="how.html">How it works</a><a href="progress.html" class="here" aria-current="page">Coverage</a><a href="assembly.html">Assembly</a><a href="compare.html">Comparison</a><a href="roadmap.html">Roadmap</a><a href="api.html">API</a></nav><a class="open-search" href="search.html" aria-label="Search CertiLean"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg> Search <kbd>/</kbd></a></div></header>
+<main id="site-main" class="wide">
+<p class="crumb"><a href="progress.html#targets">Coverage</a></p>
+<h1 class="page-title">External calls awaiting proofs</h1>
+<p><data value="536" data-k="unprovedexterns">536</data> declarations call an external symbol for which CertiLean has no certificate. Lean emits a call instead of a function body. A caller can still have a proof under a contract for the call.</p>
+<h2 id="export">Lean exports <span class="cnt"><data value="67" data-k="boundary:export">67</data></span></h2>
+<p>The C symbol names a Lean definition with matching types and ownership. Open the implementation to see its own certificate. The declaration still needs a link proof.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Declaration</th><th>C symbol</th><th>Lean implementation</th></tr></thead><tbody>
+<tr><td><a href="coverage/Lean/Elab/Tactic.html#Lean.Elab.Tactic.Try.evalSuggest"><code>Lean.Elab.Tactic.Try.evalSuggest</code></a></td><td><code>lean_eval_suggest_tactic</code></td><td><a href="coverage/Lean/Elab/Tactic.html#_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl"><code>_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.MVarId.checkedAssign"><code>Lean.MVarId.checkedAssign</code></a></td><td><code>lean_checked_assign</code></td><td><a href="coverage/Lean/Meta.html#Lean.Meta.checkedAssignImpl"><code>Lean.Meta.checkedAssignImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assert"><code>Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assert</code></a></td><td><code>lean_grind_cutsat_assert_eq</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl"><code>Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assert"><code>Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assert</code></a></td><td><code>lean_grind_cutsat_assert_le</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assertImpl"><code>Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assertImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.mkVar"><code>Lean.Meta.Grind.Arith.Cutsat.mkVar</code></a></td><td><code>lean_grind_cutsat_mk_var</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.mkVarImpl"><code>Lean.Meta.Grind.Arith.Cutsat.mkVarImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTerm"><code>Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTerm</code></a></td><td><code>lean_cutsat_propagate_nonlinear</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTermImpl"><code>Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTermImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.reactivateVar"><code>Lean.Meta.Grind.Arith.Cutsat.reactivateVar</code></a></td><td><code>lean_grind_cutsat_reactivate_var</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.Arith.Cutsat.reactivateVarImpl"><code>Lean.Meta.Grind.Arith.Cutsat.reactivateVarImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.internalize"><code>Lean.Meta.Grind.internalize</code></a></td><td><code>lean_grind_internalize</code></td><td><a href="coverage/Lean/Meta/Tactic.html#_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl"><code>_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.mkEqProof"><code>Lean.Meta.Grind.mkEqProof</code></a></td><td><code>lean_grind_mk_eq_proof</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.mkEqProofImpl"><code>Lean.Meta.Grind.mkEqProofImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.mkHEqProof"><code>Lean.Meta.Grind.mkHEqProof</code></a></td><td><code>lean_grind_mk_heq_proof</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.mkHEqProofImpl"><code>Lean.Meta.Grind.mkHEqProofImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.normalize"><code>Lean.Meta.Grind.normalize</code></a></td><td><code>lean_grind_normalize</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.normalizeImp"><code>Lean.Meta.Grind.normalizeImp</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.preprocess"><code>Lean.Meta.Grind.preprocess</code></a></td><td><code>lean_grind_preprocess</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.preprocessImpl"><code>Lean.Meta.Grind.preprocessImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Grind.processToDo"><code>Lean.Meta.Grind.processToDo</code></a></td><td><code>lean_grind_process_to_do</code></td><td><a href="coverage/Lean/Meta/Tactic.html#_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl"><code>_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.genMatchCongrEqn"><code>Lean.Meta.Match.genMatchCongrEqn</code></a></td><td><code>lean_get_congr_match_equation_for</code></td><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.genMatchCongrEqnImpl"><code>Lean.Meta.Match.genMatchCongrEqnImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.genMatchCongrEqns"><code>Lean.Meta.Match.genMatchCongrEqns</code></a></td><td><code>lean_get_congr_match_equations_for</code></td><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.genMatchCongrEqnsImpl"><code>Lean.Meta.Match.genMatchCongrEqnsImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.getEquationsFor"><code>Lean.Meta.Match.getEquationsFor</code></a></td><td><code>lean_get_match_equations_for</code></td><td><a href="coverage/Lean/Meta/Match.html#Lean.Meta.Match.getEquationsForImpl"><code>Lean.Meta.Match.getEquationsForImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Simp.dsimp"><code>Lean.Meta.Simp.dsimp</code></a></td><td><code>lean_dsimp</code></td><td><a href="coverage/Lean/Meta/Tactic.html#_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl"><code>_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Simp.simp"><code>Lean.Meta.Simp.simp</code></a></td><td><code>lean_simp</code></td><td><a href="coverage/Lean/Meta/Tactic.html#Lean.Meta.Simp.simpImpl"><code>Lean.Meta.Simp.simpImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Sym.html#Lean.Meta.Sym.DSimp.dsimp"><code>Lean.Meta.Sym.DSimp.dsimp</code></a></td><td><code>lean_sym_dsimp</code></td><td><a href="coverage/Lean/Meta/Sym.html#_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl"><code>_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Sym.html#Lean.Meta.Sym.Simp.simp"><code>Lean.Meta.Sym.Simp.simp</code></a></td><td><code>lean_sym_simp</code></td><td><a href="coverage/Lean/Meta/Sym.html#_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl"><code>_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.Meta.inferType"><code>Lean.Meta.inferType</code></a></td><td><code>lean_infer_type</code></td><td><a href="coverage/Lean/Meta.html#Lean.Meta.inferTypeImp"><code>Lean.Meta.inferTypeImp</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.Meta.isExprDefEqAux"><code>Lean.Meta.isExprDefEqAux</code></a></td><td><code>lean_is_expr_def_eq</code></td><td><a href="coverage/Lean/Meta.html#Lean.Meta.isExprDefEqAuxImpl"><code>Lean.Meta.isExprDefEqAuxImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.Meta.isLevelDefEqAux"><code>Lean.Meta.isLevelDefEqAux</code></a></td><td><code>lean_is_level_def_eq</code></td><td><a href="coverage/Lean/Meta.html#Lean.Meta.isLevelDefEqAuxImpl"><code>Lean.Meta.isLevelDefEqAuxImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.Meta.synthPending"><code>Lean.Meta.synthPending</code></a></td><td><code>lean_synth_pending</code></td><td><a href="coverage/Lean/Meta.html#_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp"><code>_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta.html#Lean.Meta.whnf"><code>Lean.Meta.whnf</code></a></td><td><code>lean_whnf</code></td><td><a href="coverage/Lean/Meta.html#Lean.Meta.whnfImp"><code>Lean.Meta.whnfImp</code></a></td></tr>
+<tr><td><a href="coverage/Lean/PrettyPrinter.html#Lean.PrettyPrinter.Formatter.interpretParserDescr&#x27;"><code>Lean.PrettyPrinter.Formatter.interpretParserDescr&#x27;</code></a></td><td><code>lean_pretty_printer_formatter_interpret_parser_descr</code></td><td><a href="coverage/Lean/Parser.html#Lean.PrettyPrinter.Formatter.interpretParserDescr"><code>Lean.PrettyPrinter.Formatter.interpretParserDescr</code></a></td></tr>
+<tr><td><a href="coverage/Lean/PrettyPrinter.html#Lean.PrettyPrinter.Formatter.mkAntiquot.formatter&#x27;"><code>Lean.PrettyPrinter.Formatter.mkAntiquot.formatter&#x27;</code></a></td><td><code>lean_mk_antiquot_formatter</code></td><td><a href="coverage/Lean/Parser.html#Lean.PrettyPrinter.Formatter.mkAntiquot.formatter"><code>Lean.PrettyPrinter.Formatter.mkAntiquot.formatter</code></a></td></tr>
+<tr><td><a href="coverage/Lean/PrettyPrinter.html#Lean.PrettyPrinter.Parenthesizer.interpretParserDescr&#x27;"><code>Lean.PrettyPrinter.Parenthesizer.interpretParserDescr&#x27;</code></a></td><td><code>lean_pretty_printer_parenthesizer_interpret_parser_descr</code></td><td><a href="coverage/Lean/Parser.html#Lean.PrettyPrinter.Parenthesizer.interpretParserDescr"><code>Lean.PrettyPrinter.Parenthesizer.interpretParserDescr</code></a></td></tr>
+<tr><td><a href="coverage/Lean/PrettyPrinter.html#Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer&#x27;"><code>Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer&#x27;</code></a></td><td><code>lean_mk_antiquot_parenthesizer</code></td><td><a href="coverage/Lean/Parser.html#Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer"><code>Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.getNumBuiltinAttributes"><code>Lean.getNumBuiltinAttributes</code></a></td><td><code>lean_get_num_attributes</code></td><td><a href="coverage/Lean/Attributes.html#Lean.getNumBuiltinAttributesImpl"><code>Lean.getNumBuiltinAttributesImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/MonadEnv.html#Lean.hasCompileError"><code>Lean.hasCompileError</code></a></td><td><code>lean_has_compile_error</code></td><td><a href="coverage/Lean/Compiler/IR.html#_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError"><code>_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.updateEnvAttributes"><code>Lean.updateEnvAttributes</code></a></td><td><code>lean_update_env_attributes</code></td><td><a href="coverage/Lean/Attributes.html#Lean.updateEnvAttributesImpl"><code>Lean.updateEnvAttributesImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.any"><code>String.Internal.any</code></a></td><td><code>lean_string_any</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.anyImpl"><code>String.Internal.anyImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.capitalize"><code>String.Internal.capitalize</code></a></td><td><code>lean_string_capitalize</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.capitalizeImpl"><code>String.Internal.capitalizeImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.contains"><code>String.Internal.contains</code></a></td><td><code>lean_string_contains</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.containsImpl"><code>String.Internal.containsImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.drop"><code>String.Internal.drop</code></a></td><td><code>lean_string_drop</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.dropImpl"><code>String.Internal.dropImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.dropRight"><code>String.Internal.dropRight</code></a></td><td><code>lean_string_dropright</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.dropRightImpl"><code>String.Internal.dropRightImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.foldl"><code>String.Internal.foldl</code></a></td><td><code>lean_string_foldl</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.foldlImpl"><code>String.Internal.foldlImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.front"><code>String.Internal.front</code></a></td><td><code>lean_string_front</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.frontImpl"><code>String.Internal.frontImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.intercalate"><code>String.Internal.intercalate</code></a></td><td><code>lean_string_intercalate</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.intercalateImpl"><code>String.Internal.intercalateImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.isEmpty"><code>String.Internal.isEmpty</code></a></td><td><code>lean_string_isempty</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.isEmptyImpl"><code>String.Internal.isEmptyImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.isPrefixOf"><code>String.Internal.isPrefixOf</code></a></td><td><code>lean_string_isprefixof</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.isPrefixOfImpl"><code>String.Internal.isPrefixOfImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.nextWhile"><code>String.Internal.nextWhile</code></a></td><td><code>lean_string_nextwhile</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.nextWhileImpl"><code>String.Internal.nextWhileImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.offsetOfPos"><code>String.Internal.offsetOfPos</code></a></td><td><code>lean_string_offsetofpos</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.offsetOfPosImpl"><code>String.Internal.offsetOfPosImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.posOf"><code>String.Internal.posOf</code></a></td><td><code>lean_string_posof</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.posOfImpl"><code>String.Internal.posOfImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.pushn"><code>String.Internal.pushn</code></a></td><td><code>lean_string_pushn</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.pushnImpl"><code>String.Internal.pushnImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.trim"><code>String.Internal.trim</code></a></td><td><code>lean_string_trim</code></td><td><a href="coverage/Init/Data/String.html#String.Internal.trimImpl"><code>String.Internal.trimImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Pos.Raw.Internal.min"><code>String.Pos.Raw.Internal.min</code></a></td><td><code>lean_string_pos_min</code></td><td><a href="coverage/Init/Data/String.html#String.Pos.Raw.Internal.minImpl"><code>String.Pos.Raw.Internal.minImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Pos.Raw.Internal.sub"><code>String.Pos.Raw.Internal.sub</code></a></td><td><code>lean_string_pos_sub</code></td><td><a href="coverage/Init/Data/String.html#String.Pos.Internal.subImpl"><code>String.Pos.Internal.subImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.all"><code>Substring.Raw.Internal.all</code></a></td><td><code>lean_substring_all</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.allImpl"><code>Substring.Raw.Internal.allImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.beq"><code>Substring.Raw.Internal.beq</code></a></td><td><code>lean_substring_beq</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.beqImpl"><code>Substring.Raw.Internal.beqImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.drop"><code>Substring.Raw.Internal.drop</code></a></td><td><code>lean_substring_drop</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.dropImpl"><code>Substring.Raw.Internal.dropImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.extract"><code>Substring.Raw.Internal.extract</code></a></td><td><code>lean_substring_extract</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.extractImpl"><code>Substring.Raw.Internal.extractImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.front"><code>Substring.Raw.Internal.front</code></a></td><td><code>lean_substring_front</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.frontImpl"><code>Substring.Raw.Internal.frontImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.get"><code>Substring.Raw.Internal.get</code></a></td><td><code>lean_substring_get</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.getImpl"><code>Substring.Raw.Internal.getImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.isEmpty"><code>Substring.Raw.Internal.isEmpty</code></a></td><td><code>lean_substring_isempty</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.isEmptyImpl"><code>Substring.Raw.Internal.isEmptyImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.prev"><code>Substring.Raw.Internal.prev</code></a></td><td><code>lean_substring_prev</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.prevImpl"><code>Substring.Raw.Internal.prevImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.takeWhile"><code>Substring.Raw.Internal.takeWhile</code></a></td><td><code>lean_substring_takewhile</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.takeWhileImpl"><code>Substring.Raw.Internal.takeWhileImpl</code></a></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.toString"><code>Substring.Raw.Internal.toString</code></a></td><td><code>lean_substring_tostring</code></td><td><a href="coverage/Init/Data/String.html#Substring.Raw.Internal.toStringImpl"><code>Substring.Raw.Internal.toStringImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lake/Load/Lean.html#_private.Lake.Load.Lean.Elab.0.Lake.addToEnv"><code>_private.Lake.Load.Lean.Elab.0.Lake.addToEnv</code></a></td><td><code>lake_environment_add</code></td><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.lakeAdd"><code>_private.Lean.Environment.0.Lean.Environment.lakeAdd</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.evalCheckMeta"><code>_private.Lean.Environment.0.Lean.Environment.evalCheckMeta</code></a></td><td><code>lean_eval_check_meta</code></td><td><a href="coverage/Lean/Compiler/IR.html#_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta"><code>_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.isReservedName"><code>_private.Lean.Environment.0.Lean.Environment.isReservedName</code></a></td><td><code>lean_is_reserved_name</code></td><td><a href="coverage/Lean/ResolveName.html#Lean.isReservedName"><code>Lean.isReservedName</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.exportIREntries"><code>_private.Lean.Environment.0.Lean.exportIREntries</code></a></td><td><code>lean_ir_export_entries</code></td><td><a href="coverage/Lean/Compiler/IR.html#_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries"><code>_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.getIRExtraConstNames"><code>_private.Lean.Environment.0.Lean.getIRExtraConstNames</code></a></td><td><code>lean_get_ir_extra_const_names</code></td><td><a href="coverage/Lean/Compiler/IR.html#_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames"><code>_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.runInitAttrs"><code>_private.Lean.Environment.0.Lean.runInitAttrs</code></a></td><td><code>lean_run_init_attrs</code></td><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs"><code>_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Sym.html#_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMain"><code>_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMain</code></a></td><td><code>lean_sym_def_eq</code></td><td><a href="coverage/Lean/Meta/Sym.html#_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl"><code>_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl</code></a></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Tactic.html#_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProof"><code>_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProof</code></a></td><td><code>lean_cutsat_eq_cnstr_to_proof</code></td><td><a href="coverage/Lean/Meta/Tactic.html#_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl"><code>_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl</code></a></td></tr>
+</tbody></table></div>
+<h2 id="forwarder">Runtime forwarders <span class="cnt"><data value="1" data-k="boundary:forwarder">1</data></span></h2>
+<p>A runtime wrapper calls the Lean definition after restoring erased arguments. Its proof would also have to cover the wrapper.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Declaration</th><th>C symbol</th><th>Lean implementation</th></tr></thead><tbody>
+<tr><td><a href="coverage/Init/Prelude.html#Array.toList"><code>Array.toList</code></a></td><td><code>lean_array_to_list</code></td><td><a href="coverage/Init/Data/Array.html#Array.toListImpl"><code>Array.toListImpl</code></a></td></tr>
+</tbody></table></div>
+<h2 id="mismatch">Incompatible declarations <span class="cnt"><data value="1" data-k="boundary:mismatch">1</data></span></h2>
+<p>The symbol has a Lean export, but the linker rejected the match. The reason for each rejection is shown below.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Declaration</th><th>C symbol</th><th>Reason</th></tr></thead><tbody>
+<tr><td><a href="coverage/Lean/Setup.html#Lean.Idbg.idbgClientLoop"><code>Lean.Idbg.idbgClientLoop</code></a></td><td><code>lean_idbg_client_loop</code></td><td>Lean.Idbg.idbgClientLoopImpl is exported under the C name lean_idbg_client_loop for Lean.Idbg.idbgClientLoop, but Lean.Idbg.idbgClientLoop and Lean.Idbg.idbgClientLoopImpl have different types</td></tr>
+</tbody></table></div>
+<h2 id="math">Math library <span class="cnt"><data value="52" data-k="boundary:math">52</data></span></h2>
+<p>The compiler calls the platform’s math library. A proof needs a specification of its floating-point behavior and a proof about the linked implementation.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Declaration</th><th>C symbol</th></tr></thead><tbody>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.abs"><code>Float.abs</code></a></td><td><code>fabs</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.acos"><code>Float.acos</code></a></td><td><code>acos</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.acosh"><code>Float.acosh</code></a></td><td><code>acosh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.asin"><code>Float.asin</code></a></td><td><code>asin</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.asinh"><code>Float.asinh</code></a></td><td><code>asinh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.atan"><code>Float.atan</code></a></td><td><code>atan</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.atan2"><code>Float.atan2</code></a></td><td><code>atan2</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.atanh"><code>Float.atanh</code></a></td><td><code>atanh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.cbrt"><code>Float.cbrt</code></a></td><td><code>cbrt</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.ceil"><code>Float.ceil</code></a></td><td><code>ceil</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.cos"><code>Float.cos</code></a></td><td><code>cos</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.cosh"><code>Float.cosh</code></a></td><td><code>cosh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.exp"><code>Float.exp</code></a></td><td><code>exp</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.exp2"><code>Float.exp2</code></a></td><td><code>exp2</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.floor"><code>Float.floor</code></a></td><td><code>floor</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.fma"><code>Float.fma</code></a></td><td><code>fma</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.log"><code>Float.log</code></a></td><td><code>log</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.log10"><code>Float.log10</code></a></td><td><code>log10</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.log2"><code>Float.log2</code></a></td><td><code>log2</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.pow"><code>Float.pow</code></a></td><td><code>pow</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.round"><code>Float.round</code></a></td><td><code>round</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.sin"><code>Float.sin</code></a></td><td><code>sin</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.sinh"><code>Float.sinh</code></a></td><td><code>sinh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.sqrt"><code>Float.sqrt</code></a></td><td><code>sqrt</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.tan"><code>Float.tan</code></a></td><td><code>tan</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.tanh"><code>Float.tanh</code></a></td><td><code>tanh</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.abs"><code>Float32.abs</code></a></td><td><code>fabsf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.acos"><code>Float32.acos</code></a></td><td><code>acosf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.acosh"><code>Float32.acosh</code></a></td><td><code>acoshf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.asin"><code>Float32.asin</code></a></td><td><code>asinf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.asinh"><code>Float32.asinh</code></a></td><td><code>asinhf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.atan"><code>Float32.atan</code></a></td><td><code>atanf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.atan2"><code>Float32.atan2</code></a></td><td><code>atan2f</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.atanh"><code>Float32.atanh</code></a></td><td><code>atanhf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.cbrt"><code>Float32.cbrt</code></a></td><td><code>cbrtf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.ceil"><code>Float32.ceil</code></a></td><td><code>ceilf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.cos"><code>Float32.cos</code></a></td><td><code>cosf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.cosh"><code>Float32.cosh</code></a></td><td><code>coshf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.exp"><code>Float32.exp</code></a></td><td><code>expf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.exp2"><code>Float32.exp2</code></a></td><td><code>exp2f</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.floor"><code>Float32.floor</code></a></td><td><code>floorf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.fma"><code>Float32.fma</code></a></td><td><code>fmaf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.log"><code>Float32.log</code></a></td><td><code>logf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.log10"><code>Float32.log10</code></a></td><td><code>log10f</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.log2"><code>Float32.log2</code></a></td><td><code>log2f</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.pow"><code>Float32.pow</code></a></td><td><code>powf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.round"><code>Float32.round</code></a></td><td><code>roundf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.sin"><code>Float32.sin</code></a></td><td><code>sinf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.sinh"><code>Float32.sinh</code></a></td><td><code>sinhf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.sqrt"><code>Float32.sqrt</code></a></td><td><code>sqrtf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.tan"><code>Float32.tan</code></a></td><td><code>tanf</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.tanh"><code>Float32.tanh</code></a></td><td><code>tanhf</code></td></tr>
+</tbody></table></div>
+<h2 id="foreign">Other linked implementations <span class="cnt"><data value="415" data-k="boundary:foreign">415</data></span></h2>
+<p>The compiler leaves the operation to another library or the Lean runtime. Check the implementation separately. A contract used by callers does not verify its body.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Declaration</th><th>C symbol</th></tr></thead><tbody>
+<tr><td><a href="coverage/Init/Prelude.html#Array.push"><code>Array.push</code></a></td><td><code>lean_array_push</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Array.html#Array.replicate"><code>Array.replicate</code></a></td><td><code>lean_mk_array</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#BaseIO.asTask"><code>BaseIO.asTask</code></a></td><td><code>lean_io_as_task</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#BaseIO.bindTask"><code>BaseIO.bindTask</code></a></td><td><code>lean_io_bind_task</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#BaseIO.mapTask"><code>BaseIO.mapTask</code></a></td><td><code>lean_io_map_task</code></td></tr>
+<tr><td><a href="coverage/Init/Data/ByteArray.html#ByteArray.copySlice"><code>ByteArray.copySlice</code></a></td><td><code>lean_byte_array_copy_slice</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#ByteArray.data"><code>ByteArray.data</code></a></td><td><code>lean_byte_array_data</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#ByteArray.push"><code>ByteArray.push</code></a></td><td><code>lean_byte_array_push</code></td></tr>
+<tr><td><a href="coverage/Std/Data.html#ByteSlice.beq"><code>ByteSlice.beq</code></a></td><td><code>lean_byteslice_beq</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.frExp"><code>Float.frExp</code></a></td><td><code>lean_float_frexp</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.scaleB"><code>Float.scaleB</code></a></td><td><code>lean_float_scaleb</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float.toString"><code>Float.toString</code></a></td><td><code>lean_float_to_string</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.frExp"><code>Float32.frExp</code></a></td><td><code>lean_float32_frexp</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.scaleB"><code>Float32.scaleB</code></a></td><td><code>lean_float32_scaleb</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Float.html#Float32.toString"><code>Float32.toString</code></a></td><td><code>lean_float32_to_string</code></td></tr>
+<tr><td><a href="coverage/Init/Data/FloatArray.html#FloatArray.data"><code>FloatArray.data</code></a></td><td><code>lean_float_array_data</code></td></tr>
+<tr><td><a href="coverage/Init/Data/FloatArray.html#FloatArray.push"><code>FloatArray.push</code></a></td><td><code>lean_float_array_push</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.flush"><code>IO.FS.Handle.flush</code></a></td><td><code>lean_io_prim_handle_flush</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.getLine"><code>IO.FS.Handle.getLine</code></a></td><td><code>lean_io_prim_handle_get_line</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.isTty"><code>IO.FS.Handle.isTty</code></a></td><td><code>lean_io_prim_handle_is_tty</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.lock"><code>IO.FS.Handle.lock</code></a></td><td><code>lean_io_prim_handle_lock</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.mk"><code>IO.FS.Handle.mk</code></a></td><td><code>lean_io_prim_handle_mk</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.putStr"><code>IO.FS.Handle.putStr</code></a></td><td><code>lean_io_prim_handle_put_str</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.read"><code>IO.FS.Handle.read</code></a></td><td><code>lean_io_prim_handle_read</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.rewind"><code>IO.FS.Handle.rewind</code></a></td><td><code>lean_io_prim_handle_rewind</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.truncate"><code>IO.FS.Handle.truncate</code></a></td><td><code>lean_io_prim_handle_truncate</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.tryLock"><code>IO.FS.Handle.tryLock</code></a></td><td><code>lean_io_prim_handle_try_lock</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.unlock"><code>IO.FS.Handle.unlock</code></a></td><td><code>lean_io_prim_handle_unlock</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.Handle.write"><code>IO.FS.Handle.write</code></a></td><td><code>lean_io_prim_handle_write</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.createDir"><code>IO.FS.createDir</code></a></td><td><code>lean_io_create_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.createTempDir"><code>IO.FS.createTempDir</code></a></td><td><code>lean_io_create_tempdir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.createTempFile"><code>IO.FS.createTempFile</code></a></td><td><code>lean_io_create_tempfile</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.hardLink"><code>IO.FS.hardLink</code></a></td><td><code>lean_io_hard_link</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.realPath"><code>IO.FS.realPath</code></a></td><td><code>lean_io_realpath</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.removeDir"><code>IO.FS.removeDir</code></a></td><td><code>lean_io_remove_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.removeFile"><code>IO.FS.removeFile</code></a></td><td><code>lean_io_remove_file</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.rename"><code>IO.FS.rename</code></a></td><td><code>lean_io_rename</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.FS.renameIfNew"><code>IO.FS.renameIfNew</code></a></td><td><code>lean_io_rename_if_new</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Prim.setAccessRights"><code>IO.Prim.setAccessRights</code></a></td><td><code>lean_chmod</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.Child.kill"><code>IO.Process.Child.kill</code></a></td><td><code>lean_io_process_child_kill</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.Child.pid"><code>IO.Process.Child.pid</code></a></td><td><code>lean_io_process_child_pid</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.Child.takeStdin"><code>IO.Process.Child.takeStdin</code></a></td><td><code>lean_io_process_child_take_stdin</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.Child.tryWait"><code>IO.Process.Child.tryWait</code></a></td><td><code>lean_io_process_child_try_wait</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.Child.wait"><code>IO.Process.Child.wait</code></a></td><td><code>lean_io_process_child_wait</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.exit"><code>IO.Process.exit</code></a></td><td><code>lean_io_exit</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.forceExit"><code>IO.Process.forceExit</code></a></td><td><code>lean_io_force_exit</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.getCurrentDir"><code>IO.Process.getCurrentDir</code></a></td><td><code>lean_io_process_get_current_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.getPID"><code>IO.Process.getPID</code></a></td><td><code>lean_io_process_get_pid</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.setCurrentDir"><code>IO.Process.setCurrentDir</code></a></td><td><code>lean_io_process_set_current_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Process.spawn"><code>IO.Process.spawn</code></a></td><td><code>lean_io_process_spawn</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Promise.new"><code>IO.Promise.new</code></a></td><td><code>lean_io_promise_new</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Promise.resolve"><code>IO.Promise.resolve</code></a></td><td><code>lean_io_promise_resolve</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.Promise.result?"><code>IO.Promise.result?</code></a></td><td><code>lean_io_promise_result_opt</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.appPath"><code>IO.appPath</code></a></td><td><code>lean_io_app_path</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.cancel"><code>IO.cancel</code></a></td><td><code>lean_io_cancel</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.checkCanceled"><code>IO.checkCanceled</code></a></td><td><code>lean_io_check_canceled</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.currentDir"><code>IO.currentDir</code></a></td><td><code>lean_io_current_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getEnv"><code>IO.getEnv</code></a></td><td><code>lean_io_getenv</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getNumHeartbeats"><code>IO.getNumHeartbeats</code></a></td><td><code>lean_io_get_num_heartbeats</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getRandomBytes"><code>IO.getRandomBytes</code></a></td><td><code>lean_io_get_random_bytes</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getStderr"><code>IO.getStderr</code></a></td><td><code>lean_get_stderr</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getStdin"><code>IO.getStdin</code></a></td><td><code>lean_get_stdin</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getStdout"><code>IO.getStdout</code></a></td><td><code>lean_get_stdout</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getTID"><code>IO.getTID</code></a></td><td><code>lean_io_get_tid</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.getTaskState"><code>IO.getTaskState</code></a></td><td><code>lean_io_get_task_state</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.initializing"><code>IO.initializing</code></a></td><td><code>lean_io_initializing</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.monoMsNow"><code>IO.monoMsNow</code></a></td><td><code>lean_io_mono_ms_now</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.monoNanosNow"><code>IO.monoNanosNow</code></a></td><td><code>lean_io_mono_nanos_now</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.setNumHeartbeats"><code>IO.setNumHeartbeats</code></a></td><td><code>lean_io_set_heartbeats</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.setStderr"><code>IO.setStderr</code></a></td><td><code>lean_get_set_stderr</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.setStdin"><code>IO.setStdin</code></a></td><td><code>lean_get_set_stdin</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.setStdout"><code>IO.setStdout</code></a></td><td><code>lean_get_set_stdout</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.wait"><code>IO.wait</code></a></td><td><code>lean_io_wait</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#IO.waitAny"><code>IO.waitAny</code></a></td><td><code>lean_io_wait_any</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.active"><code>Lean.Cadical.Internal.Solver.active</code></a></td><td><code>lean_cadical_solver_active</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.add"><code>Lean.Cadical.Internal.Solver.add</code></a></td><td><code>lean_cadical_solver_add</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.assume"><code>Lean.Cadical.Internal.Solver.assume</code></a></td><td><code>lean_cadical_solver_assume</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.clause"><code>Lean.Cadical.Internal.Solver.clause</code></a></td><td><code>lean_cadical_solver_clause</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.conclude"><code>Lean.Cadical.Internal.Solver.conclude</code></a></td><td><code>lean_cadical_solver_conclude</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.configurations"><code>Lean.Cadical.Internal.Solver.configurations</code></a></td><td><code>lean_cadical_solver_configurations</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.configure"><code>Lean.Cadical.Internal.Solver.configure</code></a></td><td><code>lean_cadical_solver_configure</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.constrain"><code>Lean.Cadical.Internal.Solver.constrain</code></a></td><td><code>lean_cadical_solver_constrain</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.constraintFailed"><code>Lean.Cadical.Internal.Solver.constraintFailed</code></a></td><td><code>lean_cadical_solver_constraint_failed</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.failed"><code>Lean.Cadical.Internal.Solver.failed</code></a></td><td><code>lean_cadical_solver_failed</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.fixed"><code>Lean.Cadical.Internal.Solver.fixed</code></a></td><td><code>lean_cadical_solver_fixed</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.flip"><code>Lean.Cadical.Internal.Solver.flip</code></a></td><td><code>lean_cadical_solver_flip</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.flippable"><code>Lean.Cadical.Internal.Solver.flippable</code></a></td><td><code>lean_cadical_solver_flippable</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.freeze"><code>Lean.Cadical.Internal.Solver.freeze</code></a></td><td><code>lean_cadical_solver_freeze</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.frozen"><code>Lean.Cadical.Internal.Solver.frozen</code></a></td><td><code>lean_cadical_solver_frozen</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.get"><code>Lean.Cadical.Internal.Solver.get</code></a></td><td><code>lean_cadical_solver_get</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.inconsistent"><code>Lean.Cadical.Internal.Solver.inconsistent</code></a></td><td><code>lean_cadical_solver_inconsistent</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.irredundant"><code>Lean.Cadical.Internal.Solver.irredundant</code></a></td><td><code>lean_cadical_solver_irredundant</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.isPreprocessingOption"><code>Lean.Cadical.Internal.Solver.isPreprocessingOption</code></a></td><td><code>lean_cadical_solver_is_preprocessing_option</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.isValidConfiguration"><code>Lean.Cadical.Internal.Solver.isValidConfiguration</code></a></td><td><code>lean_cadical_solver_is_valid_configuration</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.isValidLimit"><code>Lean.Cadical.Internal.Solver.isValidLimit</code></a></td><td><code>lean_cadical_solver_is_valid_limit</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.isValidLongOption"><code>Lean.Cadical.Internal.Solver.isValidLongOption</code></a></td><td><code>lean_cadical_solver_is_valid_long_option</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.isValidOption"><code>Lean.Cadical.Internal.Solver.isValidOption</code></a></td><td><code>lean_cadical_solver_is_valid_option</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.limit"><code>Lean.Cadical.Internal.Solver.limit</code></a></td><td><code>lean_cadical_solver_limit</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.lookahead"><code>Lean.Cadical.Internal.Solver.lookahead</code></a></td><td><code>lean_cadical_solver_lookahead</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.melt"><code>Lean.Cadical.Internal.Solver.melt</code></a></td><td><code>lean_cadical_solver_melt</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.new"><code>Lean.Cadical.Internal.Solver.new</code></a></td><td><code>lean_cadical_solver_new</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.optimize"><code>Lean.Cadical.Internal.Solver.optimize</code></a></td><td><code>lean_cadical_solver_optimize</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.phase"><code>Lean.Cadical.Internal.Solver.phase</code></a></td><td><code>lean_cadical_solver_phase</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.redundant"><code>Lean.Cadical.Internal.Solver.redundant</code></a></td><td><code>lean_cadical_solver_redundant</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.resetAssumptions"><code>Lean.Cadical.Internal.Solver.resetAssumptions</code></a></td><td><code>lean_cadical_solver_reset_assumptions</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.resetConstraint"><code>Lean.Cadical.Internal.Solver.resetConstraint</code></a></td><td><code>lean_cadical_solver_reset_constraint</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.resize"><code>Lean.Cadical.Internal.Solver.resize</code></a></td><td><code>lean_cadical_solver_resize</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.resources"><code>Lean.Cadical.Internal.Solver.resources</code></a></td><td><code>lean_cadical_solver_resources</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.set"><code>Lean.Cadical.Internal.Solver.set</code></a></td><td><code>lean_cadical_solver_set</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.setLongOption"><code>Lean.Cadical.Internal.Solver.setLongOption</code></a></td><td><code>lean_cadical_solver_set_long_option</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.simplify"><code>Lean.Cadical.Internal.Solver.simplify</code></a></td><td><code>lean_cadical_solver_simplify</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.solve"><code>Lean.Cadical.Internal.Solver.solve</code></a></td><td><code>lean_cadical_solver_solve</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.solveWithTerminator"><code>Lean.Cadical.Internal.Solver.solveWithTerminator</code></a></td><td><code>lean_cadical_solver_solve_with_terminator</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.state"><code>Lean.Cadical.Internal.Solver.state</code></a></td><td><code>lean_cadical_solver_state</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.statistics"><code>Lean.Cadical.Internal.Solver.statistics</code></a></td><td><code>lean_cadical_solver_statistics</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.status"><code>Lean.Cadical.Internal.Solver.status</code></a></td><td><code>lean_cadical_solver_status</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.terminate"><code>Lean.Cadical.Internal.Solver.terminate</code></a></td><td><code>lean_cadical_solver_terminate</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.unphase"><code>Lean.Cadical.Internal.Solver.unphase</code></a></td><td><code>lean_cadical_solver_unphase</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.usage"><code>Lean.Cadical.Internal.Solver.usage</code></a></td><td><code>lean_cadical_solver_usage</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.val"><code>Lean.Cadical.Internal.Solver.val</code></a></td><td><code>lean_cadical_solver_val</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#Lean.Cadical.Internal.Solver.vars"><code>Lean.Cadical.Internal.Solver.vars</code></a></td><td><code>lean_cadical_solver_vars</code></td></tr>
+<tr><td><a href="coverage/Lean/CompactedRegion.html#Lean.CompactedRegion.free"><code>Lean.CompactedRegion.free</code></a></td><td><code>lean_compacted_region_free</code></td></tr>
+<tr><td><a href="coverage/Lean/CompactedRegion.html#Lean.CompactedRegion.read"><code>Lean.CompactedRegion.read</code></a></td><td><code>lean_compacted_region_read</code></td></tr>
+<tr><td><a href="coverage/Lean/CompactedRegion.html#Lean.CompactedRegion.save"><code>Lean.CompactedRegion.save</code></a></td><td><code>lean_compacted_region_save</code></td></tr>
+<tr><td><a href="coverage/Lean/LoadDynlib.html#Lean.Dynlib.Symbol.runAsInit"><code>Lean.Dynlib.Symbol.runAsInit</code></a></td><td><code>lean_dynlib_symbol_run_as_init</code></td></tr>
+<tr><td><a href="coverage/Lean/LoadDynlib.html#Lean.Dynlib.get?"><code>Lean.Dynlib.get?</code></a></td><td><code>lean_dynlib_get</code></td></tr>
+<tr><td><a href="coverage/Lean/LoadDynlib.html#Lean.Dynlib.load"><code>Lean.Dynlib.load</code></a></td><td><code>lean_dynlib_load</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.abstract"><code>Lean.Expr.abstract</code></a></td><td><code>lean_expr_abstract</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.abstractRange"><code>Lean.Expr.abstractRange</code></a></td><td><code>lean_expr_abstract_range</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.dbgToString"><code>Lean.Expr.dbgToString</code></a></td><td><code>lean_expr_dbg_to_string</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.equal"><code>Lean.Expr.equal</code></a></td><td><code>lean_expr_equal</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.equalBudgeted"><code>Lean.Expr.equalBudgeted</code></a></td><td><code>lean_expr_equal_budgeted</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.eqv"><code>Lean.Expr.eqv</code></a></td><td><code>lean_expr_eqv</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.eqvBudgeted"><code>Lean.Expr.eqvBudgeted</code></a></td><td><code>lean_expr_eqv_budgeted</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#Lean.Expr.findExtImpl?"><code>Lean.Expr.findExtImpl?</code></a></td><td><code>lean_find_ext_expr</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#Lean.Expr.findImpl?"><code>Lean.Expr.findImpl?</code></a></td><td><code>lean_find_expr</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.hasLooseBVar"><code>Lean.Expr.hasLooseBVar</code></a></td><td><code>lean_expr_has_loose_bvar</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.instantiate"><code>Lean.Expr.instantiate</code></a></td><td><code>lean_expr_instantiate</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.instantiate1"><code>Lean.Expr.instantiate1</code></a></td><td><code>lean_expr_instantiate1</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.instantiateRange"><code>Lean.Expr.instantiateRange</code></a></td><td><code>lean_expr_instantiate_range</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.instantiateRev"><code>Lean.Expr.instantiateRev</code></a></td><td><code>lean_expr_instantiate_rev</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.instantiateRevRange"><code>Lean.Expr.instantiateRevRange</code></a></td><td><code>lean_expr_instantiate_rev_range</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.liftLooseBVars"><code>Lean.Expr.liftLooseBVars</code></a></td><td><code>lean_expr_lift_loose_bvars</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.lowerLooseBVars"><code>Lean.Expr.lowerLooseBVars</code></a></td><td><code>lean_expr_lower_loose_bvars</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.lt"><code>Lean.Expr.lt</code></a></td><td><code>lean_expr_lt</code></td></tr>
+<tr><td><a href="coverage/Lean/Expr.html#Lean.Expr.quickLt"><code>Lean.Expr.quickLt</code></a></td><td><code>lean_expr_quick_lt</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#Lean.Expr.replaceImpl"><code>Lean.Expr.replaceImpl</code></a></td><td><code>lean_replace_expr</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.Kernel.Environment.addDeclCore"><code>Lean.Kernel.Environment.addDeclCore</code></a></td><td><code>lean_add_decl</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.Kernel.Environment.addDeclWithoutChecking"><code>Lean.Kernel.Environment.addDeclWithoutChecking</code></a></td><td><code>lean_add_decl_without_checking</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.Kernel.check"><code>Lean.Kernel.check</code></a></td><td><code>lean_kernel_check</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.Kernel.isDefEq"><code>Lean.Kernel.isDefEq</code></a></td><td><code>lean_kernel_is_def_eq</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#Lean.Kernel.whnf"><code>Lean.Kernel.whnf</code></a></td><td><code>lean_kernel_whnf</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.Value.getName"><code>Lean.LLVM.Value.getName</code></a></td><td><code>lean_llvm_get_value_name2</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.addAttributeAtIndex"><code>Lean.LLVM.addAttributeAtIndex</code></a></td><td><code>lean_llvm_add_attribute_at_index</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.addCase"><code>Lean.LLVM.addCase</code></a></td><td><code>lean_llvm_add_case</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.addFunction"><code>Lean.LLVM.addFunction</code></a></td><td><code>lean_llvm_add_function</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.addGlobal"><code>Lean.LLVM.addGlobal</code></a></td><td><code>lean_llvm_add_global</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.appendBasicBlockInContext"><code>Lean.LLVM.appendBasicBlockInContext</code></a></td><td><code>lean_llvm_append_basic_block_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.arrayType"><code>Lean.LLVM.arrayType</code></a></td><td><code>lean_llvm_array_type</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildAdd"><code>Lean.LLVM.buildAdd</code></a></td><td><code>lean_llvm_build_add</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildAlloca"><code>Lean.LLVM.buildAlloca</code></a></td><td><code>lean_llvm_build_alloca</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildBr"><code>Lean.LLVM.buildBr</code></a></td><td><code>lean_llvm_build_br</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildCall2"><code>Lean.LLVM.buildCall2</code></a></td><td><code>lean_llvm_build_call2</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildCondBr"><code>Lean.LLVM.buildCondBr</code></a></td><td><code>lean_llvm_build_cond_br</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildGEP2"><code>Lean.LLVM.buildGEP2</code></a></td><td><code>lean_llvm_build_gep2</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildGlobalString"><code>Lean.LLVM.buildGlobalString</code></a></td><td><code>lean_llvm_build_global_string</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildICmp"><code>Lean.LLVM.buildICmp</code></a></td><td><code>lean_llvm_build_icmp</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildInBoundsGEP2"><code>Lean.LLVM.buildInBoundsGEP2</code></a></td><td><code>lean_llvm_build_inbounds_gep2</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildLoad2"><code>Lean.LLVM.buildLoad2</code></a></td><td><code>lean_llvm_build_load2</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildMul"><code>Lean.LLVM.buildMul</code></a></td><td><code>lean_llvm_build_mul</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildNot"><code>Lean.LLVM.buildNot</code></a></td><td><code>lean_llvm_build_not</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildPtrToInt"><code>Lean.LLVM.buildPtrToInt</code></a></td><td><code>lean_llvm_build_ptr_to_int</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildRet"><code>Lean.LLVM.buildRet</code></a></td><td><code>lean_llvm_build_ret</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildSext"><code>Lean.LLVM.buildSext</code></a></td><td><code>lean_llvm_build_sext</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildSextOrTrunc"><code>Lean.LLVM.buildSextOrTrunc</code></a></td><td><code>lean_llvm_build_sext_or_trunc</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildStore"><code>Lean.LLVM.buildStore</code></a></td><td><code>lean_llvm_build_store</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildSub"><code>Lean.LLVM.buildSub</code></a></td><td><code>lean_llvm_build_sub</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildSwitch"><code>Lean.LLVM.buildSwitch</code></a></td><td><code>lean_llvm_build_switch</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildUnreachable"><code>Lean.LLVM.buildUnreachable</code></a></td><td><code>lean_llvm_build_unreachable</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.buildZext"><code>Lean.LLVM.buildZext</code></a></td><td><code>lean_llvm_build_zext</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.clearInsertionPosition"><code>Lean.LLVM.clearInsertionPosition</code></a></td><td><code>lean_llvm_clear_insertion_position</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.constArray"><code>Lean.LLVM.constArray</code></a></td><td><code>lean_llvm_const_array</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.constInt"><code>Lean.LLVM.constInt</code></a></td><td><code>lean_llvm_const_int</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.constPointerNull"><code>Lean.LLVM.constPointerNull</code></a></td><td><code>lean_llvm_const_pointer_null</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.constString"><code>Lean.LLVM.constString</code></a></td><td><code>lean_llvm_const_string</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.countBasicBlocks"><code>Lean.LLVM.countBasicBlocks</code></a></td><td><code>lean_llvm_count_basic_blocks</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.countParams"><code>Lean.LLVM.countParams</code></a></td><td><code>llvm_count_params</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createBuilderInContext"><code>Lean.LLVM.createBuilderInContext</code></a></td><td><code>lean_llvm_create_builder_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createContext"><code>Lean.LLVM.createContext</code></a></td><td><code>lean_llvm_create_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createMemoryBufferWithContentsOfFile"><code>Lean.LLVM.createMemoryBufferWithContentsOfFile</code></a></td><td><code>lean_llvm_create_memory_buffer_with_contents_of_file</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createModule"><code>Lean.LLVM.createModule</code></a></td><td><code>lean_llvm_create_module</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createStringAttribute"><code>Lean.LLVM.createStringAttribute</code></a></td><td><code>lean_llvm_create_string_attribute</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.createTargetMachine"><code>Lean.LLVM.createTargetMachine</code></a></td><td><code>lean_llvm_create_target_machine</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.disposeModule"><code>Lean.LLVM.disposeModule</code></a></td><td><code>lean_llvm_dispose_module</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.disposeTargetMachine"><code>Lean.LLVM.disposeTargetMachine</code></a></td><td><code>lean_llvm_dispose_target_machine</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.doubleTypeInContext"><code>Lean.LLVM.doubleTypeInContext</code></a></td><td><code>lean_llvm_double_type_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.floatTypeInContext"><code>Lean.LLVM.floatTypeInContext</code></a></td><td><code>lean_llvm_float_type_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.functionType"><code>Lean.LLVM.functionType</code></a></td><td><code>lean_llvm_function_type</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getBasicBlockParent"><code>Lean.LLVM.getBasicBlockParent</code></a></td><td><code>lean_llvm_get_basic_block_parent</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getDefaultTargetTriple"><code>Lean.LLVM.getDefaultTargetTriple</code></a></td><td><code>lean_llvm_get_default_target_triple</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getEntryBasicBlock"><code>Lean.LLVM.getEntryBasicBlock</code></a></td><td><code>lean_llvm_get_entry_basic_block</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getFirstFunction"><code>Lean.LLVM.getFirstFunction</code></a></td><td><code>lean_llvm_get_first_function</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getFirstGlobal"><code>Lean.LLVM.getFirstGlobal</code></a></td><td><code>lean_llvm_get_first_global</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getFirstInstruction"><code>Lean.LLVM.getFirstInstruction</code></a></td><td><code>lean_llvm_get_first_instruction</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getInsertBlock"><code>Lean.LLVM.getInsertBlock</code></a></td><td><code>lean_llvm_get_insert_block</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getNamedFunction"><code>Lean.LLVM.getNamedFunction</code></a></td><td><code>lean_llvm_get_named_function</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getNamedGlobal"><code>Lean.LLVM.getNamedGlobal</code></a></td><td><code>lean_llvm_get_named_global</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getNextFunction"><code>Lean.LLVM.getNextFunction</code></a></td><td><code>lean_llvm_get_next_function</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getNextGlobal"><code>Lean.LLVM.getNextGlobal</code></a></td><td><code>lean_llvm_get_next_global</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getParam"><code>Lean.LLVM.getParam</code></a></td><td><code>llvm_get_param</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getTargetFromTriple"><code>Lean.LLVM.getTargetFromTriple</code></a></td><td><code>lean_llvm_get_target_from_triple</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.getUndef"><code>Lean.LLVM.getUndef</code></a></td><td><code>lean_llvm_get_undef</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.intTypeInContext"><code>Lean.LLVM.intTypeInContext</code></a></td><td><code>lean_llvm_int_type_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.isDeclaration"><code>Lean.LLVM.isDeclaration</code></a></td><td><code>llvm_is_declaration</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.linkModules"><code>Lean.LLVM.linkModules</code></a></td><td><code>lean_llvm_link_modules</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.llvmInitializeTargetInfo"><code>Lean.LLVM.llvmInitializeTargetInfo</code></a></td><td><code>lean_llvm_initialize_target_info</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.moduleToString"><code>Lean.LLVM.moduleToString</code></a></td><td><code>lean_llvm_module_to_string</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.opaquePointerTypeInContext"><code>Lean.LLVM.opaquePointerTypeInContext</code></a></td><td><code>lean_llvm_opaque_pointer_type_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.parseBitcode"><code>Lean.LLVM.parseBitcode</code></a></td><td><code>lean_llvm_parse_bitcode</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.pointerType"><code>Lean.LLVM.pointerType</code></a></td><td><code>lean_llvm_pointer_type</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.positionBuilderAtEnd"><code>Lean.LLVM.positionBuilderAtEnd</code></a></td><td><code>lean_llvm_position_builder_at_end</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.positionBuilderBefore"><code>Lean.LLVM.positionBuilderBefore</code></a></td><td><code>lean_llvm_position_builder_before</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.printModuletoFile"><code>Lean.LLVM.printModuletoFile</code></a></td><td><code>lean_llvm_print_module_to_file</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.printModuletoString"><code>Lean.LLVM.printModuletoString</code></a></td><td><code>lean_llvm_print_module_to_string</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.setDLLStorageClass"><code>Lean.LLVM.setDLLStorageClass</code></a></td><td><code>lean_llvm_set_dll_storage_class</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.setInitializer"><code>Lean.LLVM.setInitializer</code></a></td><td><code>lean_llvm_set_initializer</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.setLinkage"><code>Lean.LLVM.setLinkage</code></a></td><td><code>lean_llvm_set_linkage</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.setTailCall"><code>Lean.LLVM.setTailCall</code></a></td><td><code>lean_llvm_set_tail_call</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.setVisibility"><code>Lean.LLVM.setVisibility</code></a></td><td><code>lean_llvm_set_visibility</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.targetMachineEmitToFile"><code>Lean.LLVM.targetMachineEmitToFile</code></a></td><td><code>lean_llvm_target_machine_emit_to_file</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.typeOf"><code>Lean.LLVM.typeOf</code></a></td><td><code>lean_llvm_type_of</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.verifyModule"><code>Lean.LLVM.verifyModule</code></a></td><td><code>lean_llvm_verify_module</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.voidType"><code>Lean.LLVM.voidType</code></a></td><td><code>lean_llvm_void_type_in_context</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler/IR.html#Lean.LLVM.writeBitcodeToFile"><code>Lean.LLVM.writeBitcodeToFile</code></a></td><td><code>lean_llvm_write_bitcode_to_file</code></td></tr>
+<tr><td><a href="coverage/Lean/Level.html#Lean.Level.beq"><code>Lean.Level.beq</code></a></td><td><code>lean_level_eq</code></td></tr>
+<tr><td><a href="coverage/Lean/ConstTrie.html#Lean.LookupCache.new"><code>Lean.LookupCache.new</code></a></td><td><code>lean_imported_consts_cache_new</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#Lean.Name.beq"><code>Lean.Name.beq</code></a></td><td><code>lean_name_eq</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#Lean.displayCumulativeProfilingTimes"><code>Lean.displayCumulativeProfilingTimes</code></a></td><td><code>lean_display_cumulative_profiling_times</code></td></tr>
+<tr><td><a href="coverage/Lean/MetavarContext.html#Lean.instantiateExprMVarsImp"><code>Lean.instantiateExprMVarsImp</code></a></td><td><code>lean_instantiate_expr_mvars</code></td></tr>
+<tr><td><a href="coverage/Lean/MetavarContext.html#Lean.instantiateLevelMVarsImp"><code>Lean.instantiateLevelMVarsImp</code></a></td><td><code>lean_instantiate_level_mvars</code></td></tr>
+<tr><td><a href="coverage/Lean/Runtime.html#Lean.libUVVersionFn"><code>Lean.libUVVersionFn</code></a></td><td><code>lean_libuv_version</code></td></tr>
+<tr><td><a href="coverage/Lean/Meta/Constructions.html#Lean.mkCasesOnImp"><code>Lean.mkCasesOnImp</code></a></td><td><code>lean_mk_cases_on</code></td></tr>
+<tr><td><a href="coverage/Lean/Runtime.html#Lean.openSSLLinkedVersionFn"><code>Lean.openSSLLinkedVersionFn</code></a></td><td><code>lean_openssl_linked_version</code></td></tr>
+<tr><td><a href="coverage/Lean/Runtime.html#Lean.openSSLVersionFn"><code>Lean.openSSLVersionFn</code></a></td><td><code>lean_openssl_version</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#Lean.profileit"><code>Lean.profileit</code></a></td><td><code>lean_profileit</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#Lean.runInit"><code>Lean.runInit</code></a></td><td><code>lean_run_init</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Nat.html#Nat.extendedGcd"><code>Nat.extendedGcd</code></a></td><td><code>lean_nat_extended_gcd</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Nat.html#Nat.gcd"><code>Nat.gcd</code></a></td><td><code>lean_nat_gcd</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#Nat.pow"><code>Nat.pow</code></a></td><td><code>lean_nat_pow</code></td></tr>
+<tr><td><a href="coverage/Init/Data/Nat.html#Nat.powMod"><code>Nat.powMod</code></a></td><td><code>lean_nat_powmod</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#Runtime.deepCopy"><code>Runtime.deepCopy</code></a></td><td><code>lean_runtime_deep_copy</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#Runtime.forget"><code>Runtime.forget</code></a></td><td><code>lean_runtime_forget</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#Runtime.markMultiThreaded"><code>Runtime.markMultiThreaded</code></a></td><td><code>lean_runtime_mark_multi_threaded</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#Runtime.markPersistent"><code>Runtime.markPersistent</code></a></td><td><code>lean_runtime_mark_persistent</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.Ref.get"><code>ST.Prim.Ref.get</code></a></td><td><code>lean_st_ref_get</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.Ref.ptrEq"><code>ST.Prim.Ref.ptrEq</code></a></td><td><code>lean_st_ref_ptr_eq</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.Ref.put"><code>ST.Prim.Ref.put</code></a></td><td><code>lean_st_ref_put</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.Ref.swap"><code>ST.Prim.Ref.swap</code></a></td><td><code>lean_st_ref_swap</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.Ref.take"><code>ST.Prim.Ref.take</code></a></td><td><code>lean_st_ref_take</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#ST.Prim.mkRef"><code>ST.Prim.mkRef</code></a></td><td><code>lean_st_mk_ref</code></td></tr>
+<tr><td><a href="coverage/Init/ShareCommon.html#ShareCommon.Object.eq"><code>ShareCommon.Object.eq</code></a></td><td><code>lean_sharecommon_eq</code></td></tr>
+<tr><td><a href="coverage/Init/ShareCommon.html#ShareCommon.Object.hash"><code>ShareCommon.Object.hash</code></a></td><td><code>lean_sharecommon_hash</code></td></tr>
+<tr><td><a href="coverage/Init/ShareCommon.html#ShareCommon.State.shareCommon"><code>ShareCommon.State.shareCommon</code></a></td><td><code>lean_state_sharecommon</code></td></tr>
+<tr><td><a href="coverage/Init/ShareCommon.html#ShareCommon.shareCommon&#x27;"><code>ShareCommon.shareCommon&#x27;</code></a></td><td><code>lean_sharecommon_quick</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseMutex.lock"><code>Std.BaseMutex.lock</code></a></td><td><code>lean_io_basemutex_lock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseMutex.new"><code>Std.BaseMutex.new</code></a></td><td><code>lean_io_basemutex_new</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseMutex.tryLock"><code>Std.BaseMutex.tryLock</code></a></td><td><code>lean_io_basemutex_try_lock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseMutex.unlock"><code>Std.BaseMutex.unlock</code></a></td><td><code>lean_io_basemutex_unlock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseRecursiveMutex.lock"><code>Std.BaseRecursiveMutex.lock</code></a></td><td><code>lean_io_baserecmutex_lock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseRecursiveMutex.new"><code>Std.BaseRecursiveMutex.new</code></a></td><td><code>lean_io_baserecmutex_new</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseRecursiveMutex.tryLock"><code>Std.BaseRecursiveMutex.tryLock</code></a></td><td><code>lean_io_baserecmutex_try_lock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseRecursiveMutex.unlock"><code>Std.BaseRecursiveMutex.unlock</code></a></td><td><code>lean_io_baserecmutex_unlock</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.new"><code>Std.BaseSharedMutex.new</code></a></td><td><code>lean_io_basesharedmutex_new</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.read"><code>Std.BaseSharedMutex.read</code></a></td><td><code>lean_io_basesharedmutex_read</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.tryRead"><code>Std.BaseSharedMutex.tryRead</code></a></td><td><code>lean_io_basesharedmutex_try_read</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.tryWrite"><code>Std.BaseSharedMutex.tryWrite</code></a></td><td><code>lean_io_basesharedmutex_try_write</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.unlockRead"><code>Std.BaseSharedMutex.unlockRead</code></a></td><td><code>lean_io_basesharedmutex_unlock_read</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.unlockWrite"><code>Std.BaseSharedMutex.unlockWrite</code></a></td><td><code>lean_io_basesharedmutex_unlock_write</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.BaseSharedMutex.write"><code>Std.BaseSharedMutex.write</code></a></td><td><code>lean_io_basesharedmutex_write</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.Condvar.new"><code>Std.Condvar.new</code></a></td><td><code>lean_io_condvar_new</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.Condvar.notifyAll"><code>Std.Condvar.notifyAll</code></a></td><td><code>lean_io_condvar_notify_all</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.Condvar.notifyOne"><code>Std.Condvar.notifyOne</code></a></td><td><code>lean_io_condvar_notify_one</code></td></tr>
+<tr><td><a href="coverage/Std/Sync.html#Std.Condvar.wait"><code>Std.Condvar.wait</code></a></td><td><code>lean_io_condvar_wait</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.DNS.getAddrInfo"><code>Std.Internal.UV.DNS.getAddrInfo</code></a></td><td><code>lean_uv_dns_get_info</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.DNS.getNameInfo"><code>Std.Internal.UV.DNS.getNameInfo</code></a></td><td><code>lean_uv_dns_get_name</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Loop.alive"><code>Std.Internal.UV.Loop.alive</code></a></td><td><code>lean_uv_event_loop_alive</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Loop.configure"><code>Std.Internal.UV.Loop.configure</code></a></td><td><code>lean_uv_event_loop_configure</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Signal.cancel"><code>Std.Internal.UV.Signal.cancel</code></a></td><td><code>lean_uv_signal_cancel</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Signal.mk"><code>Std.Internal.UV.Signal.mk</code></a></td><td><code>lean_uv_signal_mk</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Signal.next"><code>Std.Internal.UV.Signal.next</code></a></td><td><code>lean_uv_signal_next</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Signal.stop"><code>Std.Internal.UV.Signal.stop</code></a></td><td><code>lean_uv_signal_stop</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.availableMemory"><code>Std.Internal.UV.System.availableMemory</code></a></td><td><code>lean_uv_get_available_memory</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.chdir"><code>Std.Internal.UV.System.chdir</code></a></td><td><code>lean_uv_chdir</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.constrainedMemory"><code>Std.Internal.UV.System.constrainedMemory</code></a></td><td><code>lean_uv_get_constrained_memory</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.cpuInfo"><code>Std.Internal.UV.System.cpuInfo</code></a></td><td><code>lean_uv_cpu_info</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.cwd"><code>Std.Internal.UV.System.cwd</code></a></td><td><code>lean_uv_cwd</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.exePath"><code>Std.Internal.UV.System.exePath</code></a></td><td><code>lean_uv_exepath</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.freeMemory"><code>Std.Internal.UV.System.freeMemory</code></a></td><td><code>lean_uv_get_free_memory</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.getProcessTitle"><code>Std.Internal.UV.System.getProcessTitle</code></a></td><td><code>lean_uv_get_process_title</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.getrusage"><code>Std.Internal.UV.System.getrusage</code></a></td><td><code>lean_uv_getrusage</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.hrtime"><code>Std.Internal.UV.System.hrtime</code></a></td><td><code>lean_uv_hrtime</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osEnviron"><code>Std.Internal.UV.System.osEnviron</code></a></td><td><code>lean_uv_os_environ</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetGroup"><code>Std.Internal.UV.System.osGetGroup</code></a></td><td><code>lean_uv_os_get_group</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetHostname"><code>Std.Internal.UV.System.osGetHostname</code></a></td><td><code>lean_uv_os_gethostname</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetPasswd"><code>Std.Internal.UV.System.osGetPasswd</code></a></td><td><code>lean_uv_os_get_passwd</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetPid"><code>Std.Internal.UV.System.osGetPid</code></a></td><td><code>lean_uv_os_getpid</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetPpid"><code>Std.Internal.UV.System.osGetPpid</code></a></td><td><code>lean_uv_os_getppid</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetPriority"><code>Std.Internal.UV.System.osGetPriority</code></a></td><td><code>lean_uv_os_getpriority</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osGetenv"><code>Std.Internal.UV.System.osGetenv</code></a></td><td><code>lean_uv_os_getenv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osHomedir"><code>Std.Internal.UV.System.osHomedir</code></a></td><td><code>lean_uv_os_homedir</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osSetPriority"><code>Std.Internal.UV.System.osSetPriority</code></a></td><td><code>lean_uv_os_setpriority</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osSetenv"><code>Std.Internal.UV.System.osSetenv</code></a></td><td><code>lean_uv_os_setenv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osTmpdir"><code>Std.Internal.UV.System.osTmpdir</code></a></td><td><code>lean_uv_os_tmpdir</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osUname"><code>Std.Internal.UV.System.osUname</code></a></td><td><code>lean_uv_os_uname</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.osUnsetenv"><code>Std.Internal.UV.System.osUnsetenv</code></a></td><td><code>lean_uv_os_unsetenv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.random"><code>Std.Internal.UV.System.random</code></a></td><td><code>lean_uv_random</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.setProcessTitle"><code>Std.Internal.UV.System.setProcessTitle</code></a></td><td><code>lean_uv_set_process_title</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.totalMemory"><code>Std.Internal.UV.System.totalMemory</code></a></td><td><code>lean_uv_get_total_memory</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.System.uptime"><code>Std.Internal.UV.System.uptime</code></a></td><td><code>lean_uv_uptime</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.accept"><code>Std.Internal.UV.TCP.Socket.accept</code></a></td><td><code>lean_uv_tcp_accept</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.bind"><code>Std.Internal.UV.TCP.Socket.bind</code></a></td><td><code>lean_uv_tcp_bind</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.cancelAccept"><code>Std.Internal.UV.TCP.Socket.cancelAccept</code></a></td><td><code>lean_uv_tcp_cancel_accept</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.cancelRecv"><code>Std.Internal.UV.TCP.Socket.cancelRecv</code></a></td><td><code>lean_uv_tcp_cancel_recv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.close"><code>Std.Internal.UV.TCP.Socket.close</code></a></td><td><code>lean_uv_tcp_close</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.connect"><code>Std.Internal.UV.TCP.Socket.connect</code></a></td><td><code>lean_uv_tcp_connect</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.getPeerName"><code>Std.Internal.UV.TCP.Socket.getPeerName</code></a></td><td><code>lean_uv_tcp_getpeername</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.getSockName"><code>Std.Internal.UV.TCP.Socket.getSockName</code></a></td><td><code>lean_uv_tcp_getsockname</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.keepAlive"><code>Std.Internal.UV.TCP.Socket.keepAlive</code></a></td><td><code>lean_uv_tcp_keepalive</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.listen"><code>Std.Internal.UV.TCP.Socket.listen</code></a></td><td><code>lean_uv_tcp_listen</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.new"><code>Std.Internal.UV.TCP.Socket.new</code></a></td><td><code>lean_uv_tcp_new</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.noDelay"><code>Std.Internal.UV.TCP.Socket.noDelay</code></a></td><td><code>lean_uv_tcp_nodelay</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.recv?"><code>Std.Internal.UV.TCP.Socket.recv?</code></a></td><td><code>lean_uv_tcp_recv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.send"><code>Std.Internal.UV.TCP.Socket.send</code></a></td><td><code>lean_uv_tcp_send</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.shutdown"><code>Std.Internal.UV.TCP.Socket.shutdown</code></a></td><td><code>lean_uv_tcp_shutdown</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.tryAccept"><code>Std.Internal.UV.TCP.Socket.tryAccept</code></a></td><td><code>lean_uv_tcp_try_accept</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.waitAcceptable"><code>Std.Internal.UV.TCP.Socket.waitAcceptable</code></a></td><td><code>lean_uv_tcp_wait_acceptable</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.TCP.Socket.waitReadable"><code>Std.Internal.UV.TCP.Socket.waitReadable</code></a></td><td><code>lean_uv_tcp_wait_readable</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Timer.cancel"><code>Std.Internal.UV.Timer.cancel</code></a></td><td><code>lean_uv_timer_cancel</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Timer.mk"><code>Std.Internal.UV.Timer.mk</code></a></td><td><code>lean_uv_timer_mk</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Timer.next"><code>Std.Internal.UV.Timer.next</code></a></td><td><code>lean_uv_timer_next</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Timer.reset"><code>Std.Internal.UV.Timer.reset</code></a></td><td><code>lean_uv_timer_reset</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.Timer.stop"><code>Std.Internal.UV.Timer.stop</code></a></td><td><code>lean_uv_timer_stop</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.bind"><code>Std.Internal.UV.UDP.Socket.bind</code></a></td><td><code>lean_uv_udp_bind</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.cancelRecv"><code>Std.Internal.UV.UDP.Socket.cancelRecv</code></a></td><td><code>lean_uv_udp_cancel_recv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.connect"><code>Std.Internal.UV.UDP.Socket.connect</code></a></td><td><code>lean_uv_udp_connect</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.getPeerName"><code>Std.Internal.UV.UDP.Socket.getPeerName</code></a></td><td><code>lean_uv_udp_getpeername</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.getSockName"><code>Std.Internal.UV.UDP.Socket.getSockName</code></a></td><td><code>lean_uv_udp_getsockname</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.new"><code>Std.Internal.UV.UDP.Socket.new</code></a></td><td><code>lean_uv_udp_new</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.recv"><code>Std.Internal.UV.UDP.Socket.recv</code></a></td><td><code>lean_uv_udp_recv</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.send"><code>Std.Internal.UV.UDP.Socket.send</code></a></td><td><code>lean_uv_udp_send</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setBroadcast"><code>Std.Internal.UV.UDP.Socket.setBroadcast</code></a></td><td><code>lean_uv_udp_set_broadcast</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setMembership"><code>Std.Internal.UV.UDP.Socket.setMembership</code></a></td><td><code>lean_uv_udp_set_membership</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setMulticastInterface"><code>Std.Internal.UV.UDP.Socket.setMulticastInterface</code></a></td><td><code>lean_uv_udp_set_multicast_interface</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setMulticastLoop"><code>Std.Internal.UV.UDP.Socket.setMulticastLoop</code></a></td><td><code>lean_uv_udp_set_multicast_loop</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setMulticastTTL"><code>Std.Internal.UV.UDP.Socket.setMulticastTTL</code></a></td><td><code>lean_uv_udp_set_multicast_ttl</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.setTTL"><code>Std.Internal.UV.UDP.Socket.setTTL</code></a></td><td><code>lean_uv_udp_set_ttl</code></td></tr>
+<tr><td><a href="coverage/Std/Internal/UV.html#Std.Internal.UV.UDP.Socket.waitReadable"><code>Std.Internal.UV.UDP.Socket.waitReadable</code></a></td><td><code>lean_uv_udp_wait_readable</code></td></tr>
+<tr><td><a href="coverage/Std/Net.html#Std.Net.IPv4Addr.ofString"><code>Std.Net.IPv4Addr.ofString</code></a></td><td><code>lean_uv_pton_v4</code></td></tr>
+<tr><td><a href="coverage/Std/Net.html#Std.Net.IPv4Addr.toString"><code>Std.Net.IPv4Addr.toString</code></a></td><td><code>lean_uv_ntop_v4</code></td></tr>
+<tr><td><a href="coverage/Std/Net.html#Std.Net.IPv6Addr.ofString"><code>Std.Net.IPv6Addr.ofString</code></a></td><td><code>lean_uv_pton_v6</code></td></tr>
+<tr><td><a href="coverage/Std/Net.html#Std.Net.IPv6Addr.toString"><code>Std.Net.IPv6Addr.toString</code></a></td><td><code>lean_uv_ntop_v6</code></td></tr>
+<tr><td><a href="coverage/Std/Net.html#Std.Net.interfaceAddresses"><code>Std.Net.interfaceAddresses</code></a></td><td><code>lean_uv_interface_addresses</code></td></tr>
+<tr><td><a href="coverage/Std/Time/Zoned.html#Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt"><code>Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt</code></a></td><td><code>lean_get_windows_local_timezone_id_at</code></td></tr>
+<tr><td><a href="coverage/Std/Time/Zoned.html#Std.Time.Database.Windows.getNextTransition"><code>Std.Time.Database.Windows.getNextTransition</code></a></td><td><code>lean_windows_get_next_transition</code></td></tr>
+<tr><td><a href="coverage/Std/Time/DateTime.html#Std.Time.Timestamp.now"><code>Std.Time.Timestamp.now</code></a></td><td><code>lean_get_current_time</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.append"><code>String.Internal.append</code></a></td><td><code>lean_string_append</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Internal.extract"><code>String.Internal.extract</code></a></td><td><code>lean_string_utf8_extract</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Pos.Raw.extract"><code>String.Pos.Raw.extract</code></a></td><td><code>lean_string_utf8_extract</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Pos.Raw.set"><code>String.Pos.Raw.set</code></a></td><td><code>lean_string_utf8_set</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Pos.set"><code>String.Pos.set</code></a></td><td><code>lean_string_utf8_set</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.Slice.hash"><code>String.Slice.hash</code></a></td><td><code>lean_slice_hash</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.append"><code>String.append</code></a></td><td><code>lean_string_append</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.extract"><code>String.extract</code></a></td><td><code>lean_string_utf8_extract_fast</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.mk"><code>String.mk</code></a></td><td><code>lean_string_mk</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#String.ofList"><code>String.ofList</code></a></td><td><code>lean_string_mk</code></td></tr>
+<tr><td><a href="coverage/Init/Data/String.html#String.set"><code>String.set</code></a></td><td><code>lean_string_utf8_set</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#String.toByteArray"><code>String.toByteArray</code></a></td><td><code>lean_string_to_utf8</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#System.FilePath.metadata"><code>System.FilePath.metadata</code></a></td><td><code>lean_io_metadata</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#System.FilePath.readDir"><code>System.FilePath.readDir</code></a></td><td><code>lean_io_read_dir</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#System.FilePath.symlinkMetadata"><code>System.FilePath.symlinkMetadata</code></a></td><td><code>lean_io_symlink_metadata</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#System.Platform.Internal.getHardwareConcurrency"><code>System.Platform.Internal.getHardwareConcurrency</code></a></td><td><code>lean_internal_get_hardware_concurrency</code></td></tr>
+<tr><td><a href="coverage/Init/Data.html#USize.repr"><code>USize.repr</code></a></td><td><code>lean_string_of_usize</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#_private.Init.System.Promise.0.IO.Option.getOrBlock!"><code>_private.Init.System.Promise.0.IO.Option.getOrBlock!</code></a></td><td><code>lean_option_get_or_block</code></td></tr>
+<tr><td><a href="coverage/Lean/Cadical.html#_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.getSignature"><code>_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.getSignature</code></a></td><td><code>lean_cadical_signature</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinInternalLinkerFlags"><code>_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinInternalLinkerFlags</code></a></td><td><code>lean_get_internal_linker_flags</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinLinkerFlags"><code>_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getBuiltinLinkerFlags</code></a></td><td><code>lean_get_linker_flags</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancExtraFlags"><code>_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancExtraFlags</code></a></td><td><code>lean_get_leanc_extra_flags</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancInternalFlags"><code>_private.Lean.Compiler.FFI.0.Lean.Compiler.FFI.getLeancInternalFlags</code></a></td><td><code>lean_get_leanc_internal_flags</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.InitAttr.0.Lean.markNonNativeModule"><code>_private.Lean.Compiler.InitAttr.0.Lean.markNonNativeModule</code></a></td><td><code>lean_mark_non_native_module</code></td></tr>
+<tr><td><a href="coverage/Lean/Compiler.html#_private.Lean.Compiler.InitAttr.0.Lean.runModInitCore"><code>_private.Lean.Compiler.InitAttr.0.Lean.runModInitCore</code></a></td><td><code>lean_run_mod_init_core</code></td></tr>
+<tr><td><a href="coverage/Lean/ConstMap.html#_private.Lean.ConstMap.0.Lean.ImportedConsts.findConstEntryCachedImpl"><code>_private.Lean.ConstMap.0.Lean.ImportedConsts.findConstEntryCachedImpl</code></a></td><td><code>lean_imported_consts_find_entry_cached</code></td></tr>
+<tr><td><a href="coverage/Lean/ConstMap.html#_private.Lean.ConstMap.0.Lean.ImportedConsts.findConstModIdxCachedImpl"><code>_private.Lean.ConstMap.0.Lean.ImportedConsts.findConstModIdxCachedImpl</code></a></td><td><code>lean_imported_consts_find_mod_idx_cached</code></td></tr>
+<tr><td><a href="coverage/Lean/ConstTrie.html#_private.Lean.ConstTrie.0.Lean.ImportedConsts.findExtraEntryCachedImpl"><code>_private.Lean.ConstTrie.0.Lean.ImportedConsts.findExtraEntryCachedImpl</code></a></td><td><code>lean_imported_extra_consts_find_entry_cached</code></td></tr>
+<tr><td><a href="coverage/Lean/ConstTrie.html#_private.Lean.ConstTrie.0.Lean.ImportedConsts.findExtraModIdxCachedImpl"><code>_private.Lean.ConstTrie.0.Lean.ImportedConsts.findExtraModIdxCachedImpl</code></a></td><td><code>lean_imported_extra_consts_find_mod_idx_cached</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.addDeclCheck"><code>_private.Lean.Environment.0.Lean.Environment.addDeclCheck</code></a></td><td><code>lean_elab_add_decl</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.addDeclWithoutChecking"><code>_private.Lean.Environment.0.Lean.Environment.addDeclWithoutChecking</code></a></td><td><code>lean_elab_add_decl_without_checking</code></td></tr>
+<tr><td><a href="coverage/Lean/Environment.html#_private.Lean.Environment.0.Lean.Environment.evalConstCore"><code>_private.Lean.Environment.0.Lean.Environment.evalConstCore</code></a></td><td><code>lean_eval_const</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.enableDebug"><code>_private.Lean.Shell.0.Lean.Internal.enableDebug</code></a></td><td><code>lean_internal_enable_debug</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.getBuildType"><code>_private.Lean.Shell.0.Lean.Internal.getBuildType</code></a></td><td><code>lean_internal_get_build_type</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.getOptionOverrides"><code>_private.Lean.Shell.0.Lean.Internal.getOptionOverrides</code></a></td><td><code>lean_internal_get_option_overrides</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.setExitOnPanic"><code>_private.Lean.Shell.0.Lean.Internal.setExitOnPanic</code></a></td><td><code>lean_internal_set_exit_on_panic</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.setMaxHeartbeat"><code>_private.Lean.Shell.0.Lean.Internal.setMaxHeartbeat</code></a></td><td><code>lean_internal_set_max_heartbeat</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.setMaxMemory"><code>_private.Lean.Shell.0.Lean.Internal.setMaxMemory</code></a></td><td><code>lean_internal_set_max_memory</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.Internal.setThreadStackSize"><code>_private.Lean.Shell.0.Lean.Internal.setThreadStackSize</code></a></td><td><code>lean_internal_set_thread_stack_size</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.emitLLVM"><code>_private.Lean.Shell.0.Lean.emitLLVM</code></a></td><td><code>lean_emit_llvm</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.initLLVM"><code>_private.Lean.Shell.0.Lean.initLLVM</code></a></td><td><code>lean_init_llvm</code></td></tr>
+<tr><td><a href="coverage/Lean/Shell.html#_private.Lean.Shell.0.Lean.runMain"><code>_private.Lean.Shell.0.Lean.runMain</code></a></td><td><code>lean_eval_main</code></td></tr>
+<tr><td><a href="coverage/Lean/Util.html#_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.instantiateLevelParamsImpl"><code>_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.instantiateLevelParamsImpl</code></a></td><td><code>lean_expr_instantiate_level_params</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#allocprof"><code>allocprof</code></a></td><td><code>lean_io_allocprof</code></td></tr>
+<tr><td><a href="coverage/Init/Util.html#dbgSleep"><code>dbgSleep</code></a></td><td><code>lean_dbg_sleep</code></td></tr>
+<tr><td><a href="coverage/Init/Util.html#dbgStackTrace"><code>dbgStackTrace</code></a></td><td><code>lean_dbg_stack_trace</code></td></tr>
+<tr><td><a href="coverage/Init/Util.html#dbgTrace"><code>dbgTrace</code></a></td><td><code>lean_dbg_trace</code></td></tr>
+<tr><td><a href="coverage/Init/Util.html#dbgTraceIfShared"><code>dbgTraceIfShared</code></a></td><td><code>lean_dbg_trace_if_shared</code></td></tr>
+<tr><td><a href="coverage/Init/Prelude.html#panicCore"><code>panicCore</code></a></td><td><code>lean_panic_fn_borrowed</code></td></tr>
+<tr><td><a href="coverage/Init/System.html#timeit"><code>timeit</code></a></td><td><code>lean_io_timeit</code></td></tr>
+</tbody></table></div>
+</main>
+<footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
+Documentation revision <a href="https://github.com/Robertboy18/CertiLean/commit/fff7d3e78864a49471372a479e298e2ed69def1c"><code>fff7d3e78864</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/fff7d3e78864a49471372a479e298e2ed69def1c/NOTICE">NOTICE</a></span></div></footer>
+</body>
+</html>
